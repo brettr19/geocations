@@ -862,7 +862,16 @@ body.itin-open .ahead { left: 436px; }
 .ahead .ax { border: 0; background: none; color: inherit; font-size: 18px; padding: 8px 12px; cursor: pointer; }
 .ahead .aclose { align-self: flex-end; width: 26px; height: 26px; border-radius: 13px; border: 0; background: var(--panel); color: var(--muted); box-shadow: var(--shadow); cursor: pointer; font-size: 14px; }
 .evbox { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 14px; }
-.evbox .evtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.evbox > summary { cursor: pointer; list-style-position: outside; margin-left: 14px; }
+.evbox > summary .warn { display: block; margin-top: 2px; }
+.evbox .foldbody { margin-top: 8px; }
+.evbox .evtop small { color: var(--muted); }
+details.fold.tools { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.fold.tools > summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+details.fold.tools > summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+details.fold.tools .foldbody { margin-top: 4px; }
+.foldgap { height: 4px; }
+.evbox .evtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 4px; }
 .evbox .evtop label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .evbox .evtop input { width: 64px; min-height: 34px; font: inherit; font-size: 15px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
 .evbox .warn { margin-top: 4px; }
@@ -1363,7 +1372,7 @@ L.Canvas.include({ _updateTriangle: function (layer) {
 } });
 var ICON_IMG = {};
 function loadIcons() {
-  var all = { s1: STOPS[1][1], s2: STOPS[2][1], s3: STOPS[3][1], s4: STOPS[4][1], s5: STOPS[5][1], s6: STOPS[6][1], s7: STOPS[7][1], s8: STOPS[8][1], s9: STOPS[9][1], s10: STOPS[10][1], check: HICONS.check, star: HICONS.star, starOpen: HICONS.starOpen, note: HICONS.note, smiley: HICONS.smiley };
+  var all = { s1: STOPS[1][1], s2: STOPS[2][1], s3: STOPS[3][1], s4: STOPS[4][1], s5: STOPS[5][1], s6: STOPS[6][1], s7: STOPS[7][1], s8: STOPS[8][1], s9: STOPS[9][1], s10: STOPS[10][1], scmap: SVG('<circle cx="12" cy="12" r="10.6" fill="#ffffff" stroke="#d6262b" stroke-width="2"/><path fill="#d6262b" d="M13.2 4.4 7.3 12.9h4.1l-1.3 6.7 6.2-8.9h-4.2z"/>'), check: HICONS.check, star: HICONS.star, starOpen: HICONS.starOpen, note: HICONS.note, smiley: HICONS.smiley };
   return Promise.all(Object.keys(all).map(function (k) {
     return new Promise(function (res) {
       var im = new Image(); im.onload = im.onerror = function () { res(); };
@@ -1469,7 +1478,10 @@ function buildMap() {
   coordReadout(); longPress(); toolsWire();
   dragWire(sheet); dragWire($('itin')); aheadWire();
   $('timebar').addEventListener('click', function (ev) { var b = ev.target.closest('[data-tl]'); if (!b) return; if (b.getAttribute('data-tl') === 'done') endTimeline(); else if (tlTimer) stopPlay(); else playTimeline(); });
-  $('itin').addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('ctys')) { ctyOpen = e.target.open; store.set('ctyOpen', ctyOpen); } }, true);
+  $('itin').addEventListener('toggle', function (e) {
+    if (e.target.classList && e.target.classList.contains('ctys')) { ctyOpen = e.target.open; store.set('ctyOpen', ctyOpen); }
+    var fk = e.target.getAttribute && e.target.getAttribute('data-fold'); if (fk) { folds[fk] = e.target.open; store.set('folds', folds); }
+  }, true);
   map.on('dragstart', function () {            // moving the map tucks the window and the panel away (phones)
     if (window.innerWidth >= 720) return;
     if (sheet.classList.contains('open') && !sheet.classList.contains('peek')) setPeek(sheet, true);
@@ -2550,8 +2562,9 @@ function num(v) { v = parseFloat(v); return isFinite(v) ? v : null; }
 /* ======== charge planner ======== */
 function evCfg() {
   var e = store.get('ev', {}), n = function (v, d, lo, hi) { v = parseFloat(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-  return { on: e.on !== false, range: n(e.range, 250, 50, 600), start: n(e.start, 90, 10, 100), to: n(e.to, 80, 30, 100), min: n(e.min, 10, 0, 50) };
+  return { on: e.on !== false, range: n(e.range, 250, 50, 600), start: n(e.start, 90, 10, 100), to: n(e.to, 80, 30, 100), min: n(e.min, 10, 0, 50), night: n(e.night, 30, 0, 100) };
 }
+function evEndMin(day, C) { return day.end && D.itin.days.indexOf(day) < D.itin.days.length - 1 ? Math.max(C.min, C.night) : C.min; }
 function isCharger(p) { return !!p && !isNote(p) && p.stop === 10; }
 /* minutes on a Supercharger from a% to b%: fast to 50%, slowing above, much slower past 80%; slower sites take longer */
 function chargeMin(a, b, kw) {
@@ -2562,25 +2575,38 @@ function chargeMin(a, b, kw) {
 }
 function chargeTo(a, mins, kw) { var lo = a, hi = 100; if (chargeMin(a, 100, kw) <= mins) return 100; for (var k = 0; k < 20; k++) { var m = (lo + hi) / 2; if (chargeMin(a, m, kw) <= mins) lo = m; else hi = m; } return lo; }
 /* walk the day: battery on arrival at each place, charging at Supercharger stops (just what the rest of the day needs) */
+var evMemo = null;           // plans worked out during this tick (cleared on the next, and on every save)
+function evStart(day) {
+  if (day.soc != null && day.soc !== '') return { v: +day.soc, how: 'set' };
+  var i = D.itin.days.indexOf(day);
+  for (var k = i - 1; k >= 0; k--) { var p = evPlan(D.itin.days[k]); if (p) return { v: Math.max(0, p.endArr), how: 'carried', from: k }; }
+  return { v: evCfg().start, how: 'first' };
+}
 function evPlan(day) {
+  if (!evMemo) { evMemo = new Map(); setTimeout(function () { evMemo = null; }, 0); }
+  if (evMemo.has(day)) return evMemo.get(day);
+  var r = evPlan0(day); evMemo.set(day, r); return r;
+}
+function evPlan0(day) {
   var C = evCfg(), w = waypoints(day); if (w.length < 2) return null;
   var good = day.route && day.route.key === wkey(day), legs = good ? day.route.legs : estLegs(w).legs;
   var pct = function (mi) { return mi / C.range * 100; }, drv = function (l) { return l && (!l.mode || l.mode === 'drive') ? l.mi : 0; };
   var si = []; if (day.start) si.push(-1); day.stops.forEach(function (st, i) { if (!isNote(st) && !isOff(st)) si.push(i); }); if (day.end) si.push(-2);
-  var soc = day.soc != null && day.soc !== '' ? +day.soc : C.start;
-  var out = { cfg: C, start: soc, arr: {}, dep: {}, min: {}, legArr: [], short: [], low: [], charges: 0, chargeMin: 0, est: !(good && day.route.src === 'ors'), endArr: null, lastName: w[w.length - 1].name };
+  var st0 = evStart(day), soc = st0.v, endMin = evEndMin(day, C);
+  var out = { cfg: C, start: soc, startHow: st0.how, startFrom: st0.from, arr: {}, dep: {}, min: {}, legArr: [], short: [], low: [], charges: 0, chargeMin: 0, est: !(good && day.route.src === 'ors'), endArr: null, lastName: w[w.length - 1].name };
   for (var j = 0; j < w.length; j++) {
     if (j > 0) {
       soc -= pct(drv(legs[j - 1])); out.legArr[j - 1] = soc;
       if (soc < 0) out.short.push({ j: j, name: w[j].name, mi: -soc / 100 * C.range });
+      else if (j === w.length - 1 && day.end && soc < endMin && drv(legs[j - 1])) out.low.push({ j: j, name: w[j].name, pct: soc, night: endMin > C.min, need: endMin });
       else if (soc < C.min && drv(legs[j - 1])) out.low.push({ j: j, name: w[j].name, pct: soc });
       out.arr[si[j]] = soc;
     }
     if (isCharger(w[j]) && j < w.length - 1) {
-      var need = 0; for (var k = j; k < w.length - 1; k++) { need += drv(legs[k]); if (isCharger(w[k + 1])) break; }
+      var need = 0, res = C.min; for (var k = j; k < w.length - 1; k++) { need += drv(legs[k]); if (isCharger(w[k + 1])) break; if (k + 1 === w.length - 1 && day.end) res = endMin; }
       var a = Math.max(soc, 0), kw = w[j].sc && w[j].sc.kw, goal, m;
       if (w[j].stay != null && w[j].stay !== '') { m = +w[j].stay; goal = Math.max(a, chargeTo(a, Math.max(0, m - 3), kw)); }
-      else { goal = Math.max(a, Math.min(100, pct(need) + C.min + 3)); m = Math.round(chargeMin(a, goal, kw)); out.min[si[j]] = m; }
+      else { goal = Math.max(a, Math.min(100, pct(need) + res + 3)); m = Math.round(chargeMin(a, goal, kw)); out.min[si[j]] = m; }
       if (goal > a) { out.charges++; out.chargeMin += m; }
       out.dep[si[j]] = goal; soc = goal;
     }
@@ -2632,21 +2658,26 @@ function evAutoPlan(day) {
   var C = evCfg(), w = waypoints(day), good = day.route && day.route.key === wkey(day), legs = good ? day.route.legs : estLegs(w).legs;
   var keep = []; w.forEach(function (p, j) { if (!(isCharger(p) && p.auto)) keep.push(j); });
   var segs = evPieces(day, w, legs, keep), tol = good && day.route.src === 'ors' ? 2 : 10;
-  var pct = function (mi) { return mi / C.range * 100; }, soc = day.soc != null && day.soc !== '' ? +day.soc : C.start, adds = [], fails = [], used = {};
+  var pct = function (mi) { return mi / C.range * 100; }, soc = evStart(day).v, adds = [], fails = [], used = {}, endMin = evEndMin(day, C);
   segs.forEach(function (sg, m) {
     if (isCharger(sg.from) && m > 0 || (m === 0 && isCharger(sg.from) && day.start === sg.from)) soc = Math.max(soc, C.to);
     var total = 0; sg.pieces.forEach(function (pc) { if (pc.drive) total += pc.mi; });
     if (!total) return;
-    var pos = 0, cands = null, s0 = soc, mine = [];
-    while (soc - pct(total - pos) < C.min) {
+    var pos = 0, cands = null, s0 = soc, mine = [], tgt = m === segs.length - 1 && sg.to === day.end ? endMin : C.min;
+    while (soc - pct(total - pos) < tgt) {
       if (!cands) cands = evCands(sg, tol);
-      var reach = (soc - C.min - 3) / 100 * C.range, best = null, bs = -1e9;
+      var lowStart = m === 0 && pos === 0 && soc < C.min + 15, reach = (soc - (lowStart ? 2 : C.min + 3)) / 100 * C.range, best = null, bs = -1e9;
       cands.forEach(function (c) {
         if (used[c.f.i] || c.along <= pos + 10 || c.along > total - 1) return;
         var go = c.along - pos + 2 * c.off; if (go > reach) return;
         var sc2 = c.along + (c.f.kw >= 150 ? 0.1 * reach : 0) + (c.f.n >= 8 ? 0.05 * reach : 0) - c.off * 3;
         if (sc2 > bs) { bs = sc2; best = c; }
       });
+      if (!best && lowStart) {             // nothing in reach along the road: the nearest charger to where the day starts
+        var near = null, nd = 1e9;
+        D.sc.forEach(function (f) { if (!scOpen(f) || used[f.i]) return; var d = haversineKm(sg.from.y, sg.from.x, f.y, f.x) / 1.609344 * 1.25; if (d < nd) { nd = d; near = f; } });
+        if (near && nd <= Math.max(5, soc / 100 * C.range - 2)) best = { f: near, along: 0, off: 0 };
+      }
       if (!best) { fails.push({ from: sg.from.name, to: sg.to.name }); break; }
       used[best.f.i] = 1; mine.push(best);
       soc = C.to; pos = best.along;
@@ -2656,7 +2687,7 @@ function evAutoPlan(day) {
     var works = function (list) {
       var b = s0, at = 0;
       for (var q = 0; q < list.length; q++) { if (b - pct(list[q].along - at + 2 * list[q].off) < C.min) return false; b = stretch; at = list[q].along; }
-      return b - pct(total - at) >= C.min;
+      return b - pct(total - at) >= tgt;
     };
     for (var q = 0; q < mine.length && mine.length > 1; q++) { var less = mine.slice(0, q).concat(mine.slice(q + 1)); if (works(less)) { mine = less; q = -1; } }
     mine.forEach(function (c) { adds.push({ before: sg.to, f: c.f }); });
@@ -2675,6 +2706,7 @@ function evAutoPlan(day) {
 }
 function evRun(day) {
   if (!D.sc) { toast('Loading the Supercharger list first…'); scLoad(true).then(function () { if (D.sc) evRun(day); }); return; }
+  evMemo = null;
   var r = evAutoPlan(day);
   saveItin(); drawItin(); renderItin(); scheduleRoute(day);
   var msg = r.added.length ? 'Added ' + r.added.length + (r.added.length === 1 ? ' charging stop: ' : ' charging stops: ') + r.added.join(', ') : (r.removed ? 'No charging needed now; planned stops removed' : 'No charging stops needed for this day');
@@ -2682,20 +2714,30 @@ function evRun(day) {
   toast(msg);
 }
 var evR = null;            // the charge plan for the day on screen
+var folds = store.get('folds', {});
+function fold(key, cls, summary, body) {
+  return '<details class="fold ' + cls + '" data-fold="' + key + '"' + (folds[key] ? ' open' : '') + '><summary>' + summary + '</summary><div class="foldbody">' + body + '</div></details>';
+}
 function pctTxt(v) { return Math.round(Math.max(0, v)) + '%'; }
 function evDayHtml(day) {
-  var C = evCfg(); if (!C.on || !evR) return '';
-  var autos = day.stops.filter(function (x) { return isCharger(x) && x.auto; }).length, bad = evR.short.length || evR.low.length;
-  var h = '<div class="evbox' + (bad ? ' bad' : '') + '"><div class="evtop"><label>🔋 Leave with <input id="evDaySoc" type="number" min="5" max="100" step="5" inputmode="numeric" value="' + esc(Math.round(evR.start)) + '">%</label>' +
-    '<span>' + (evR.short.length ? '' : 'arrive at ' + esc(evR.lastName) + ' with <b>' + pctTxt(evR.endArr) + '</b>') + '</span></div>';
-  evR.short.forEach(function (x) { h += '<div class="warn">Runs out about ' + Math.round(x.mi) + ' mi before ' + esc(x.name) + '</div>'; });
-  evR.low.forEach(function (x) { h += '<div class="warn">Reaches ' + esc(x.name) + ' with ' + pctTxt(x.pct) + ', under your ' + C.min + '% reserve</div>'; });
-  if (evR.charges) h += '<div class="pnote">' + evR.charges + (evR.charges === 1 ? ' charging stop' : ' charging stops') + ' · about ' + dur(evR.chargeMin).trim() + ' charging</div>';
-  if (evR.est) h += '<div class="pnote">From straight-line estimates until the drive times are worked out.</div>';
-  if (!D.sc) h += '<div class="pnote">' + (scMeta.busy ? 'Loading the Supercharger list…' : 'The Supercharger list is not loaded yet.' + (scMeta.err ? ' (' + esc(scMeta.err) + ')' : '')) + '</div>';
-  h += '<div class="row tight">' + (bad || autos ? '<button class="btn' + (bad ? ' primary' : '') + '" type="button" data-it="evplan">' + (autos ? 'Re-plan charging stops' : 'Plan charging stops') + '</button>' : '') +
+  if (!evOn() || !evR) return '';
+  var C = evR.cfg, autos = day.stops.filter(function (x) { return isCharger(x) && x.auto; }).length, bad = evR.short.length || evR.low.length;
+  var probs = evR.short.map(function (x) { return 'Runs out about ' + Math.round(x.mi) + ' mi before ' + esc(x.name); })
+    .concat(evR.low.map(function (x) { return x.night ? 'Ends the day with ' + pctTxt(x.pct) + '; you want ' + x.need + '% for the next morning' : 'Reaches ' + esc(x.name) + ' with ' + pctTxt(x.pct) + ', under your ' + C.min + '% reserve'; }));
+  var sum = '<span class="evsum">🔋 ' + pctTxt(evR.start) + (evR.short.length ? '' : ' → <b>' + pctTxt(evR.endArr) + '</b> at the end') +
+    (evR.charges ? ' · ' + evR.charges + (evR.charges === 1 ? ' charge' : ' charges') : '') + '</span>' +
+    (bad ? '<span class="warn">' + probs[0] + (probs.length > 1 ? ' (+' + (probs.length - 1) + ' more)' : '') + '</span>' : '');
+  var prevLab = evR.startFrom != null ? dayLabel(D.itin.days[evR.startFrom], evR.startFrom) : '';
+  var b = '<div class="evtop"><label>Leave with <input id="evDaySoc" type="number" min="0" max="100" step="5" inputmode="numeric" value="' + esc(Math.round(evR.start)) + '">%</label>' +
+    '<small>' + (evR.startHow === 'carried' ? 'what ' + esc(prevLab) + ' ended with' : evR.startHow === 'first' ? 'first driving day' :
+      'set for this day' + (D.itin.days.indexOf(day) > 0 ? ' · <button class="link small" type="button" data-it="evsocreset">use the day before</button>' : '')) + '</small></div>';
+  probs.forEach(function (p) { b += '<div class="warn">' + p + '</div>'; });
+  if (evR.charges) b += '<div class="pnote">' + evR.charges + (evR.charges === 1 ? ' charging stop' : ' charging stops') + ' · about ' + dur(evR.chargeMin).trim() + ' charging</div>';
+  if (evR.est) b += '<div class="pnote">From straight-line estimates until the drive times are worked out.</div>';
+  if (!D.sc) b += '<div class="pnote">' + (scMeta.busy ? 'Loading the Supercharger list…' : 'The Supercharger list is not loaded yet.' + (scMeta.err ? ' (' + esc(scMeta.err) + ')' : '')) + '</div>';
+  b += '<div class="row tight">' + '<button class="btn' + (bad ? ' primary' : '') + '" type="button" data-it="evplan">' + (autos ? 'Re-plan charging stops' : 'Plan charging stops') + '</button>' +
     (autos ? '<button class="btn" type="button" data-it="evclear">Remove planned stops</button>' : '') + '</div>';
-  return h + '</div>';
+  return fold('ev', 'evbox' + (bad ? ' bad' : ''), sum, b);
 }
 function evStopHtml(i) {
   if (!evR || evR.arr[i] == null) return '';
@@ -2708,13 +2750,18 @@ function evStopHtml(i) {
   return '<div class="soc' + (a < evR.cfg.min ? ' low' : '') + '">🔋 ' + pctTxt(a) + ' on arrival</div>';
 }
 function evSetupHtml() {
-  var C = evCfg(), ok = D.sc ? D.sc.filter(scOpen).length : 0;
-  return '<details class="ors evset"><summary>Tesla charging setup</summary>' +
-    '<label class="check"><input id="evOn" type="checkbox"' + (C.on ? ' checked' : '') + '> Plan charging on driving days</label>' +
-    '<div class="evgrid"><label>Full-charge range (mi) <input id="evRange" type="number" min="50" max="600" step="5" inputmode="numeric" value="' + C.range + '"></label>' +
-    '<label>Leave each day with (%) <input id="evStart" type="number" min="10" max="100" step="5" inputmode="numeric" value="' + C.start + '"></label>' +
+  var C = evCfg(), ok = D.sc ? D.sc.filter(scOpen).length : 0, ev = evOn();
+  var h = '<details class="ors evset" data-fold="evset"' + (folds.evset ? ' open' : '') + '><summary>Car and charging</summary>' +
+    '<div class="kicker" style="margin-top:10px">This trip’s car</div><div class="seg" role="group" style="grid-template-columns:1fr 1fr;margin-top:6px">' +
+    '<button type="button" class="segbtn" data-it="car" data-v="gas" aria-pressed="' + !ev + '">Gas</button>' +
+    '<button type="button" class="segbtn" data-it="car" data-v="ev" aria-pressed="' + ev + '">Electric (Tesla)</button></div>';
+  if (!ev) return h + '<p class="note">Switch to Electric to see the battery on each day and plan Supercharger stops. The Supercharger layer itself is in Layers either way. New trips start with the car you picked last.</p></details>';
+  return h + '<div class="evgrid"><label>Full-charge range (mi) <input id="evRange" type="number" min="50" max="600" step="5" inputmode="numeric" value="' + C.range + '"></label>' +
+    '<label>Leave on the first day with (%) <input id="evStart" type="number" min="10" max="100" step="5" inputmode="numeric" value="' + C.start + '"></label>' +
     '<label>Usually charge to (%) <input id="evTo" type="number" min="30" max="100" step="5" inputmode="numeric" value="' + C.to + '"></label>' +
-    '<label>Arrive with at least (%) <input id="evMin" type="number" min="0" max="50" step="1" inputmode="numeric" value="' + C.min + '"></label></div>' +
+    '<label>Arrive anywhere with at least (%) <input id="evMin" type="number" min="0" max="50" step="1" inputmode="numeric" value="' + C.min + '"></label>' +
+    '<label>End each day with at least (%) <input id="evNight" type="number" min="0" max="100" step="5" inputmode="numeric" value="' + C.night + '"></label></div>' +
+    '<p class="note">Each later day starts with what the day before ended with, since there is usually no charging overnight, so the last charge of a day leaves enough for the next morning. Charged at the hotel? Change that day’s Leave with in its battery box.</p>' +
     '<p class="note">Use the range you really get at highway speed; cold, wind, hills and roof racks cut it. Charging times assume the battery slows past 50% and much more past 80%, and that 150 kW and older sites are slower than 250 kW ones.</p>' +
     '<p class="note">Supercharger list: ' + (D.sc ? ok.toLocaleString() + ' open sites in North America, updated ' + esc(new Date(scMeta.at).toLocaleDateString()) : scMeta.busy ? 'loading…' : 'not loaded yet') +
     '. From supercharge.info. <button class="link small" type="button" data-it="evload">Update now</button></p></details>';
@@ -2755,14 +2802,18 @@ function scLoad(force) {
 }
 function scInit() {
   idbGet('sc').then(function (v) { if (v && v.list) { D.sc = v.list; scMeta.at = v.at || 0; scDraw(); } }).catch(function () {}).then(function () {
-    if (show.sc || evCfg().on) scLoad(false);
+    if (show.sc || evOn()) scLoad(false);
   });
 }
 function scDraw() {
   if (!map || !D.sc) return;
   if (groups.sc && map.hasLayer(groups.sc)) map.removeLayer(groups.sc);
-  groups.sc = L.layerGroup(D.sc.map(function (f) { return new IconMarker([f.y, f.x], { renderer: visitCanvas, radius: 9, img: ICON_IMG.s10, dim: !scOpen(f), interactive: false }); }));
+  var r = scRadius();
+  groups.sc = L.layerGroup(D.sc.map(function (f) { return new IconMarker([f.y, f.x], { renderer: visitCanvas, radius: r, img: ICON_IMG.scmap, dim: !scOpen(f), interactive: false }); }));
+  if (!scDraw.wired) { scDraw.wired = true; map.on('zoomend', function () { var r2 = scRadius(); if (groups.sc) groups.sc.eachLayer(function (m) { if (m.options.radius !== r2) m.setRadius(r2); }); }); }
   applyLayers();
+}
+function scRadius() { var z = map.getZoom(); return z < 8 ? 4.5 : z < 10 ? 6 : 8;
 }
 function str(v) { return v == null ? null : String(v).trim() || null; }
 function fromGeoJSON(gj) {            // a layer exported from ArcGIS Pro with Features To JSON (GeoJSON, WGS 1984)
@@ -3131,6 +3182,7 @@ function showTrips() {
   sheet._point = null; openSheet(h);
 }
 function saveItin() {
+  evMemo = null;
   clearTimeout(itinTimer);
   itinTimer = setTimeout(function () { idbPut({ itinerary: D.itin }).catch(function () { toast('The itinerary could not be saved on this device.'); }); }, 300);
 }
@@ -3165,7 +3217,7 @@ function schedule(day) {
   // so a day that crosses a time zone line shows the clocks you will see. Fixed times typed for a stop are its local time.
   var out = { stops: [], end: null }, legs = day.route && day.route.key === wkey(day) ? day.route.legs : null;
   var w = waypoints(day), base = w.length ? zoneOff(day, w[0]) : 0, dz = function (p) { var o = p ? zoneOff(day, p) : null; return o == null || base == null ? 0 : o - base; };
-  var li = 0, t = hm(day.depart), seen = !!day.start, evp = evCfg().on && day.stops.some(isCharger) ? evPlan(day) : null;
+  var li = 0, t = hm(day.depart), seen = !!day.start, evp = evOn() && day.stops.some(isCharger) ? evPlan(day) : null;
   if (day.start == null) t = null;
   var legAt = function () { var l = legs ? legs[li] : null; li++; return l; };
   day.stops.forEach(function (s, i) {
@@ -3333,7 +3385,8 @@ function dayWxHtml(day) {
 }
 
 /* ---------- fuel estimate ---------- */
-function fuelCfg() { var f = D.itin.fuel || {}; return { type: f.type === 'ev' ? 'ev' : 'gas', eff: +f.eff > 0 ? +f.eff : (f.type === 'ev' ? 3.5 : 25), price: f.price != null && +f.price >= 0 ? +f.price : (f.type === 'ev' ? 0.35 : 3.25) }; }
+function evOn() { return fuelCfg().type === 'ev'; }
+function fuelCfg() { var f = D.itin.fuel || {}, ty = f.type || store.get('car', 'gas'); return { type: ty === 'ev' ? 'ev' : 'gas', eff: +f.eff > 0 ? +f.eff : (ty === 'ev' ? 3.5 : 25), price: f.price != null && +f.price >= 0 ? +f.price : (ty === 'ev' ? 0.35 : 3.25) }; }
 function dayDriveMiles(day) {
   var w = waypoints(day); if (w.length < 2) return 0;
   var legs = day.route && day.route.key === wkey(day) ? day.route.legs : estLegs(w).legs, mi = 0;
@@ -3929,7 +3982,7 @@ function renderItin() {
   h += dayNav(I);
   if (!day) h += SEARCH;
   if (day) {
-    var sc = schedule(day), totMi = 0, totMin = 0; evR = evCfg().on ? evPlan(day) : null;
+    var sc = schedule(day), totMi = 0, totMin = 0; evR = evOn() ? evPlan(day) : null;
     if (day.route && day.route.key === wkey(day)) day.route.legs.forEach(function (l) { totMi += l.mi; totMin += l.min; });
     h += '<div class="dayrow compact"><label><span>Date</span><input type="date" id="dDate" value="' + esc(day.date || '') + '"></label>' +
          '<label><span>Leave</span><input type="time" id="dDepart" value="' + esc(day.depart || '') + '"></label></div>';
@@ -3993,13 +4046,16 @@ function renderItin() {
     h += '<div class="daytot">' + (totMi ? Math.round(totMi) + ' mi · ' + dur(totMin) + ' travelling' : '') + (day.route && day.route.src === 'est' && day.route.key === wkey(day) ? ' <span class="est">estimate</span>' + (day.route.why === 'nokey' ? '<div class="pnote">Dotted lines are straight-line estimates. Add the drive-times key on this device below for road routes.</div>' : '') : '') +
       (routing[day.id] ? ' <span class="est">updating…</span>' : '') + '</div>';
     var dn = dayNavUrl(day);
-    h += '<div class="row tight"><button class="btn" type="button" data-it="print">Print day sheets</button></div>';
-    h += '<div class="row tight"><button class="btn" type="button" data-it="route">Update drive times</button>' + (dn ? '<a class="btn" href="' + esc(dn) + '" target="_blank" rel="noopener">Open day in Google Maps</a>' : '') + '</div>' +
-         '<button class="link small danger" type="button" data-it="delday">Delete this day</button>';
+    h += fold('daytools', 'tools', 'Day tools <small>print, drive times, Google Maps</small>',
+         '<div class="row tight"><button class="btn" type="button" data-it="route">Update drive times</button>' + (dn ? '<a class="btn" href="' + esc(dn) + '" target="_blank" rel="noopener">Open day in Google Maps</a>' : '') + '</div>' +
+         '<div class="row tight"><button class="btn" type="button" data-it="print">Print day sheets</button></div>' +
+         '<button class="link small danger" type="button" data-it="delday">Delete this day</button>');
   }
-  h += '<h3 class="sub">Trip</h3><div class="row"><button class="btn primary" type="button" data-it="savefile">Save itinerary file</button><button class="btn" type="button" data-it="saveroutes">Save routes for Pro</button></div>' +
+  h += '<details class="fold tools" data-fold="trip"' + (folds.trip ? ' open' : '') + '><summary>Save this trip <small>itinerary file, routes and places for Pro</small></summary><div class="foldbody">' +
+       '<div class="row"><button class="btn primary" type="button" data-it="savefile">Save itinerary file</button><button class="btn" type="button" data-it="saveroutes">Save routes for Pro</button></div>' +
        '<div class="row"><button class="btn" type="button" data-it="savestops">Save places for Pro</button></div>' +
        '<p class="note">Save the itinerary file to your shared folder, then load it on the phones with Layers &gt; Load a data file. Routes and places for Pro are GeoJSON for the JSON To Features tool; places carry STOP_TYPE, NAME, URL and NOTES so they append to Planned_Points_of_Interest.</p>';
+  h += '</div></details>';
   h += evSetupHtml();
   h += '<details class="ors"><summary>Drive times and directions setup</summary>' +
        '<label for="navApp">Directions open in</label><select id="navApp"><option value="google"' + (navApp() === 'google' ? ' selected' : '') + '>Google Maps</option><option value="apple"' + (navApp() === 'apple' ? ' selected' : '') + '>Apple Maps (iPhone)</option></select>' +
@@ -4239,6 +4295,8 @@ function wireItin() {
     else if (a === 'addday') { addDay(); curDay = D.itin.days.length - 1; drawItin(); renderItin(); toast('Added ' + dayLabel(D.itin.days[curDay], curDay)); }
     else if (a === 'trips') showTrips();
     else if (a === 'evplan' && day) evRun(day);
+    else if (a === 'evsocreset' && day) { day.soc = null; saveItin(); renderItin(); }
+    else if (a === 'car') { var fc2 = D.itin.fuel || (D.itin.fuel = {}), v2 = b.getAttribute('data-v'); if (fc2.type !== v2) { fc2.type = v2; delete fc2.eff; delete fc2.price; } store.set('car', v2); if (v2 === 'ev') scLoad(false); saveItin(); renderItin(); }
     else if (a === 'evclear' && day) { var nrm = day.stops.length; day.stops = day.stops.filter(function (x) { return !(isCharger(x) && x.auto); }); toast('Removed ' + (nrm - day.stops.length) + ' planned charging stops'); saveItin(); drawItin(); renderItin(); scheduleRoute(day); }
     else if (a === 'evload') { scLoad(true).then(function () { renderItin(); var dt = $('itin').querySelector('details.evset'); if (dt) dt.open = true; }); }
     else if (a === 'print') showPrint();
@@ -4299,7 +4357,7 @@ function wireItin() {
     var t = ev.target, day = D.itin.days[curDay];
     if (t.id === 'fType' || t.id === 'fEff' || t.id === 'fPrice') {
       var fc = D.itin.fuel || (D.itin.fuel = {});
-      if (t.id === 'fType') { fc.type = t.value; delete fc.eff; delete fc.price; }
+      if (t.id === 'fType') { fc.type = t.value; delete fc.eff; delete fc.price; store.set('car', t.value); if (t.value === 'ev') scLoad(false); }
       else if (t.value !== '' && +t.value >= 0) fc[t.id === 'fEff' ? 'eff' : 'price'] = +t.value;
       saveItin(); renderItin(); return;
     }
@@ -4312,13 +4370,17 @@ function wireItin() {
       if (dst) { dst.mode = t.value === 'drive' ? undefined : t.value; if (!dst.mode) delete dst.mode; saveItin(); renderItin(); scheduleRoute(day); }
     }
     else if (t.id === 'navApp') { store.set('navApp', t.value); toast('Directions open in ' + (t.value === 'apple' ? 'Apple Maps' : 'Google Maps')); renderItin(); var dt = $('itin').querySelector('details.ors'); if (dt) dt.open = true; }
-    else if (/^ev(On|Range|Start|To|Min)$/.test(t.id)) {
+    else if (/^ev(On|Range|Start|To|Min|Night)$/.test(t.id)) {
       var e = store.get('ev', {}), k2 = t.id.slice(2).toLowerCase();
       e[k2] = k2 === 'on' ? t.checked : (t.value === '' ? undefined : +t.value); store.set('ev', e);
       if (k2 === 'on' && t.checked) scLoad(false);
-      renderItin(); var de = $('itin').querySelector('details.evset'); if (de) de.open = true;
+      renderItin();
     }
-    else if (t.id === 'evDaySoc' && day) { day.soc = t.value === '' ? null : Math.max(5, Math.min(100, +t.value)); if (day.soc === evCfg().start) day.soc = null; saveItin(); renderItin(); }
+    else if (t.id === 'evDaySoc' && day) {
+      var want = t.value === '' ? null : Math.max(0, Math.min(100, +t.value));
+      day.soc = null; evMemo = null; if (want != null && Math.round(evStart(day).v) !== Math.round(want)) day.soc = want;
+      saveItin(); renderItin();
+    }
     else if (t.id === 'orsKey') { store.set('orsKey', t.value.trim()); toast(t.value.trim() ? 'Key saved on this device' : 'Key removed'); D.itin.days.forEach(function (d) { routeDay(d, true); }); }
   });
 }
