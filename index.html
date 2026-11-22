@@ -861,6 +861,21 @@ body.itin-open .ahead { left: 436px; }
 .ahead .ago { flex: none; font-weight: 700; color: var(--itin); }
 .ahead .ax { border: 0; background: none; color: inherit; font-size: 18px; padding: 8px 12px; cursor: pointer; }
 .ahead .aclose { align-self: flex-end; width: 26px; height: 26px; border-radius: 13px; border: 0; background: var(--panel); color: var(--muted); box-shadow: var(--shadow); cursor: pointer; font-size: 14px; }
+.evbox { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 14px; }
+.evbox .evtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.evbox .evtop label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.evbox .evtop input { width: 64px; min-height: 34px; font: inherit; font-size: 15px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
+.evbox .warn { margin-top: 4px; }
+.evbox .row.tight:empty { display: none; }
+.soc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.soc.low { color: #b3261e; font-weight: 600; }
+.evgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.evgrid label { display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; gap: 4px; }
+.ors.evset .evgrid input { margin: 0; font-family: inherit; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; min-height: 40px; padding: 0 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); }
+.ors.evset .check { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-weight: 600; }
+.ors.evset .check input { width: 22px; height: 22px; min-height: 0; margin: 0; flex: none; accent-color: var(--itin); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .soc.low { color: #ff8a80; } }
+:root[data-theme="dark"] .soc.low { color: #ff8a80; }
 .ctys { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 14px; }
 .ctys.pending, .ctys.none { color: var(--muted); }
 .ctys summary { cursor: pointer; list-style-position: outside; margin-left: 14px; }
@@ -1174,6 +1189,7 @@ HICONS.check = SVG('<circle cx="12" cy="12" r="11" fill="#1f8a3a" stroke="#fffff
 STOPS[7] = ['Guster Venue', HICONS.note];
 STOPS[8] = ['Geocache', SVG('<g fill="#1e6fd9"><rect x="3" y="8.5" width="18" height="12" rx="1.6"/><path d="M4.2 5.2h15.6l1.2 2.4H3z"/></g><rect x="9" y="11.5" width="6" height="2.4" rx="1" fill="#ffffff"/>')];
 STOPS[9] = ['Lab Stop', SVG('<path fill="#7b3fc4" d="M9 2.5h6v1.8h-1v4.6l5.6 9.4A2.2 2.2 0 0 1 17.7 21.6H6.3a2.2 2.2 0 0 1-1.9-3.3L10 8.9V4.3H9z"/><path fill="#d9c6f2" d="M7.6 15.5h8.8l2 3.4H5.6z"/>')];
+STOPS[10] = ['Supercharger', SVG('<circle cx="12" cy="12" r="10.4" fill="#d6262b" stroke="#ffffff" stroke-width="1.4"/><path fill="#ffffff" d="M13.4 3.6 6.6 13.3h4.6l-1.5 7.1 7-10h-4.7z"/>')];
 var PLAN_ONLY = { 8: 1, 9: 1 };                                  // Geocache and Lab Stop: for planning and routing, never sent to Pro
 function isCacheStop(p) { return !!p && (PLAN_ONLY[p.stop] || p.kind === 'caches' || p.kind === 'labs'); }
 var VISIT_TYPES = [1, 2, 4, 7, 5, 6, 8, 9];
@@ -1249,17 +1265,17 @@ function countyAt(lat, lon) {
 var D = null, map = null, countyLayer = null, labelPane = null;
 var edits = store.get('edits', {});            // { id: { g, was, t, done } }  — changes made on this phone
 var show = Object.assign({ counties: true, names: true, caches: true, labs: true, route: true, pois: true,
-  visits: true, itin: true, brewtop: true, brewall: true, hroutes: true, htrails: true, hfound: true, hbrew: true, hguster: true, hhikes: true, hparks: true }, store.get('show', {}));
+  visits: true, itin: true, sc: true, brewtop: true, brewall: true, hroutes: true, htrails: true, hfound: true, hbrew: true, hguster: true, hhikes: true, hparks: true }, store.get('show', {}));
 var mode = store.get('mode', 'plan') === 'hist' ? 'hist' : 'plan';
 var visits = store.get('visits', []);          // places marked visited on this phone: {id, stop, name, x, y, t, pk, url, notes, g, at, len, typ, done}
 function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var MODE_LAYERS = { plan: ['brewall', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
-var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brewall'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
+var MODE_LAYERS = { plan: ['sc', 'brewall', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
+var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'sc', 'brewall'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
 var LINE_LAYERS = { plan: [], hist: ['hroutes'] };
-var ZOOM_MIN = { hfound: 7, hbrew: 5.5, brewtop: 5.5, brewall: 8 };
+var ZOOM_MIN = { hfound: 7, hbrew: 5.5, brewtop: 5.5, brewall: 8, sc: 6 };
 var SMILEY_ZOOM = 12;                                    // found caches turn from dots into smileys at about town level           // layers that wait until you zoom in a little
 function zoomOk(k) { return !map || !ZOOM_MIN[k] || map.getZoom() >= ZOOM_MIN[k]; }
 function applyLayers() {
@@ -1347,7 +1363,7 @@ L.Canvas.include({ _updateTriangle: function (layer) {
 } });
 var ICON_IMG = {};
 function loadIcons() {
-  var all = { s1: STOPS[1][1], s2: STOPS[2][1], s3: STOPS[3][1], s4: STOPS[4][1], s5: STOPS[5][1], s6: STOPS[6][1], s7: STOPS[7][1], s8: STOPS[8][1], s9: STOPS[9][1], check: HICONS.check, star: HICONS.star, starOpen: HICONS.starOpen, note: HICONS.note, smiley: HICONS.smiley };
+  var all = { s1: STOPS[1][1], s2: STOPS[2][1], s3: STOPS[3][1], s4: STOPS[4][1], s5: STOPS[5][1], s6: STOPS[6][1], s7: STOPS[7][1], s8: STOPS[8][1], s9: STOPS[9][1], s10: STOPS[10][1], check: HICONS.check, star: HICONS.star, starOpen: HICONS.starOpen, note: HICONS.note, smiley: HICONS.smiley };
   return Promise.all(Object.keys(all).map(function (k) {
     return new Promise(function (res) {
       var im = new Image(); im.onload = im.onerror = function () { res(); };
@@ -1615,7 +1631,7 @@ function setBasemap(id) {
 }
 
 /* ---------- tapping ---------- */
-var KIND = { brewtop: 'Want-to-go brewery', brewall: 'Brewery, not visited', pois: 'Point of interest', caches: 'Planned cache', labs: 'Lab cache', hfound: 'Found cache', hbrew: 'Brewery visited', hguster: 'Guster show', hhikes: 'Hike completed', hparks: 'Park or viewpoint', hroutes: 'Trip route', htrails: 'Trail hiked' };
+var KIND = { sc: 'Tesla Supercharger', brewtop: 'Want-to-go brewery', brewall: 'Brewery, not visited', pois: 'Point of interest', caches: 'Planned cache', labs: 'Lab cache', hfound: 'Found cache', hbrew: 'Brewery visited', hguster: 'Guster show', hhikes: 'Hike completed', hparks: 'Park or viewpoint', hroutes: 'Trip route', htrails: 'Trail hiked' };
 /* ======== coordinates ======== */
 var CFMT = ['ddm', 'dd', 'dms'], cfmt = store.get('cfmt', 'ddm');
 function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
@@ -1795,7 +1811,7 @@ function onTap(ev) {
       if (d < R2) hits.push({ kind: kind, f: arr[i], d: d });
     }
   }
-  var src = { pois: D.pois, caches: D.caches, labs: D.labs, brewtop: D.brewTop, brewall: D.brewRest };
+  var src = { pois: D.pois, caches: D.caches, labs: D.labs, brewtop: D.brewTop, brewall: D.brewRest, sc: D.sc || [] };
   POINT_LAYERS[mode].forEach(function (k) { if (show[k] && zoomOk(k)) scan(src[k] || D.hist[k], k); });
   hits.sort(function (a, b) { return a.d - b.d; });
   var lp = map.latLngToLayerPoint(ev.latlng), seen = {};
@@ -1956,6 +1972,13 @@ function showPoint(kind, f) {
     urlLabel = 'Google Maps';
     var utl = f.ut && /^https?:\/\//i.test(f.ut) ? f.ut : 'https://untappd.com/search?q=' + encodeURIComponent(f.name || '') + '&type=brewery';
     extra = '<a class="btn" href="' + esc(utl) + '" target="_blank" rel="noopener">Untappd</a>' + (f.web && /^https?:\/\//i.test(f.web) ? '<a class="btn" href="' + esc(f.web) + '" target="_blank" rel="noopener">Website</a>' : '');
+  } else if (kind === 'sc') {
+    var zs = { o: 'Open', t: 'Temporarily closed', c: 'Under construction' }[f.z];
+    h = head('Tesla Supercharger' + (f.z === 'o' ? '' : ' \u00b7 ' + zs.toLowerCase()), f.name) + '<dl>' + row('Stalls', f.n) + row('Top speed', f.kw ? f.kw + ' kW' : null) +
+      row('Status', zs) + row('At', f.fac) + row('Address', [f.addr, f.city, f.st].filter(Boolean).join(', ')) + row('Opened', fmt(f.op)) + row('Other EVs', f.oe ? 'Welcome (NACS adapters)' : null) + '</dl>' +
+      '<p class="note">From supercharge.info, a volunteer-run list. Check the Tesla app for live stall availability and pricing.</p>';
+    urlLabel = 'Tesla page';
+    if (f.loc) f.url = 'https://www.tesla.com/findus/location/supercharger/' + encodeURIComponent(f.loc);
   } else if (kind === 'lab') {
     h = head('Lab cache', f.name) + '<dl>' + row('Stop', f.desc) + row('Comment', f.note) + '</dl>';
   } else {
@@ -2182,6 +2205,7 @@ function showLayers() {
     ['itin', 'Itinerary routes', D.itin.days.length + ' days · solid = drive times, dotted = estimate', '<span class="ln" style="background:var(--itin)"></span>'],
     ['caches', 'Planned geocaches', D.caches.length.toLocaleString() + ' · blue county, red special', '<span class="pt" style="background:var(--cache)"></span>'],
     ['labs', 'Lab stops', D.labs.length.toLocaleString() + ' stops', '<span class="tri"></span>'],
+    ['sc', 'Tesla Superchargers', D.sc ? D.sc.filter(scOpen).length.toLocaleString() + ' open \u00b7 appear at state level \u00b7 faded = coming soon or temporarily closed' : (scMeta.busy ? 'Loading the list\u2026' : 'Turn on to load the list (needs a signal once a week)'), STOPS[10][1]],
     ['brewtop', 'Want-to-go breweries', D.brewTop.length.toLocaleString() + ' \u00b7 Want to Go list or rated ' + '\u2265 your cutoff' + (D.brewTop.some(function (b) { return b.tmp; }) ? ' \u00b7 faded = temporarily closed' : ''), STOPS[1][1]],
     ['brewall', 'Other breweries not visited', D.brewRest.length.toLocaleString() + ' \u00b7 appear when zoomed in to a region', '<span class="pt" style="background:var(--brewdot)"></span>'],
     ['pois', 'Points of interest', D.pois.length.toLocaleString() + ' in this data', STOPS[3][1]],
@@ -2408,7 +2432,7 @@ function wire() {
   sheet.addEventListener('change', function (ev) {
     var bm = ev.target.getAttribute && ev.target.getAttribute('data-base'); if (bm) { setBasemap(bm); return; }
     var k = ev.target.getAttribute && ev.target.getAttribute('data-layer'); if (!k) return;
-    show[k] = ev.target.checked; store.set('show', show);
+    show[k] = ev.target.checked; store.set('show', show); if (k === 'sc' && show.sc) scLoad(false);
     applyLayers();
     drawLabels();
   });
@@ -2523,6 +2547,223 @@ function idbPut(obj) {
   });
 }
 function num(v) { v = parseFloat(v); return isFinite(v) ? v : null; }
+/* ======== charge planner ======== */
+function evCfg() {
+  var e = store.get('ev', {}), n = function (v, d, lo, hi) { v = parseFloat(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  return { on: e.on !== false, range: n(e.range, 250, 50, 600), start: n(e.start, 90, 10, 100), to: n(e.to, 80, 30, 100), min: n(e.min, 10, 0, 50) };
+}
+function isCharger(p) { return !!p && !isNote(p) && p.stop === 10; }
+/* minutes on a Supercharger from a% to b%: fast to 50%, slowing above, much slower past 80%; slower sites take longer */
+function chargeMin(a, b, kw) {
+  if (b <= a) return 0;
+  var t = 0, x = a; [[50, 4], [80, 2], [90, 1], [100, 0.5]].forEach(function (bd) { if (x >= b) return; var top = Math.min(bd[0], b); if (top > x) { t += (top - x) / bd[1]; x = top; } });
+  var f = !kw ? 1.2 : kw >= 250 ? 1 : kw >= 150 ? 1.35 : kw >= 100 ? 1.8 : 2.4;
+  return t * f + 3;
+}
+function chargeTo(a, mins, kw) { var lo = a, hi = 100; if (chargeMin(a, 100, kw) <= mins) return 100; for (var k = 0; k < 20; k++) { var m = (lo + hi) / 2; if (chargeMin(a, m, kw) <= mins) lo = m; else hi = m; } return lo; }
+/* walk the day: battery on arrival at each place, charging at Supercharger stops (just what the rest of the day needs) */
+function evPlan(day) {
+  var C = evCfg(), w = waypoints(day); if (w.length < 2) return null;
+  var good = day.route && day.route.key === wkey(day), legs = good ? day.route.legs : estLegs(w).legs;
+  var pct = function (mi) { return mi / C.range * 100; }, drv = function (l) { return l && (!l.mode || l.mode === 'drive') ? l.mi : 0; };
+  var si = []; if (day.start) si.push(-1); day.stops.forEach(function (st, i) { if (!isNote(st) && !isOff(st)) si.push(i); }); if (day.end) si.push(-2);
+  var soc = day.soc != null && day.soc !== '' ? +day.soc : C.start;
+  var out = { cfg: C, start: soc, arr: {}, dep: {}, min: {}, legArr: [], short: [], low: [], charges: 0, chargeMin: 0, est: !(good && day.route.src === 'ors'), endArr: null, lastName: w[w.length - 1].name };
+  for (var j = 0; j < w.length; j++) {
+    if (j > 0) {
+      soc -= pct(drv(legs[j - 1])); out.legArr[j - 1] = soc;
+      if (soc < 0) out.short.push({ j: j, name: w[j].name, mi: -soc / 100 * C.range });
+      else if (soc < C.min && drv(legs[j - 1])) out.low.push({ j: j, name: w[j].name, pct: soc });
+      out.arr[si[j]] = soc;
+    }
+    if (isCharger(w[j]) && j < w.length - 1) {
+      var need = 0; for (var k = j; k < w.length - 1; k++) { need += drv(legs[k]); if (isCharger(w[k + 1])) break; }
+      var a = Math.max(soc, 0), kw = w[j].sc && w[j].sc.kw, goal, m;
+      if (w[j].stay != null && w[j].stay !== '') { m = +w[j].stay; goal = Math.max(a, chargeTo(a, Math.max(0, m - 3), kw)); }
+      else { goal = Math.max(a, Math.min(100, pct(need) + C.min + 3)); m = Math.round(chargeMin(a, goal, kw)); out.min[si[j]] = m; }
+      if (goal > a) { out.charges++; out.chargeMin += m; }
+      out.dep[si[j]] = goal; soc = goal;
+    }
+  }
+  out.endArr = soc;
+  return out;
+}
+/* points along a polyline, with miles along it scaled to the leg's road miles */
+function evPieces(day, w, legs, keep) {
+  var line = day.route && day.route.key === wkey(day) ? day.route.line : estLegs(w).line, segs = [];
+  for (var m = 0; m + 1 < keep.length; m++) {
+    var pieces = [];
+    for (var k = keep[m]; k < keep[m + 1]; k++) {
+      var l = legs[k]; if (!l) continue;
+      var pts = line.slice(l.a, l.b + 1), raw = 0, cum = [0];
+      for (var q = 1; q < pts.length; q++) { raw += haversineKm(pts[q - 1][0], pts[q - 1][1], pts[q][0], pts[q][1]) / 1.609344; cum.push(raw); }
+      var f = raw > 0 ? l.mi / raw : 1;
+      pieces.push({ pts: pts, cum: cum.map(function (c) { return c * f; }), mi: l.mi, drive: !l.mode || l.mode === 'drive' });
+    }
+    segs.push({ from: w[keep[m]], to: w[keep[m + 1]], pieces: pieces });
+  }
+  return segs;
+}
+/* Supercharger candidates near a stretch of road: {f, along (drive miles from its start), off (miles off the road)} */
+function evCands(seg, tol) {
+  var out = [], base = 0;
+  seg.pieces.forEach(function (pc) {
+    if (!pc.drive || pc.pts.length < 2) return;
+    var y0 = 90, y1 = -90, x0 = 180, x1 = -180;
+    pc.pts.forEach(function (p) { y0 = Math.min(y0, p[0]); y1 = Math.max(y1, p[0]); x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); });
+    var pad = tol / 55;
+    D.sc.forEach(function (f) {
+      if (!scOpen(f) || f.y < y0 - pad || f.y > y1 + pad || f.x < x0 - pad * 1.4 || f.x > x1 + pad * 1.4) return;
+      var best = 1e9, along = 0, kx = Math.cos(f.y * Math.PI / 180) * 69.1, ky = 69.1;
+      for (var q = 1; q < pc.pts.length; q++) {
+        var ax = pc.pts[q - 1][1] * kx, ay = pc.pts[q - 1][0] * ky, bx = pc.pts[q][1] * kx, by = pc.pts[q][0] * ky, px = f.x * kx, py = f.y * ky;
+        var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0;
+        var ex = ax + t * dx - px, ey = ay + t * dy - py, d = Math.sqrt(ex * ex + ey * ey);
+        if (d < best) { best = d; along = pc.cum[q - 1] + t * (pc.cum[q] - pc.cum[q - 1]); }
+      }
+      if (best <= tol) out.push({ f: f, along: base + along, off: best });
+    });
+    base += pc.mi;
+  });
+  return out;
+}
+/* add charging stops where the battery would run below the reserve; earlier planned ones are replaced */
+function evAutoPlan(day) {
+  var C = evCfg(), w = waypoints(day), good = day.route && day.route.key === wkey(day), legs = good ? day.route.legs : estLegs(w).legs;
+  var keep = []; w.forEach(function (p, j) { if (!(isCharger(p) && p.auto)) keep.push(j); });
+  var segs = evPieces(day, w, legs, keep), tol = good && day.route.src === 'ors' ? 2 : 10;
+  var pct = function (mi) { return mi / C.range * 100; }, soc = day.soc != null && day.soc !== '' ? +day.soc : C.start, adds = [], fails = [], used = {};
+  segs.forEach(function (sg, m) {
+    if (isCharger(sg.from) && m > 0 || (m === 0 && isCharger(sg.from) && day.start === sg.from)) soc = Math.max(soc, C.to);
+    var total = 0; sg.pieces.forEach(function (pc) { if (pc.drive) total += pc.mi; });
+    if (!total) return;
+    var pos = 0, cands = null, s0 = soc, mine = [];
+    while (soc - pct(total - pos) < C.min) {
+      if (!cands) cands = evCands(sg, tol);
+      var reach = (soc - C.min - 3) / 100 * C.range, best = null, bs = -1e9;
+      cands.forEach(function (c) {
+        if (used[c.f.i] || c.along <= pos + 10 || c.along > total - 1) return;
+        var go = c.along - pos + 2 * c.off; if (go > reach) return;
+        var sc2 = c.along + (c.f.kw >= 150 ? 0.1 * reach : 0) + (c.f.n >= 8 ? 0.05 * reach : 0) - c.off * 3;
+        if (sc2 > bs) { bs = sc2; best = c; }
+      });
+      if (!best) { fails.push({ from: sg.from.name, to: sg.to.name }); break; }
+      used[best.f.i] = 1; mine.push(best);
+      soc = C.to; pos = best.along;
+    }
+    // drop any stop the day can do without (a gap in chargers can force an early one that turns out not to be needed)
+    var stretch = Math.max(C.to, Math.min(95, C.to + 10));       // a little more charge beats one more stop
+    var works = function (list) {
+      var b = s0, at = 0;
+      for (var q = 0; q < list.length; q++) { if (b - pct(list[q].along - at + 2 * list[q].off) < C.min) return false; b = stretch; at = list[q].along; }
+      return b - pct(total - at) >= C.min;
+    };
+    for (var q = 0; q < mine.length && mine.length > 1; q++) { var less = mine.slice(0, q).concat(mine.slice(q + 1)); if (works(less)) { mine = less; q = -1; } }
+    mine.forEach(function (c) { adds.push({ before: sg.to, f: c.f }); });
+    soc -= pct(total - pos);
+    if (isCharger(sg.to) && m === segs.length - 1) { /* ends the day at a charger */ }
+  });
+  var removed = day.stops.filter(function (x) { return isCharger(x) && x.auto; }).length;
+  day.stops = day.stops.filter(function (x) { return !(isCharger(x) && x.auto); });
+  adds.forEach(function (a, k) {
+    var p = placeOf('sc', a.f); p.id = Date.now() + k; p.stay = null; p.auto = 1;
+    if (a.f.loc) p.url = 'https://www.tesla.com/findus/location/supercharger/' + encodeURIComponent(a.f.loc);
+    var at = a.before === day.end ? day.stops.length : day.stops.indexOf(a.before);
+    day.stops.splice(at < 0 ? day.stops.length : at, 0, p);
+  });
+  return { added: adds.map(function (a) { return a.f.name; }), fails: fails, removed: removed };
+}
+function evRun(day) {
+  if (!D.sc) { toast('Loading the Supercharger list first…'); scLoad(true).then(function () { if (D.sc) evRun(day); }); return; }
+  var r = evAutoPlan(day);
+  saveItin(); drawItin(); renderItin(); scheduleRoute(day);
+  var msg = r.added.length ? 'Added ' + r.added.length + (r.added.length === 1 ? ' charging stop: ' : ' charging stops: ') + r.added.join(', ') : (r.removed ? 'No charging needed now; planned stops removed' : 'No charging stops needed for this day');
+  if (r.fails.length) msg += ' · no Supercharger in reach between ' + r.fails[0].from + ' and ' + r.fails[0].to;
+  toast(msg);
+}
+var evR = null;            // the charge plan for the day on screen
+function pctTxt(v) { return Math.round(Math.max(0, v)) + '%'; }
+function evDayHtml(day) {
+  var C = evCfg(); if (!C.on || !evR) return '';
+  var autos = day.stops.filter(function (x) { return isCharger(x) && x.auto; }).length, bad = evR.short.length || evR.low.length;
+  var h = '<div class="evbox' + (bad ? ' bad' : '') + '"><div class="evtop"><label>🔋 Leave with <input id="evDaySoc" type="number" min="5" max="100" step="5" inputmode="numeric" value="' + esc(Math.round(evR.start)) + '">%</label>' +
+    '<span>' + (evR.short.length ? '' : 'arrive at ' + esc(evR.lastName) + ' with <b>' + pctTxt(evR.endArr) + '</b>') + '</span></div>';
+  evR.short.forEach(function (x) { h += '<div class="warn">Runs out about ' + Math.round(x.mi) + ' mi before ' + esc(x.name) + '</div>'; });
+  evR.low.forEach(function (x) { h += '<div class="warn">Reaches ' + esc(x.name) + ' with ' + pctTxt(x.pct) + ', under your ' + C.min + '% reserve</div>'; });
+  if (evR.charges) h += '<div class="pnote">' + evR.charges + (evR.charges === 1 ? ' charging stop' : ' charging stops') + ' · about ' + dur(evR.chargeMin).trim() + ' charging</div>';
+  if (evR.est) h += '<div class="pnote">From straight-line estimates until the drive times are worked out.</div>';
+  if (!D.sc) h += '<div class="pnote">' + (scMeta.busy ? 'Loading the Supercharger list…' : 'The Supercharger list is not loaded yet.' + (scMeta.err ? ' (' + esc(scMeta.err) + ')' : '')) + '</div>';
+  h += '<div class="row tight">' + (bad || autos ? '<button class="btn' + (bad ? ' primary' : '') + '" type="button" data-it="evplan">' + (autos ? 'Re-plan charging stops' : 'Plan charging stops') + '</button>' : '') +
+    (autos ? '<button class="btn" type="button" data-it="evclear">Remove planned stops</button>' : '') + '</div>';
+  return h + '</div>';
+}
+function evStopHtml(i) {
+  if (!evR || evR.arr[i] == null) return '';
+  var a = evR.arr[i], d = evR.dep[i];
+  if (d != null) {
+    var m = evR.min[i], s = D.itin.days[curDay].stops[i];
+    return '<div class="soc">🔋 ' + pctTxt(a) + ' → ' + pctTxt(d) + (m != null ? ' · about ' + dur(m).trim() + ' charging' : ' in your ' + s.stay + ' min') +
+      (d > evR.cfg.to + 0.5 ? ' (past your usual ' + evR.cfg.to + '%: slower)' : '') + (s.sc && s.sc.kw ? ' · ' + s.sc.kw + ' kW' + (s.sc.n ? ', ' + s.sc.n + ' stalls' : '') : '') + '</div>';
+  }
+  return '<div class="soc' + (a < evR.cfg.min ? ' low' : '') + '">🔋 ' + pctTxt(a) + ' on arrival</div>';
+}
+function evSetupHtml() {
+  var C = evCfg(), ok = D.sc ? D.sc.filter(scOpen).length : 0;
+  return '<details class="ors evset"><summary>Tesla charging setup</summary>' +
+    '<label class="check"><input id="evOn" type="checkbox"' + (C.on ? ' checked' : '') + '> Plan charging on driving days</label>' +
+    '<div class="evgrid"><label>Full-charge range (mi) <input id="evRange" type="number" min="50" max="600" step="5" inputmode="numeric" value="' + C.range + '"></label>' +
+    '<label>Leave each day with (%) <input id="evStart" type="number" min="10" max="100" step="5" inputmode="numeric" value="' + C.start + '"></label>' +
+    '<label>Usually charge to (%) <input id="evTo" type="number" min="30" max="100" step="5" inputmode="numeric" value="' + C.to + '"></label>' +
+    '<label>Arrive with at least (%) <input id="evMin" type="number" min="0" max="50" step="1" inputmode="numeric" value="' + C.min + '"></label></div>' +
+    '<p class="note">Use the range you really get at highway speed; cold, wind, hills and roof racks cut it. Charging times assume the battery slows past 50% and much more past 80%, and that 150 kW and older sites are slower than 250 kW ones.</p>' +
+    '<p class="note">Supercharger list: ' + (D.sc ? ok.toLocaleString() + ' open sites in North America, updated ' + esc(new Date(scMeta.at).toLocaleDateString()) : scMeta.busy ? 'loading…' : 'not loaded yet') +
+    '. From supercharge.info. <button class="link small" type="button" data-it="evload">Update now</button></p></details>';
+}
+/* ======== Tesla Superchargers (site list from supercharge.info, a volunteer-run directory) ======== */
+var SC_URL = 'https://supercharge.info/service/supercharge/allSites', SC_DAYS = 7, scMeta = { at: 0, busy: false, err: null };
+function idbGet(k) {
+  return idb().then(function (db) { return new Promise(function (res, rej) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); });
+}
+var SC_STATUS = { OPEN: 'o', EXPANDING: 'o', CLOSED_TEMP: 't', CONSTRUCTION: 'c' };
+function scCompact(j) {
+  var out = [];
+  (j || []).forEach(function (r) {
+    var a = r.address || {}, g = r.gps || {}, z = SC_STATUS[r.status];
+    if (!z || a.region !== 'North America' || g.latitude == null) return;
+    out.push({ i: r.id, name: r.name || 'Supercharger', y: +g.latitude, x: +g.longitude, city: a.city || null, st: a.state || null, addr: a.street || null,
+      n: r.stallCount || null, kw: r.powerKilowatt || null, z: z, op: r.dateOpened || null, oe: !!r.otherEVs, fac: r.facilityName || null, loc: r.locationId || null });
+  });
+  return out;
+}
+function scOpen(f) { return f.z === 'o'; }
+function scLoad(force) {
+  if (IN_PREVIEW || scMeta.busy) return Promise.resolve();
+  var fresh = D.sc && Date.now() - scMeta.at < SC_DAYS * 864e5;
+  if (fresh && !force) return Promise.resolve();
+  if (navigator.onLine === false) { if (force) toast('No connection. The Supercharger list updates when you are back online.'); return Promise.resolve(); }
+  scMeta.busy = true; scMeta.err = null;
+  return fetch(SC_URL).then(function (r) { if (!r.ok) throw new Error('error ' + r.status); return r.json(); }).then(function (j) {
+    var list = scCompact(j); if (list.length < 100) throw new Error('the list came back nearly empty');
+    var first = !D.sc; D.sc = list; scMeta.at = Date.now();
+    idbPut({ sc: { at: scMeta.at, list: list } }).catch(function () {});
+    scDraw(); if (first || force) toast(list.filter(scOpen).length.toLocaleString() + ' Superchargers loaded');
+    if (!$('itin').hidden) renderItin();
+  }).catch(function (e) {
+    scMeta.err = (e && e.message) || 'could not be reached';
+    if (force || !D.sc) toast('The Supercharger list could not be loaded (' + scMeta.err + ').');
+  }).then(function () { scMeta.busy = false; });
+}
+function scInit() {
+  idbGet('sc').then(function (v) { if (v && v.list) { D.sc = v.list; scMeta.at = v.at || 0; scDraw(); } }).catch(function () {}).then(function () {
+    if (show.sc || evCfg().on) scLoad(false);
+  });
+}
+function scDraw() {
+  if (!map || !D.sc) return;
+  if (groups.sc && map.hasLayer(groups.sc)) map.removeLayer(groups.sc);
+  groups.sc = L.layerGroup(D.sc.map(function (f) { return new IconMarker([f.y, f.x], { renderer: visitCanvas, radius: 9, img: ICON_IMG.s10, dim: !scOpen(f), interactive: false }); }));
+  applyLayers();
+}
 function str(v) { return v == null ? null : String(v).trim() || null; }
 function fromGeoJSON(gj) {            // a layer exported from ArcGIS Pro with Features To JSON (GeoJSON, WGS 1984)
   var fs = gj.features || [], first = null, i;
@@ -2924,7 +3165,7 @@ function schedule(day) {
   // so a day that crosses a time zone line shows the clocks you will see. Fixed times typed for a stop are its local time.
   var out = { stops: [], end: null }, legs = day.route && day.route.key === wkey(day) ? day.route.legs : null;
   var w = waypoints(day), base = w.length ? zoneOff(day, w[0]) : 0, dz = function (p) { var o = p ? zoneOff(day, p) : null; return o == null || base == null ? 0 : o - base; };
-  var li = 0, t = hm(day.depart), seen = !!day.start;
+  var li = 0, t = hm(day.depart), seen = !!day.start, evp = evCfg().on && day.stops.some(isCharger) ? evPlan(day) : null;
   if (day.start == null) t = null;
   var legAt = function () { var l = legs ? legs[li] : null; li++; return l; };
   day.stops.forEach(function (s, i) {
@@ -2935,7 +3176,7 @@ function schedule(day) {
     if (t != null) eta = t + (leg ? leg.min : 0);
     if (first) eta = loc(hm(s.arrive));
     var fa = loc(hm(s.arrive)), arrive = eta != null ? (fa != null ? Math.max(eta, fa) : eta) : fa;
-    var fl = loc(hm(s.leave)), leave = fl != null ? fl : (arrive != null ? arrive + (s.stay != null ? +s.stay : 0) : null);
+    var fl = loc(hm(s.leave)), leave = fl != null ? fl : (arrive != null ? arrive + (s.stay != null ? +s.stay : (evp && evp.min[i] != null ? evp.min[i] : 0)) : null);
     out.stops.push({ leg: leg, eta: sh(eta), arrive: sh(arrive), leave: sh(leave), late: fa != null && eta != null && eta > fa + 1 ? eta - fa : 0,
                      short: fl != null && arrive != null && fl < arrive + 5, dz: d });
     t = leave;
@@ -3363,8 +3604,8 @@ function applyRestore() {
 function estLegs(w) {
   var legs = [], line = [];
   for (var i = 0; i + 1 < w.length; i++) {
-    var md = MODES[modeOf(w[i + 1])], km = haversineKm(w[i].y, w[i].x, w[i + 1].y, w[i + 1].x) * (md === MODES.drive ? 1.25 : 1.2);
-    legs.push({ mi: km / 1.609344, min: km / 1.609344 / md.mph * 60 + md.extra, a: line.length, b: line.length + 1, mode: modeOf(w[i + 1]) });
+    var md = MODES[modeOf(w[i + 1])], km = haversineKm(w[i].y, w[i].x, w[i + 1].y, w[i + 1].x) * (md === MODES.drive ? 1.25 : 1.2), a0 = line.length ? line.length - 1 : 0;
+    legs.push({ mi: km / 1.609344, min: km / 1.609344 / md.mph * 60 + md.extra, a: a0, b: a0 + 1, mode: modeOf(w[i + 1]) });
     if (!line.length) line.push([w[i].y, w[i].x]);
     line.push([w[i + 1].y, w[i + 1].x]);
   }
@@ -3600,6 +3841,7 @@ function addDay() {
   curDay = days.length - 1; saveItin();
 }
 function placeOf(kind, f) {
+  if (kind === 'sc') return { name: 'Supercharger \u00b7 ' + f.name, x: f.x, y: f.y, stop: 10, kind: 'sc', sc: { i: f.i, kw: f.kw, n: f.n }, url: f.url || null, addr: [f.addr, f.city, f.st].filter(Boolean).join(', ') || null };
   var stop = kind === 'pois' || kind === 'search' || kind === 'pin' ? (f.stop || 6) : kind === 'caches' ? 8 : kind === 'labs' ? 9 : kind === 'hbrew' || kind === 'brew' ? 1 : kind === 'hhikes' ? 2 : kind === 'hparks' ? 4 : kind === 'hguster' ? 7 : 6;
   return { name: f.name || f.code || 'Stop', x: f.x, y: f.y, stop: stop, kind: kind, code: f.code || null, url: f.url || null, addr: f.addr || null };
 }
@@ -3610,7 +3852,8 @@ function addToItin(kind, f, where) {
   if (where === 'start') day.start = p;
   else if (where === 'end') day.end = p;
   else {
-    p.id = Date.now(); p.stay = STAY[kind === 'caches' ? 'cache' : kind === 'labs' ? 'lab' : p.stop] != null ? STAY[kind === 'caches' ? 'cache' : kind === 'labs' ? 'lab' : p.stop] : 30;
+    p.id = Date.now(); if (p.stop === 10) { p.stay = null; day.stops.push(p); saveItin(); drawItin(); scheduleRoute(day); toast('Added to ' + dayLabel(day, curDay) + ' \u00b7 charging time comes from the charge plan'); if (!$('itin').hidden) renderItin(); return; }
+    p.stay = STAY[kind === 'caches' ? 'cache' : kind === 'labs' ? 'lab' : p.stop] != null ? STAY[kind === 'caches' ? 'cache' : kind === 'labs' ? 'lab' : p.stop] : 30;
     p.notes = (kind === 'pois' || kind === 'pin' || kind === 'search') && f.notes ? f.notes : null; if (f.addr) p.addr = f.addr; day.stops.push(p);
   }
   saveItin(); drawItin(); scheduleRoute(day);
@@ -3686,11 +3929,12 @@ function renderItin() {
   h += dayNav(I);
   if (!day) h += SEARCH;
   if (day) {
-    var sc = schedule(day), totMi = 0, totMin = 0;
+    var sc = schedule(day), totMi = 0, totMin = 0; evR = evCfg().on ? evPlan(day) : null;
     if (day.route && day.route.key === wkey(day)) day.route.legs.forEach(function (l) { totMi += l.mi; totMin += l.min; });
     h += '<div class="dayrow compact"><label><span>Date</span><input type="date" id="dDate" value="' + esc(day.date || '') + '"></label>' +
          '<label><span>Leave</span><input type="time" id="dDepart" value="' + esc(day.depart || '') + '"></label></div>';
     h += dayWxHtml(day);
+    h += evDayHtml(day);
     h += dayCountiesHtml(day);
     var today = new Date(), iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
     if (day.date === iso) {
@@ -3726,12 +3970,12 @@ function renderItin() {
       h += '<li class="stop' + (r.late ? ' late' : '') + (stopDone(s) ? ' isdone' : '') + (itinSel && itinSel[i] ? ' picked' : '') + '"><div class="when">' + (r.arrive != null ? clock(r.arrive) : '') + (r.leave != null && r.leave !== r.arrive ? '<br><span>' + clock(r.leave) + '</span>' : '') + zl + '</div>' +
         '<div class="what" data-it="' + EDIT + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + (itinSel ? 'Select ' : 'Edit ') + esc(s.name) + '"><b><span class="wpn" title="Stop ' + lbl + ' on the map">' + lbl + '</span>' + (STOPS[stopType(s)] ? '<i class="ic">' + STOPS[stopType(s)][1] + '</i>' : '') + esc(s.name) + (stopDone(s) ? '<span class="done" title="' + (isCacheStop(s) ? 'Found' : 'Visited') + '">\u2713</span>' : '') + '</b>' +
         (r.late ? '<div class="warn">Arrives ' + clock(r.eta) + ', ' + dur(r.late) + ' after the ' + clock(hm(s.arrive)) + ' plan</div>' : '') +
-        stopWx(day, s, r.arrive) + (r.short ? '<div class="warn">Less than 5 minutes here</div>' : '') + (sunW ? '<div class="warn">' + esc(sunW) + '</div>' : '') +
+        stopWx(day, s, r.arrive) + evStopHtml(i) + (r.short ? '<div class="warn">Less than 5 minutes here</div>' : '') + (sunW ? '<div class="warn">' + esc(sunW) + '</div>' : '') +
         (s.hours ? '<div class="pnote">Hours: ' + esc(s.hours) + '</div>' : '') + (s.notes ? '<div class="pnote">' + esc(s.notes) + '</div>' : '') + '</div>' +
         '<div class="acts">' + (itinSel ? BOX(i, s.name) : navLink(s, modeOf(s), 'nav') + (day.stops.length > 1 ? GRIP(i, s.name) : '')) + '</div></li>';
     });
     if (day.end && wpIdx > 0) h += legRow(sc.endLeg, day, wpIdx, day.end);
-    h += placeRow(day.end, 'end', sc.end != null && day.end ? 'Arrive ' + clock(sc.end) : '', sc.zones > 1 && day.end ? zoneAbbr(day, day.end) : '');
+    h += placeRow(day.end, 'end', sc.end != null && day.end ? 'Arrive ' + clock(sc.end) : '', sc.zones > 1 && day.end ? zoneAbbr(day, day.end) : '', evStopHtml(-2));
     h += '</ol>';
     if (itinSel) {
       var nsel = Object.keys(itinSel).length;
@@ -3756,6 +4000,7 @@ function renderItin() {
   h += '<h3 class="sub">Trip</h3><div class="row"><button class="btn primary" type="button" data-it="savefile">Save itinerary file</button><button class="btn" type="button" data-it="saveroutes">Save routes for Pro</button></div>' +
        '<div class="row"><button class="btn" type="button" data-it="savestops">Save places for Pro</button></div>' +
        '<p class="note">Save the itinerary file to your shared folder, then load it on the phones with Layers &gt; Load a data file. Routes and places for Pro are GeoJSON for the JSON To Features tool; places carry STOP_TYPE, NAME, URL and NOTES so they append to Planned_Points_of_Interest.</p>';
+  h += evSetupHtml();
   h += '<details class="ors"><summary>Drive times and directions setup</summary>' +
        '<label for="navApp">Directions open in</label><select id="navApp"><option value="google"' + (navApp() === 'google' ? ' selected' : '') + '>Google Maps</option><option value="apple"' + (navApp() === 'apple' ? ' selected' : '') + '>Apple Maps (iPhone)</option></select>' +
        '<p class="note">Directions buttons hand the place to the maps app for turn-by-turn. Open day in Google Maps always uses Google, which takes up to 9 stops between the start and end.</p>' +
@@ -3764,15 +4009,17 @@ function renderItin() {
   el.innerHTML = GRAB + h;
   centerDay(false);
 }
-function placeRow(p, which, when, zone) {
+function placeRow(p, which, when, zone, extra) {
   if (!p) return '<li class="ends empty"><div class="when"></div><div class="what">' + (which === 'start' ? 'No start yet' : 'No end yet') + ' <small>· tap a place, then ' + (which === 'start' ? 'Start day' : 'End day') + '</small></div></li>';
   var L0 = which === 'start' ? 'S' : 'E';
-  return '<li class="ends"><div class="when">' + esc(when.replace(/^(Leave|Arrive) /, '')) + (zone && when ? '<span class="tz">' + esc(zone) + '</span>' : '') + '</div><div class="what"><span class="kicker">' + (which === 'start' ? 'Start' : 'End') + '</span><b><span class="wpn" data-l="' + L0 + '" title="' + (which === 'start' ? 'Start' : 'End') + ' on the map">' + L0 + '</span>' + esc(p.name) + '</b></div>' +
+  return '<li class="ends"><div class="when">' + esc(when.replace(/^(Leave|Arrive) /, '')) + (zone && when ? '<span class="tz">' + esc(zone) + '</span>' : '') + '</div><div class="what"><span class="kicker">' + (which === 'start' ? 'Start' : 'End') + '</span><b><span class="wpn" data-l="' + L0 + '" title="' + (which === 'start' ? 'Start' : 'End') + ' on the map">' + L0 + '</span>' + esc(p.name) + '</b>' + (extra || '') + '</div>' +
     '<div class="acts">' + (which === 'end' ? navLink(p, modeOf(p), 'nav') : '') + '<button type="button" data-it="clear' + which + '" aria-label="Remove ' + which + '">×</button></div></li>';
 }
 function legRow(leg, day, j, dest) {
   var m = modeOf(dest), note = leg ? legNote(leg) : '', prev = waypoints(day)[j - 1], zd = zoneOff(day, dest), zp = prev ? zoneOff(day, prev) : null, jump = zd != null && zp != null ? zd - zp : 0;
   var sel = '<select class="mode" data-mode="' + j + '" aria-label="How you get to ' + esc(dest.name) + '">' + Object.keys(MODES).map(function (k) { return '<option value="' + k + '"' + (k === m ? ' selected' : '') + '>' + MODES[k].name + '</option>'; }).join('') + '</select>';
+  var ea = evR && evR.legArr[j - 1] != null && leg && (!leg.mode || leg.mode === 'drive') ? evR.legArr[j - 1] : null;
+  if (ea != null && ea < evR.cfg.min) note = (note ? note + ' \u00b7 ' : '') + (ea < 0 ? 'Not enough charge: about ' + Math.round(-ea / 100 * evR.cfg.range) + ' mi short' : 'Arrives with ' + pctTxt(ea) + ' charge');
   return '<li class="leg"><div class="when"></div><div class="what">' + sel + (leg ? ' ' + (leg.mi < 10 ? leg.mi.toFixed(1) : Math.round(leg.mi)) + ' mi · ' + dur(leg.min) : '') + (note ? '<div class="nf">' + esc(note) + '</div>' : '') +
     (jump ? '<div class="tzjump">Into ' + esc(zoneAbbr(day, dest)) + ': clocks go ' + (jump > 0 ? 'ahead ' : 'back ') + dur(Math.abs(jump)).replace(/ $/, '') + '</div>' : '') + '</div></li>';
 }
@@ -3789,8 +4036,9 @@ function editStop(i) {
   }
   var h = head(dayLabel(day, curDay) + ' · stop ' + (i + 1), s.name) +
     '<div class="form"><label>Name <input id="sName" type="text" value="' + esc(s.name) + '"></label>' +
-    '<label>Type <select id="sType">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (t) { return '<option value="' + t + '"' + (s.stop === t ? ' selected' : '') + '>' + esc(STOPS[t][0]) + '</option>'; }).join('') + '</select></label>' +
-    '<label>Stay (minutes) <input id="sStay" type="number" min="0" step="5" value="' + esc(s.stay != null ? s.stay : '') + '"></label>' +
+    '<label>Type <select id="sType">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (t) { return '<option value="' + t + '"' + (s.stop === t ? ' selected' : '') + '>' + esc(STOPS[t][0]) + '</option>'; }).join('') + '</select></label>' +
+    '<label>Stay (minutes) <input id="sStay" type="number" min="0" step="5"' + (s.stop === 10 ? ' placeholder="worked out from the charge plan"' : '') + ' value="' + esc(s.stay != null ? s.stay : '') + '"></label>' +
+    (s.stop === 10 ? '<p class="note" style="margin-top:-4px">Leave Stay blank and the charging time is worked out from your battery on arrival and what the rest of the day needs.</p>' : '') +
     '<label>Arrive at (fixed, optional) <input id="sArrive" type="time" value="' + esc(s.arrive || '') + '"></label>' +
     '<label>Leave by (fixed, optional) <input id="sLeave" type="time" value="' + esc(s.leave || '') + '"></label>' +
     '<label>Open hours <input id="sHours" type="text" placeholder="e.g. 12–9 PM, closed Mon" value="' + esc(s.hours || '') + '"></label>' +
@@ -3876,7 +4124,7 @@ function stopsGeoJSON() {
         TRIP: D.itin.name || '', DAY: i + 1, DATE: d.date || '', ROLE: role, ARRIVE: s && s.arrive != null ? clock(s.arrive) : '', LEAVE: s && s.leave != null ? clock(s.leave) : '',
         SOURCE: p.kind === 'search' ? 'Search' : p.kind === 'pin' ? 'Pin' : 'Map data' } });
     };
-    add(isCacheStop(d.start) ? null : d.start, 'Start', null); var sn = 0; d.stops.forEach(function (s, j) { if (isNote(s)) return; ++sn; if (!isCacheStop(s)) add(s, 'Stop ' + sn, sc.stops[j]); }); add(isCacheStop(d.end) ? null : d.end, 'End', null);
+    add(isCacheStop(d.start) ? null : d.start, 'Start', null); var sn = 0; d.stops.forEach(function (s, j) { if (isNote(s)) return; ++sn; if (!isCacheStop(s) && s.stop !== 10) add(s, 'Stop ' + sn, sc.stops[j]); }); add(isCacheStop(d.end) ? null : d.end, 'End', null);
   });
   return JSON.stringify({ type: 'FeatureCollection', features: fs });
 }
@@ -3990,6 +4238,9 @@ function wireItin() {
     else if (a === 'day' || a === 'dgo') goDay(+b.getAttribute('data-i'));
     else if (a === 'addday') { addDay(); curDay = D.itin.days.length - 1; drawItin(); renderItin(); toast('Added ' + dayLabel(D.itin.days[curDay], curDay)); }
     else if (a === 'trips') showTrips();
+    else if (a === 'evplan' && day) evRun(day);
+    else if (a === 'evclear' && day) { var nrm = day.stops.length; day.stops = day.stops.filter(function (x) { return !(isCharger(x) && x.auto); }); toast('Removed ' + (nrm - day.stops.length) + ' planned charging stops'); saveItin(); drawItin(); renderItin(); scheduleRoute(day); }
+    else if (a === 'evload') { scLoad(true).then(function () { renderItin(); var dt = $('itin').querySelector('details.evset'); if (dt) dt.open = true; }); }
     else if (a === 'print') showPrint();
     else if (a === 'ctyshow') { var cc = byId(b.getAttribute('data-id')); if (cc) { showCounty(cc); var bb = cc.b; showOnMap([[unmy(bb[3]), bb[0] * 360 - 180], [unmy(bb[1]), bb[2] * 360 - 180]], 10); } }
     else if (a === 'edit') editStop(+b.getAttribute('data-i'));
@@ -4061,6 +4312,13 @@ function wireItin() {
       if (dst) { dst.mode = t.value === 'drive' ? undefined : t.value; if (!dst.mode) delete dst.mode; saveItin(); renderItin(); scheduleRoute(day); }
     }
     else if (t.id === 'navApp') { store.set('navApp', t.value); toast('Directions open in ' + (t.value === 'apple' ? 'Apple Maps' : 'Google Maps')); renderItin(); var dt = $('itin').querySelector('details.ors'); if (dt) dt.open = true; }
+    else if (/^ev(On|Range|Start|To|Min)$/.test(t.id)) {
+      var e = store.get('ev', {}), k2 = t.id.slice(2).toLowerCase();
+      e[k2] = k2 === 'on' ? t.checked : (t.value === '' ? undefined : +t.value); store.set('ev', e);
+      if (k2 === 'on' && t.checked) scLoad(false);
+      renderItin(); var de = $('itin').querySelector('details.evset'); if (de) de.open = true;
+    }
+    else if (t.id === 'evDaySoc' && day) { day.soc = t.value === '' ? null : Math.max(5, Math.min(100, +t.value)); if (day.soc === evCfg().start) day.soc = null; saveItin(); renderItin(); }
     else if (t.id === 'orsKey') { store.set('orsKey', t.value.trim()); toast(t.value.trim() ? 'Key saved on this device' : 'Key removed'); D.itin.days.forEach(function (d) { routeDay(d, true); }); }
   });
 }
@@ -4194,7 +4452,7 @@ function start2(data) {
   var st = data.status || null;
   D.counties.forEach(function (c) { prepCounty(c); if (st && st[c.id] != null) c.g = +st[c.id]; });
   for (var k in edits) { var c = byId(k); if (c && edits[k].g === c.g) delete edits[k]; }
-  setMode(mode); buildMap(); if (location.hostname === 'localhost') window.__tpm = { map: map, D: D }; refreshChrome(); $('loading').hidden = true;
+  setMode(mode); buildMap(); scInit(); if (location.hostname === 'localhost') window.__tpm = { map: map, D: D, scCompact: scCompact, scDraw: scDraw, evPlan: evPlan, evAutoPlan: evAutoPlan }; refreshChrome(); $('loading').hidden = true;
   var flash = store.get('flash', null); if (flash) { store.set('flash', null); toast(flash); }
   if (!IN_PREVIEW && !D.counties.length && !D.caches.length && !D.route.length && !D.hist.hfound.length) showWelcome();
 }
