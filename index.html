@@ -11,6 +11,7 @@
   --accent: #b3009e;        /* route magenta, used for the primary action */
   --accent-fg: #ffffff;
   --brewdot: #c98a1b;
+  --brew40: #7a3300; --brew39: #b85a0a; --brew38: #e89526; --brewlow: #efbd62; --brewnone: #9a9a9a;
   --found: #5aa83a;
   --found-fill: rgba(130, 205, 90, 0.46);
   --notfound: #e06464;
@@ -39,7 +40,7 @@
   :root:not([data-theme="light"]) {
     --bg: #171c19; --panel: #222925; --panel-2: #2b332e; --fg: #e8eee9; --muted: #9eaaa2; --line: #3a443e;
     --accent: #e052d0; --accent-fg: #1a0f19;
-    --found: #8fcf5c; --found-fill: rgba(130, 205, 90, 0.38); --notfound: #f08a90; --notfound-fill: rgba(242, 112, 112, 0.38); --route: #ff3fd6; --itin: #5aa7ff; --itin-other: #3d6797; --itin-slow: #3fd1a8; --warn: #ff8a80; --hroute: #b580ff; --trail: #d9a35c; --fcache: #ffd24d; --fcache-edge: #2a2000; --brewdot: #e0a43a;
+    --found: #8fcf5c; --found-fill: rgba(130, 205, 90, 0.38); --notfound: #f08a90; --notfound-fill: rgba(242, 112, 112, 0.38); --route: #ff3fd6; --itin: #5aa7ff; --itin-other: #3d6797; --itin-slow: #3fd1a8; --warn: #ff8a80; --hroute: #b580ff; --trail: #d9a35c; --fcache: #ffd24d; --fcache-edge: #2a2000; --brewdot: #e0a43a; --brew40: #ff8a1f; --brew39: #e8a54a; --brew38: #c9934e; --brewlow: #8f7a5c; --brewnone: #6c6c6c;
     --county-line: #66706a; --county-edit: #f2f5f2; --label: #c9d3cc; --label-halo: rgba(23, 28, 25, 0.85);
     --cache: #6fa0ff; --special: #ff6b6b; --lab: #6fd34f; --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
@@ -48,7 +49,7 @@
 :root[data-theme="dark"] {
   --bg: #171c19; --panel: #222925; --panel-2: #2b332e; --fg: #e8eee9; --muted: #9eaaa2; --line: #3a443e;
   --accent: #e052d0; --accent-fg: #1a0f19;
-  --found: #8fcf5c; --found-fill: rgba(130, 205, 90, 0.38); --notfound: #f08a90; --notfound-fill: rgba(242, 112, 112, 0.38); --route: #ff3fd6; --itin: #5aa7ff; --itin-other: #3d6797; --itin-slow: #3fd1a8; --warn: #ff8a80; --hroute: #b580ff; --trail: #d9a35c; --fcache: #ffd24d; --fcache-edge: #2a2000; --brewdot: #e0a43a;
+  --found: #8fcf5c; --found-fill: rgba(130, 205, 90, 0.38); --notfound: #f08a90; --notfound-fill: rgba(242, 112, 112, 0.38); --route: #ff3fd6; --itin: #5aa7ff; --itin-other: #3d6797; --itin-slow: #3fd1a8; --warn: #ff8a80; --hroute: #b580ff; --trail: #d9a35c; --fcache: #ffd24d; --fcache-edge: #2a2000; --brewdot: #e0a43a; --brew40: #ff8a1f; --brew39: #e8a54a; --brew38: #c9934e; --brewlow: #8f7a5c; --brewnone: #6c6c6c;
   --county-line: #66706a; --county-edit: #f2f5f2; --label: #c9d3cc; --label-halo: rgba(23, 28, 25, 0.85);
   --cache: #6fa0ff; --special: #ff6b6b; --lab: #6fd34f; --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -1274,17 +1275,18 @@ function countyAt(lat, lon) {
 var D = null, map = null, countyLayer = null, labelPane = null;
 var edits = store.get('edits', {});            // { id: { g, was, t, done } }  — changes made on this phone
 var show = Object.assign({ counties: true, names: true, caches: true, labs: true, route: true, pois: true,
-  visits: true, itin: true, sc: true, brewtop: true, brewall: true, hroutes: true, htrails: true, hfound: true, hbrew: true, hguster: true, hhikes: true, hparks: true }, store.get('show', {}));
+  visits: true, itin: true, sc: true, brewtop: true, brew40: true, brew39: true, brew38: true, brewlow: true, brewnone: true, hroutes: true, htrails: true, hfound: true, hbrew: true, hguster: true, hhikes: true, hparks: true }, store.get('show', {}));
 var mode = store.get('mode', 'plan') === 'hist' ? 'hist' : 'plan';
 var visits = store.get('visits', []);          // places marked visited on this phone: {id, stop, name, x, y, t, pk, url, notes, g, at, len, typ, done}
 function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var MODE_LAYERS = { plan: ['sc', 'brewall', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
-var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'sc', 'brewall'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
+var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
+var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
+var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
 var LINE_LAYERS = { plan: [], hist: ['hroutes'] };
-var ZOOM_MIN = { hfound: 7, hbrew: 5.5, brewtop: 5.5, brewall: 8, sc: 6 };
+var ZOOM_MIN = { hfound: 7, hbrew: 5.5, brewtop: 5.5, brew40: 5.5, brew39: 5.5, brew38: 7, brewlow: 10, brewnone: 10, sc: 6 };
 var SMILEY_ZOOM = 12;                                    // found caches turn from dots into smileys at about town level           // layers that wait until you zoom in a little
 function zoomOk(k) { return !map || !ZOOM_MIN[k] || map.getZoom() >= ZOOM_MIN[k]; }
 function applyLayers() {
@@ -1399,6 +1401,9 @@ function tripPalette(routes) {
   return out;
 }
 function tripColor(t) { return (t && tripColors[t]) || css('--hroute'); }
+var BREW_R = { brew40: 7, brew39: 5.6, brew38: 4.6, brewlow: 3.6, brewnone: 3.2 };
+function brewBand(b) { return b.rt == null ? 'brewnone' : b.rt >= 4 ? 'brew40' : b.rt >= 3.9 ? 'brew39' : b.rt >= 3.8 ? 'brew38' : 'brewlow'; }
+function brewWorthIt(b) { return !!b.want || (b.rt != null && b.rt >= 3.8); }
 var IconMarker = L.CircleMarker.extend({ _updatePath: function () { this._renderer._updateIcon(this); } });
 function buildMap() {
   map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 3, maxZoom: 17, zoomSnap: 0.5, attributionControl: !IN_PREVIEW });
@@ -1440,9 +1445,18 @@ function buildMap() {
     return arr.map(function (p) { var m = new IconMarker([p.y, p.x], { renderer: canvas, radius: r, img: ICON_IMG[typeof key === 'function' ? key(p) : key], dim: dimFn ? dimFn(p) : false, interactive: false }); m._r0 = r; m._icon = true; allDots.push(m); return m; });
   }
   groups.pois = L.layerGroup(icons(D.pois, function (p) { return 's' + (STOPS[p.stop] ? p.stop : 6); }));
-  D.brewTop = D.brews.filter(function (b) { return b.top; }); D.brewRest = D.brews.filter(function (b) { return !b.top; });
+  // Planning breweries: a cup for your Want to Go list, a dot for the rest by Untappd rating (darker and bigger = higher)
+  D.brewTop = D.brews.filter(function (b) { return b.want; });
+  D.brewBand = {}; BREW_BANDS.forEach(function (k) { D.brewBand[k] = []; });
+  D.brews.forEach(function (b) { if (!b.want) D.brewBand[brewBand(b)].push(b); });
   groups.brewtop = L.layerGroup(icons(D.brewTop, 's1', function (b) { return !!b.tmp; }, 13));
-  groups.brewall = L.layerGroup(dots(D.brewRest, css('--brewdot'), 3.6));
+  BREW_BANDS.forEach(function (k) {
+    var col = css('--' + k), r = BREW_R[k];
+    groups[k] = L.layerGroup(D.brewBand[k].map(function (p) {
+      var m = L.circleMarker([p.y, p.x], { renderer: canvas, radius: r, color: halo, weight: 1, fillColor: col, fillOpacity: p.tmp ? 0.4 : 1, interactive: false });
+      m._r0 = r; allDots.push(m); return m;
+    }));
+  });
   groups.visits = L.layerGroup(); visitCanvas = canvas;
   groups.itin = L.layerGroup();
   // ---- history map
@@ -1525,15 +1539,16 @@ function aheadUpdate(ll) {
     h += '<button class="arow alert" type="button" data-ah="cty"><span class="aico">⚑</span><span class="atext"><b>New county: ' + esc(fullName(ahead.cty)) + '</b><small>' +
       (n ? n + ' planned ' + (n === 1 ? 'cache' : 'caches') + ' here' : 'Not found yet · no planned cache here') + '</small></span></button>';
   }
-  // a want-to-go brewery within 3 miles that isn't already a stop today
+  // a brewery on your Want to Go list or rated 3.8+ within 3 miles that isn't already a stop today
   var best = null, bd = 4828;
-  (D.brewTop || []).forEach(function (b) {
+  (D.brews || []).forEach(function (b) {
+    if (!brewWorthIt(b)) return;
     if (ahead.gone[b.name + b.x]) return;
     var d = gdist(ll, L.latLng(b.y, b.x)); if (d < bd) { bd = d; best = b; }
   });
   if (best && nx && nx.day.stops.some(function (x) { return x.name === best.name; })) best = null;
   ahead.brewNear = best;
-  if (best) h += '<div class="arow alert brew"><button class="atext" type="button" data-ah="brew"><span class="aico">🍺</span><span><b>' + esc(best.name) + '</b><small>Want-to-go brewery · ' + (bd / 1609.344).toFixed(1) + ' mi away</small></span></button>' +
+  if (best) h += '<div class="arow alert brew"><button class="atext" type="button" data-ah="brew"><span class="aico">🍺</span><span><b>' + esc(best.name) + '</b><small>' + (best.want ? 'Want-to-go brewery' : 'Rated ' + best.rt.toFixed(2)) + ' · ' + (bd / 1609.344).toFixed(1) + ' mi away</small></span></button>' +
     '<button class="ax" type="button" data-ah="brewx" aria-label="Dismiss">×</button></div>';
   if (!h) { el.hidden = true; return; }
   el.innerHTML = h + '<button class="aclose" type="button" data-ah="off" aria-label="Hide until you follow your location again">×</button>'; el.hidden = false;
@@ -1643,7 +1658,7 @@ function setBasemap(id) {
 }
 
 /* ---------- tapping ---------- */
-var KIND = { sc: 'Tesla Supercharger', brewtop: 'Want-to-go brewery', brewall: 'Brewery, not visited', pois: 'Point of interest', caches: 'Planned cache', labs: 'Lab cache', hfound: 'Found cache', hbrew: 'Brewery visited', hguster: 'Guster show', hhikes: 'Hike completed', hparks: 'Park or viewpoint', hroutes: 'Trip route', htrails: 'Trail hiked' };
+var KIND = { sc: 'Tesla Supercharger', brewtop: 'Want-to-go brewery', brew40: 'Brewery rated 4.0+', brew39: 'Brewery rated 3.9+', brew38: 'Brewery rated 3.8+', brewlow: 'Brewery rated below 3.8', brewnone: 'Brewery, not rated', pois: 'Point of interest', caches: 'Planned cache', labs: 'Lab cache', hfound: 'Found cache', hbrew: 'Brewery visited', hguster: 'Guster show', hhikes: 'Hike completed', hparks: 'Park or viewpoint', hroutes: 'Trip route', htrails: 'Trail hiked' };
 /* ======== coordinates ======== */
 var CFMT = ['ddm', 'dd', 'dms'], cfmt = store.get('cfmt', 'ddm');
 function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
@@ -1823,7 +1838,8 @@ function onTap(ev) {
       if (d < R2) hits.push({ kind: kind, f: arr[i], d: d });
     }
   }
-  var src = { pois: D.pois, caches: D.caches, labs: D.labs, brewtop: D.brewTop, brewall: D.brewRest, sc: D.sc || [] };
+  var src = { pois: D.pois, caches: D.caches, labs: D.labs, brewtop: D.brewTop, sc: D.sc || [] };
+  BREW_BANDS.forEach(function (k) { src[k] = D.brewBand[k]; });
   POINT_LAYERS[mode].forEach(function (k) { if (show[k] && zoomOk(k)) scan(src[k] || D.hist[k], k); });
   hits.sort(function (a, b) { return a.d - b.d; });
   var lp = map.latLngToLayerPoint(ev.latlng), seen = {};
@@ -1960,7 +1976,7 @@ function showPoint(kind, f) {
   var h = '', c = countyAt(f.y, f.x);
   var fmt = function (d) { if (!d) return null; var p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); };
   var place = function (f) { return [f.city, f.st].filter(Boolean).join(', ') || null; };
-  if (kind === 'caches') kind = 'cache'; else if (kind === 'labs') kind = 'lab'; else if (kind === 'brewtop' || kind === 'brewall') kind = 'brew';
+  if (kind === 'caches') kind = 'cache'; else if (kind === 'labs') kind = 'lab'; else if (/^brew./.test(kind)) kind = 'brew';
   var urlLabel = 'Open web page', extra = '';
   if (kind === 'hfound') {
     h = head('Found cache · ' + f.code, f.name || f.code) + '<dl>' + row('Found', fmt(f.fd)) + row('Type', f.type) + row('Difficulty / terrain', (f.d != null ? f.d : '?') + ' / ' + (f.t != null ? f.t : '?')) + row('Size', f.size) + row('Favorites', f.fav) + (f.arch ? row('Status', 'Archived') : '') + '</dl>';
@@ -1978,7 +1994,7 @@ function showPoint(kind, f) {
       row('Favorites', f.fav) + row('Hint', f.hint) + row('My note', f.note) + (f.avail === 0 ? row('Status', 'Disabled') : '') + '</dl>';
   } else if (kind === 'brew') {
     var bt = f.kind ? f.kind.charAt(0).toUpperCase() + f.kind.slice(1) : null;
-    h = head(f.want ? 'Brewery \u00b7 on your Want to Go list' : f.top ? 'Brewery \u00b7 top rated' : 'Brewery \u00b7 not visited yet', f.name) + '<dl>' +
+    h = head(f.want ? 'Brewery \u00b7 on your Want to Go list' : f.rt != null && f.rt >= 3.8 ? 'Brewery \u00b7 rated ' + f.rt.toFixed(2) : 'Brewery \u00b7 not visited yet', f.name) + '<dl>' +
       row('Untappd rating', f.rt != null ? f.rt.toFixed(2) : 'Not rated yet') + row('Type', bt) + row('Where', place(f)) + row('Address', f.addr) +
       (f.tmp ? row('Google says', 'Temporarily closed') : '') + '</dl>';
     urlLabel = 'Google Maps';
@@ -2218,8 +2234,12 @@ function showLayers() {
     ['caches', 'Planned geocaches', D.caches.length.toLocaleString() + ' · blue county, red special', '<span class="pt" style="background:var(--cache)"></span>'],
     ['labs', 'Lab stops', D.labs.length.toLocaleString() + ' stops', '<span class="tri"></span>'],
     ['sc', 'Tesla Superchargers', D.sc ? D.sc.filter(scOpen).length.toLocaleString() + ' open \u00b7 appear at state level \u00b7 faded = coming soon or temporarily closed' : (scMeta.busy ? 'Loading the list\u2026' : 'Turn on to load the list (needs a signal once a week)'), STOPS[10][1]],
-    ['brewtop', 'Want-to-go breweries', D.brewTop.length.toLocaleString() + ' \u00b7 Want to Go list or rated ' + '\u2265 your cutoff' + (D.brewTop.some(function (b) { return b.tmp; }) ? ' \u00b7 faded = temporarily closed' : ''), STOPS[1][1]],
-    ['brewall', 'Other breweries not visited', D.brewRest.length.toLocaleString() + ' \u00b7 appear when zoomed in to a region', '<span class="pt" style="background:var(--brewdot)"></span>'],
+    ['brewtop', 'Want to Go breweries', D.brewTop.length.toLocaleString() + ' \u00b7 your Google Want to Go list \u00b7 appear at state level' + (D.brewTop.some(function (b) { return b.tmp; }) ? ' \u00b7 faded = temporarily closed' : ''), STOPS[1][1]],
+    ['brew40', 'Rated 4.0 and up', D.brewBand.brew40.length.toLocaleString() + ' \u00b7 appear at state level', '<span class="pt" style="background:var(--brew40);width:13px;height:13px"></span>'],
+    ['brew39', 'Rated 3.90\u20133.99', D.brewBand.brew39.length.toLocaleString() + ' \u00b7 appear at state level', '<span class="pt" style="background:var(--brew39);width:11px;height:11px"></span>'],
+    ['brew38', 'Rated 3.80\u20133.89', D.brewBand.brew38.length.toLocaleString() + ' \u00b7 appear at regional level', '<span class="pt" style="background:var(--brew38);width:10px;height:10px"></span>'],
+    ['brewlow', 'Rated below 3.80', D.brewBand.brewlow.length.toLocaleString() + ' \u00b7 appear at city level', '<span class="pt" style="background:var(--brewlow);width:8px;height:8px"></span>'],
+    ['brewnone', 'Not rated yet', D.brewBand.brewnone.length.toLocaleString() + ' \u00b7 appear at city level \u00b7 faded dots = temporarily closed', '<span class="pt" style="background:var(--brewnone);width:7px;height:7px"></span>'],
     ['pois', 'Points of interest', D.pois.length.toLocaleString() + ' in this data', STOPS[3][1]],
     ['visits', 'Visited on this phone', visits.length + ' places · press and hold the map to add one', HICONS.check]
   ]);
@@ -3534,7 +3554,7 @@ function showStats() {
     '<div><span>Hikes</span><b>' + Hh.hhikes.length + '</b></div>' +
     '<div><span>Guster shows</span><b>' + Hh.hguster.length + '</b></div>' +
     '<div><span>Breweries</span><b>' + Hh.hbrew.length.toLocaleString() + '</b></div>' +
-    '<div><span>Want to visit</span><b>' + D.brews.filter(function (b) { return b.top; }).length.toLocaleString() + '</b><small>breweries left</small></div></div>';
+    '<div><span>Want to visit</span><b>' + D.brews.filter(brewWorthIt).length.toLocaleString() + '</b><small>breweries left \u00b7 Want to Go or 3.8+</small></div></div>';
   var rows = Object.keys(by).map(function (k) { return by[k]; });
   rows.sort(statSort === 'az' ? function (a, b) { return (a.c + a.s).localeCompare(b.c + b.s); }
           : statSort === 'left' ? function (a, b) { var la = a.n - a.f || 1e9, lb = b.n - b.f || 1e9; return la - lb || b.f / b.n - a.f / a.n; }
@@ -3899,7 +3919,7 @@ function placeOf(kind, f) {
   return { name: f.name || f.code || 'Stop', x: f.x, y: f.y, stop: stop, kind: kind, code: f.code || null, url: f.url || null, addr: f.addr || null };
 }
 function addToItin(kind, f, where) {
-  if (kind === 'cache') kind = 'caches'; else if (kind === 'lab') kind = 'labs'; else if (kind === 'brewtop' || kind === 'brewall') kind = 'brew';
+  if (kind === 'cache') kind = 'caches'; else if (kind === 'lab') kind = 'labs'; else if (/^brew./.test(kind)) kind = 'brew';
   if (!D.itin.days.length) addDay();
   var day = D.itin.days[curDay], p = placeOf(kind, f);
   if (where === 'start') day.start = p;
