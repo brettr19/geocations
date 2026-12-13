@@ -1282,6 +1282,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
+var APP_VERSION = '19.4';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -2260,7 +2261,7 @@ function showLayers() {
     '<p class="note">An iCaching bookmark list CSV, a Pocket Query GPX, or a Lab2Gpx GPX. You choose which caches to keep before they are added.</p>' +
     '<div class="row tight"><button class="btn" type="button" data-act="clearcaches"' + (D.caches.length ? '' : ' disabled') + '>Clear planned caches</button><button class="btn" type="button" data-act="clearlabs"' + (D.labs.length ? '' : ' disabled') + '>Clear lab stops</button></div>' +
     '<h3 class="sub">Map data from Pro</h3>';
-  if (!IN_PREVIEW) h += '<div class="row"><button class="btn" type="button" data-act="pick">Load a data file</button></div><p class="note">' + (D.built ? 'Trip data from ' + esc(D.built) + '. ' : '') + 'Loading a file replaces only the layers that file contains. County changes made on this phone are kept.</p>' +
+  if (!IN_PREVIEW) h += '<div class="row"><button class="btn" type="button" data-act="pick">Load a data file</button></div><p class="note">App version ' + APP_VERSION + '. ' + (D.built ? 'Trip data from ' + esc(D.built) + '. ' : '') + 'Loading a file replaces only the layers that file contains. County changes made on this phone are kept.</p>' +
     '<div class="row"><button class="btn" type="button" data-act="backupsheet">Back up or restore</button></div>';
   openSheet(h);
 }
