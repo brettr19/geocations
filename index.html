@@ -1126,6 +1126,56 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
 .mewrap .hdg::before { content: ''; position: absolute; left: 50%; top: 0; margin-left: -7px; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 13px solid #1a73e8; filter: drop-shadow(0 0 1px #fff); }
 .fab.track { box-shadow: var(--shadow), inset 0 0 0 2px var(--accent); }
 .fab.track svg { stroke: var(--accent); }
+/* ---- candidate review: a table and a card beside the map, computers only ---- */
+.review, #btnReview { display: none; }
+@media (min-width: 900px) and (min-height: 500px) {
+  #btnReview { display: grid; }
+  .review { position: absolute; left: 0; top: 0; bottom: 0; width: var(--rvw); z-index: 560; box-sizing: border-box; background: var(--panel); box-shadow: 2px 0 14px rgba(0,0,0,.18); display: flex; flex-direction: column; font-size: 14px; }
+  body.rv-open { --rvw: clamp(520px, 50vw, 860px); }
+  body.rv-open #map { left: var(--rvw); }
+  body.rv-open .topleft { left: calc(var(--rvw) + 16px); }
+  body.rv-open .sheet { left: calc(var(--rvw) + 16px); width: min(380px, calc(100% - var(--rvw) - 90px)); }
+  body.rv-open .ahead { display: none; }
+}
+.rv-top { padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
+.rv-top h2 { margin: 0; font-size: 20px; flex: 1; }
+.rv-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rv-line + .rv-line { margin-top: 8px; }
+.review .btn { min-height: 34px; padding: 0 12px; border-radius: 9px; border-width: 1.5px; font-size: 14px; }
+.review .x { width: 34px; height: 34px; }
+.review input[type=text], .review input[type=search], .review select { font: inherit; box-sizing: border-box; color: var(--fg); background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; height: 34px; padding: 0 8px; min-width: 0; }
+.rv-tabs { display: flex; border: 1.5px solid var(--line); border-radius: 9px; overflow: hidden; }
+.rv-tabs button { border: 0; background: none; height: 32px; padding: 0 11px; font-weight: 600; }
+.rv-tabs button + button { border-left: 1px solid var(--line); }
+.rv-tabs button[aria-pressed="true"] { background: var(--fg); color: var(--panel); }
+.rv-tabs button:focus-visible { outline-offset: -3px; }
+.rv-row { display: grid; grid-template-columns: 30px minmax(0, 2.3fr) minmax(0, 1.1fr) 42px minmax(0, 1.5fr) minmax(0, 1.1fr); gap: 0 8px; align-items: center; padding: 0 16px; box-sizing: border-box; }
+.rv-row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-row input { width: 17px; height: 17px; margin: 0; accent-color: var(--itin); }
+.rv-hd { height: 32px; border-bottom: 1px solid var(--line); background: var(--panel-2); flex: none; }
+.rv-hd button { border: 0; background: none; padding: 0; font-size: 12px; font-weight: 700; color: var(--muted); text-align: left; height: 100%; }
+.rv-body { flex: 1 1 0; min-height: 90px; overflow-y: auto; position: relative; }
+.rv-body .rv-row { position: absolute; left: 0; right: 0; height: 32px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.rv-body .rv-row:hover { background: var(--panel-2); }
+.rv-body .rv-row.cur { background: color-mix(in srgb, var(--itin) 18%, var(--panel)); }
+.rv-tag { font-size: 12px; font-weight: 600; } .rv-tag.dup { color: var(--warn); } .rv-tag.nb { color: var(--muted); } .rv-tag.brand { color: var(--itin); }
+.rv-yes { color: #2c7a1b; font-weight: 700; } .rv-no { color: var(--warn); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rv-yes { color: #81c784; } }
+.rv-empty { padding: 18px 16px; color: var(--muted); }
+.rv-card { flex: none; max-height: 58%; overflow-y: auto; border-top: 2px solid var(--line); padding: 10px 16px 14px; }
+.rv-card h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.rv-card .sm { color: var(--muted); font-size: 13px; margin: 2px 0 0; overflow-wrap: anywhere; }
+.rv-near { list-style: none; margin: 8px 0 0; padding: 6px 10px; background: var(--panel-2); border-radius: 9px; font-size: 13px; }
+.rv-near li { padding: 2px 0; }
+.rv-f { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-top: 8px; }
+.rv-f > label { color: var(--muted); font-size: 13px; }
+.rv-f .rv-line { flex-wrap: nowrap; } .rv-f input[type=text] { flex: 1; width: 100%; }
+.rv-f .chk { white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.rv-why { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-why .btn.hint { border-color: var(--warn); }
+.review kbd { font: 600 11px var(--ui); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; color: var(--muted); background: var(--panel); }
+.review .btn.primary kbd { color: inherit; background: none; border-color: currentColor; }
+.review .link { padding: 0; font-size: 13px; text-align: left; }
 </style>
 
 <div id="app">
@@ -1149,6 +1199,9 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
     <button class="fab" id="btnLayers" type="button" aria-label="Layers" title="Layers">
       <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
     </button>
+    <button class="fab" id="btnReview" type="button" aria-label="Review new breweries" title="Review new breweries">
+      <svg viewBox="0 0 24 24"><path d="M5 4h9l-1.2 6.4a3.4 3.4 0 0 1-6.6 0zM9.5 13v6M6.5 19.5h6"/><path d="m15.5 15 2 2 3.5-4.5"/></svg>
+    </button>
     <button class="fab" id="btnTools" type="button" aria-label="Map tools: coordinates, measure, circle" title="Map tools">
       <svg viewBox="0 0 24 24"><path d="M4 16.5 16.5 4l3.5 3.5L7.5 20z"/><path d="m8 12.5 1.8 1.8M10.5 10l2.6 2.6M13 7.5l1.8 1.8"/></svg>
     </button>
@@ -1166,8 +1219,10 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
   <div class="selbar toolbar" id="toolbar" hidden role="region" aria-label="Map tool"></div>
   <div class="selbar toolbar timebar" id="timebar" hidden role="region" aria-label="County map over time"></div>
   <section class="itin" id="itin" hidden aria-label="Itinerary"></section>
+  <section class="review" id="review" hidden aria-label="Review new breweries"></section>
   <section class="sheet" id="sheet" aria-live="polite"></section>
   <input type="file" id="filePick" hidden aria-label="Data file">
+  <input type="file" id="rvPick" multiple accept=".geojson,.json,.csv" hidden aria-label="Candidate files">
   <input type="file" id="planPick" hidden aria-label="Caches or lab stops file">
   <div class="toast" id="toast" hidden></div>
   <div class="selbar" id="selbar" hidden role="region" aria-label="Select counties"><div class="selhead"><b class="selcount">0 counties selected</b><span>Tap counties to add or remove them</span></div><div class="selbtns"><button class="btn" type="button" data-sel="1">Found</button><button class="btn" type="button" data-sel="2">Not Found</button><button class="btn" type="button" data-sel="0">Hidden</button><button class="btn quiet" type="button" data-sel="x">Cancel</button></div></div>
@@ -1282,7 +1337,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '19.4';     // keep in step with the cache name in sw.js
+var APP_VERSION = '19.5 trial';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -1476,7 +1531,7 @@ function buildMap() {
   groups.hguster = L.layerGroup(icons(H.hguster, 'note', null, 16));
   groups.hhikes = L.layerGroup(icons(H.hhikes, 's2'));
   groups.hparks = L.layerGroup(icons(H.hparks, 's4'));
-  if (!IN_PREVIEW) setBasemap(store.get('basemap', 'osm'));
+  if (!IN_PREVIEW) setBasemap(store.get('basemap', location.protocol === 'file:' ? 'esriStreet' : 'osm'));
   applyLayers();
 
   var v = store.get('view', null);
@@ -1832,6 +1887,7 @@ function onTap(ev) {
   if (tool) { toolTap(ev.latlng); return; }
   if (selMode) { var sc = countyAt(ev.latlng.lat, ev.latlng.lng); if (sc) { if (sel[sc.id]) delete sel[sc.id]; else sel[sc.id] = 1; drawSel(); } return; }
   sheet._tapLL = ev.latlng;
+  if (rv.open && rvTap(ev)) return;
   var hits = [], cp = ev.containerPoint, R2 = 22 * 22;
   function scan(arr, kind) {
     for (var i = 0; i < arr.length; i++) {
@@ -3906,7 +3962,7 @@ function drawItin() {
 }
 
 /* ---------- itinerary panel ---------- */
-function openItin() { document.body.classList.add('itin-open'); $('itin').classList.remove('peek'); $('itin').hidden = false; closeSheet(); if (!D.itin.days.length) addDay(); renderItin(); setTimeout(function () { map.invalidateSize(); }, 50); }
+function openItin() { rvClose(); document.body.classList.add('itin-open'); $('itin').classList.remove('peek'); $('itin').hidden = false; closeSheet(); if (!D.itin.days.length) addDay(); renderItin(); setTimeout(function () { map.invalidateSize(); }, 50); }
 function closeItin() { document.body.classList.remove('itin-open'); $('itin').hidden = true; setTimeout(function () { map.invalidateSize(); }, 50); }
 function addDay() {
   var days = D.itin.days, prev = days[days.length - 1], date = '';
@@ -4522,6 +4578,361 @@ function costsCsv() {
 }
 
 /* ---------- boot ---------- */
+/* ======== review new brewery candidates (computers only) ========
+   Pro stays the master. New_Brewery_Candidates is exported to GeoJSON, reviewed here, and the decisions go back as a CSV
+   that Apply_Candidate_Decisions.py writes into ADD_, REASON and the other columns before Review New Breweries is run. */
+var RV_TYPES = ['nano', 'micro', 'brewpub', 'regional', 'macro', 'contract'];
+var RV_WHY = ['Not a brewery', 'Already in Breweries', 'Closed', 'Not interested', 'No taproom', 'Chain', 'Contract or production only', 'Large brewer', 'Duplicate', 'Other'];   // keys 1-9 and 0
+var RV_H = 32;                                                    // table row height in pixels
+var rv = { open: false, loaded: false, rows: [], brews: [], dec: {}, tab: 'todo', st: '', flag: '', q: '', sort: 'n', dir: 1, view: [], cur: null, pick: {}, undo: [], layer: null, draft: null, last: null };
+var RV_NOISE = {}; 'the brewing brewery breweries brewpub brewhouse company co inc llc taproom tap room house beer beers and restaurant pub kitchen works project ales ale'.split(' ').forEach(function (w) { RV_NOISE[w] = 1; });
+function rvKey(name) {                                            // same as name_key in GeocationTools.pyt
+  var s = String(name || '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ');
+  var all = s.split(/\s+/).filter(Boolean), w = all.filter(function (x) { return !RV_NOISE[x]; });
+  return (w.length ? w : all).join(' ');
+}
+function rvBrand(name) { return String(name || '').split(' - ')[0].trim(); }
+function rvTidy(name) {                                           // naming rules: Co, no LLC/Inc/Ltd, no periods
+  return String(name || '').replace(/,?\s+(L\.?L\.?C|Inc|Ltd)\b\.?/gi, '').replace(/\bCompany\b/g, 'Co').replace(/\.(?!\d)/g, '').replace(/\s+/g, ' ').trim();
+}
+function rvSim(a, b) {                                            // shared letter pairs, 0 to 1
+  if (a === b) return 1; if (a.length < 2 || b.length < 2) return 0;
+  var m = {}, n = 0, i, g;
+  for (i = 0; i < a.length - 1; i++) { g = a.substr(i, 2); m[g] = (m[g] || 0) + 1; }
+  for (i = 0; i < b.length - 1; i++) { g = b.substr(i, 2); if (m[g] > 0) { m[g]--; n++; } }
+  return 2 * n / (a.length + b.length - 2);
+}
+function rvInside(a, b) {                                         // every word of the shorter name is in the longer one; returns the number of shared words
+  var A = a.split(' '), B = b.split(' '), s = A.length <= B.length ? A : B, l = s === A ? B : A;
+  return s.every(function (w) { return l.indexOf(w) >= 0; }) ? s.length : 0;
+}
+function rvSameBrand(a, b, st) {                                  // 2 = the same brand, 1 = a one-word match in the same state (could be a town name), 0 = no
+  if (!a || !b) return 0;
+  var s = a.length <= b.length ? a : b, l = s === a ? b : a, many = s.indexOf(' ') > 0;
+  if (a !== b && l.indexOf(s + ' ') !== 0) return 0;
+  return many || (a === b && st) ? 2 : st ? 1 : 0;
+}
+function rvFromGeo(gj) {
+  var fs = (gj && gj.features) || [], P = fs.length && fs[0].properties;
+  if (!P || !('Name' in P) || !('SOURCE_ID' in P)) return null;
+  var cand = 'FOUND_BY' in P || 'ADD_' in P || 'ADD' in P, out = [];
+  if (!cand && !('Brewery_Type' in P && 'VISITED' in P)) return null;
+  for (var k = 0; k < fs.length; k++) {
+    var f = fs[k], p = f.properties || {}, c = f.geometry && f.geometry.coordinates, x = null, y = null;
+    if (c) { x = +c[0]; y = +c[1]; if (Math.abs(x) > 180 || Math.abs(y) > 90) throw new Error('Coordinates are not latitude and longitude. Export with "Project to WGS_1984" checked.'); }
+    if (cand) {
+      var a = p.ADD_ !== undefined ? p.ADD_ : p.ADD;
+      out.push({ k: p.SOURCE_ID || 'oid:' + p.OBJECTID, o: p.OBJECTID, n: str(p.Name) || 'Unnamed', ty: str(p.Brewery_Type), ad: str(p.Address), c: str(p.City), s: str(p.State), ut: str(p.UT_LINK), gm: str(p.GMAPS_LINK), w: p.WANT === 1 ? 1 : 0, no: str(p.NOTES), tmp: p.Status === 2 ? 1 : 0, a: a === 1 || a === 0 ? a : null, r: str(p.REASON), x: x, y: y });
+    } else if (p.DUP_OF == null) out.push({ id: p.OBJECTID, n: str(p.Name), ty: str(p.Brewery_Type), c: str(p.City), s: str(p.State), z: p.Status, v: p.VISITED === 1 ? 1 : 0, x: x, y: y });
+  }
+  return { cand: cand, rows: out };
+}
+/* what each candidate looks like next to the brewery list: already there, same brand, or something else at the spot */
+function rvMatch() {
+  var B = rv.brews.length ? rv.brews : D.brews.map(function (b) { return { n: b.name, ty: b.kind, c: b.city, s: b.st, z: b.tmp ? 2 : 0, v: 0, x: b.x, y: b.y }; })
+    .concat((D.hist.hbrew || []).map(function (b) { return { n: b.name, c: b.city, s: b.st, z: b.closed ? 1 : b.moved ? 3 : 0, v: 1, x: b.x, y: b.y }; }));
+  rv.nB = B.length;
+  var cells = {}, words = {}, G = 0.05;
+  B.forEach(function (b, i) {
+    b._k = rvKey(b.n); b._b = rvKey(rvBrand(b.n));
+    b._b.split(' ').forEach(function (w) { if (w) (words['$' + w] = words['$' + w] || []).push(i); });
+    if (b.x != null) { var ck = Math.floor(b.x / G) + ',' + Math.floor(b.y / G); (cells[ck] = cells[ck] || []).push(i); }
+  });
+  rv.rows.forEach(function (r) {
+    var k = rvKey(r.n), kb = rvKey(rvBrand(r.n)), near = [], brand = [], like = [], used = {};
+    r.near = near; r.brand = brand; r.like = like; r.dup = null;
+    var dist = function (b) { return r.x == null || b.x == null ? null : gdist({ lat: r.y, lng: r.x }, { lat: b.y, lng: b.x }); };
+    if (r.x != null) for (var dx = -1; dx < 2; dx++) for (var dy = -1; dy < 2; dy++) (cells[(Math.floor(r.x / G) + dx) + ',' + (Math.floor(r.y / G) + dy)] || []).forEach(function (i) {
+      var b = B[i], d = dist(b); if (d > 1500) return;
+      var inside = Math.max(rvInside(k, b._k), rvInside(kb, b._b)), sim = rvSim(k, b._k);
+      var same = d <= 150 ? inside > 0 || sim >= 0.7 : k === b._k || kb === b._b || inside >= 2 || sim >= 0.85;
+      if (same || d <= 150) { near.push({ b: b, d: d, same: same }); used[i] = 1; }
+    });
+    near.sort(function (a, b) { return (b.same - a.same) || a.d - b.d; });
+    if (near.length && near[0].same) r.dup = near[0];
+    var seen = {};
+    kb.split(' ').forEach(function (w) { (words['$' + w] || []).forEach(function (i) {
+      if (seen[i] || used[i]) return; seen[i] = 1;
+      var b = B[i], m = rvSameBrand(kb, b._b, r.s === b.s); if (m) (m > 1 ? brand : like).push({ b: b, d: dist(b) });
+    }); });
+    [brand, like].forEach(function (l) { l.sort(function (a, b) { return (a.d == null ? 1e12 : a.d) - (b.d == null ? 1e12 : b.d); }); });
+  });
+}
+function rvEff(r) { var d = rv.dec[r.k]; return d ? d.a : r.a; }
+function rvCounts() { var c = { todo: 0, add: 0, no: 0, all: rv.rows.length }; rv.rows.forEach(function (r) { var a = rvEff(r); c[a === 1 ? 'add' : a === 0 ? 'no' : 'todo']++; }); return c; }
+function rvPending() { return Object.keys(rv.dec).filter(function (k) { return !rv.dec[k].done; }); }
+function rvSaveDec() { return idbPut({ reviewDec: rv.dec }).catch(function () { toast('This browser is not keeping your decisions. Save the CSV before closing.'); }); }
+function rvFlag(r) { return r.dup ? ['dup', 'Already in list?'] : r.ty === 'not a brewery?' ? ['nb', 'Google: not a brewery'] : r.brand.length ? ['brand', 'Same brand in list'] : r.tmp ? ['nb', 'Temporarily closed'] : ['', '']; }
+function rvFilter() {
+  var q = rv.q.trim().toLowerCase();
+  rv.view = rv.rows.filter(function (r) {
+    var a = rvEff(r);
+    if (rv.tab === 'todo' ? a != null : rv.tab === 'add' ? a !== 1 : rv.tab === 'no' ? a !== 0 : false) return false;
+    if (rv.st && (r.s || '?') !== rv.st) return false;
+    if (rv.flag === 'dup' ? !r.dup : rv.flag === 'nb' ? r.ty !== 'not a brewery?' : rv.flag === 'brand' ? !r.brand.length || !!r.dup : rv.flag === 'note' ? !r.tri : rv.flag === 'tmp' ? !r.tmp : rv.flag === 'none' ? r.dup || r.brand.length || r.ty === 'not a brewery?' || r.tmp : false) return false;
+    return !q || (r.n + ' ' + (r.c || '') + ' ' + (r.ad || '') + ' ' + ((rv.dec[r.k] || {}).n || '')).toLowerCase().indexOf(q) >= 0;
+  });
+  var val = { n: function (r) { return r.n; }, c: function (r) { return r.c || ''; }, s: function (r) { return (r.s || '') + '|' + (r.c || ''); }, f: function (r) { return rvFlag(r)[1] || '~'; }, d: function (r) { return rvDecText(r) || '~'; } }[rv.sort];
+  rv.view.forEach(function (r) { r._s = val(r).toLowerCase(); });
+  rv.view.sort(function (a, b) { return (a._s < b._s ? -1 : a._s > b._s ? 1 : a.n < b.n ? -1 : a.n > b.n ? 1 : a.o - b.o) * rv.dir; });
+}
+function rvDecText(r) { var a = rvEff(r), d = rv.dec[r.k]; return a === 1 ? 'Add' : a === 0 ? 'Exclude: ' + ((d ? d.r : r.r) || 'Not interested') : ''; }
+function rvBody() {                                               // only the rows in sight are drawn
+  var el = $('rvBody'); if (!el) return;
+  if (!rv.view.length) { el.innerHTML = '<div class="rv-empty">' + (rv.tab === 'todo' && !rv.q && !rv.st && !rv.flag ? 'Every candidate has a decision. Save the CSV and apply it in Pro.' : 'Nothing matches these filters.') + '</div>'; return; }
+  var a = Math.max(0, Math.floor(el.scrollTop / RV_H) - 6), z = Math.min(rv.view.length, a + Math.ceil(el.clientHeight / RV_H) + 12), h = '<div style="height:' + rv.view.length * RV_H + 'px"></div>';
+  for (var i = a; i < z; i++) {
+    var r = rv.view[i], d = rv.dec[r.k], f = rvFlag(r), t = rvDecText(r);
+    h += '<div class="rv-row' + (r === rv.cur ? ' cur' : '') + '" data-rk="' + esc(r.k) + '" style="top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select ' + esc(r.n) + '"' + (rv.pick[r.k] ? ' checked' : '') + '><span title="' + esc(r.n) + '">' + esc((d && d.a === 1 && d.n) || r.n) + '</span><span>' + esc(r.c) + '</span><span>' + esc(r.s) + '</span><span class="rv-tag ' + f[0] + '">' + f[1] + '</span><span class="' + (t === 'Add' ? 'rv-yes' : 'rv-no') + '" title="' + esc(t) + '">' + esc(t) + '</span></div>';
+  }
+  el.innerHTML = h;
+}
+function rvTop() {
+  var c = rvCounts(), p = rvPending().length, sts = {}, opt = function (v, t, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+  rv.rows.forEach(function (r) { if (rvEff(r) == null || rv.tab !== 'todo') sts[r.s || '?'] = (sts[r.s || '?'] || 0) + 1; });
+  if (rv.st && !sts[rv.st]) sts[rv.st] = 0;
+  var tab = function (k, t) { return '<button type="button" data-rv="tab" data-v="' + k + '" aria-pressed="' + (rv.tab === k) + '">' + t + ' ' + c[k].toLocaleString() + '</button>'; };
+  $('rvTop').innerHTML = '<div class="rv-line"><h2>Review new breweries</h2><button class="btn" type="button" data-rv="files">Files</button>' +
+    '<button class="btn primary" type="button" data-rv="save"' + (p ? '' : ' disabled') + '>' + (p ? 'Save ' + p.toLocaleString() + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-rv="close" aria-label="Close">×</button></div>' +
+    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show">' + tab('todo', 'To decide') + tab('add', 'Add') + tab('no', 'Exclude') + tab('all', 'All') + '</div>' +
+    (rv.undo.length ? '<button class="link" type="button" data-rv="undo">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
+    '<div class="rv-line"><select id="rvSt" aria-label="State">' + opt('', 'All states', rv.st) + Object.keys(sts).sort().map(function (s) { return opt(s, s + ' (' + sts[s] + ')', rv.st); }).join('') + '</select>' +
+    '<select id="rvFlag" aria-label="Flag">' + opt('', 'Any flag', rv.flag) + opt('dup', 'Already in list?', rv.flag) + opt('brand', 'Same brand in list', rv.flag) + opt('nb', 'Google: not a brewery', rv.flag) + opt('tmp', 'Temporarily closed', rv.flag) + (rv.rows.some(function (r) { return r.tri; }) ? opt('note', 'Has a triage note', rv.flag) : '') + opt('none', 'No flag', rv.flag) + '</select>' +
+    '<input type="search" id="rvQ" placeholder="Name, city or street" aria-label="Search" style="flex:1" value="' + esc(rv.q) + '"></div>';
+}
+function rvHead() {
+  var th = function (k, t) { return '<button type="button" data-rv="sort" data-v="' + k + '">' + t + (rv.sort === k ? (rv.dir > 0 ? ' ▲' : ' ▼') : '') + '</button>'; };
+  var n = rv.view.length, on = n && rv.view.every(function (r) { return rv.pick[r.k]; });
+  $('rvHd').innerHTML = '<input type="checkbox" id="rvAll" aria-label="Select all ' + n + ' rows shown"' + (on ? ' checked' : '') + '>' + th('n', 'Name') + th('c', 'City') + th('s', 'State') + th('f', 'Flag') + th('d', 'Decision');
+}
+function rvMi(d) { return d == null ? '' : d < 1000 ? Math.round(d) + ' m' : fmtDist(d); }
+function rvDraft(r) {                                             // what the card starts with: your decision, or tidied values
+  var d = rv.dec[r.k];
+  if (d && d.a === 1) return { n: d.n, ty: d.ty || '', w: d.w, ut: d.ut || '', gm: d.gm || '', no: d.no || '' };
+  var ty = RV_TYPES.indexOf(r.ty) >= 0 ? r.ty : '';
+  if (!ty) { var par = r.brand.concat(r.near.filter(function (x) { return x.same && rvSameBrand(rvKey(rvBrand(r.n)), x.b._b, true) > 1; })).filter(function (x) { return RV_TYPES.indexOf(x.b.ty) >= 0; })[0]; if (par) ty = par.b.ty; }
+  return { n: r.a === 1 ? r.n : rvTidy(r.n), ty: ty, w: r.w, ut: '', gm: '', no: (d && d.no) || r.no || '' };
+}
+function rvCard() {
+  var el = $('rvCard'), ks = Object.keys(rv.pick), r = rv.cur, h;
+  if (ks.length) {
+    el.hidden = false;
+    el.innerHTML = '<h3>' + ks.length.toLocaleString() + (ks.length === 1 ? ' row' : ' rows') + ' selected</h3><p class="sm">Adding tidies the names and gives a location its parent brewery\'s type where the brand is already in your list.</p>' +
+      '<div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-rv="madd">Add</button><select id="rvWhy" aria-label="Reason">' + RV_WHY.map(function (w) { return '<option>' + w + '</option>'; }).join('') + '</select><button class="btn" type="button" data-rv="mno">Exclude</button><button class="btn" type="button" data-rv="mclear">Back to undecided</button><button class="link" type="button" data-rv="mnone">Clear selection</button></div>';
+    return;
+  }
+  el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
+  var f = rv.draft, link = function (u, t, k) { return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="rvL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + t + '<kbd>' + k + '</kbd></a>' : ''; };
+  var item = function (x, what) { var b = x.b, z = { 1: 'closed', 2: 'temporarily closed', 3: 'moved', 4: 'not found on Google' }[b.z]; return '<li>' + (what ? '<b class="rv-tag ' + what[0] + '">' + what[1] + '</b> ' : '') + esc(b.n) + (b.id != null ? ' #' + b.id : '') + ' · ' + esc([b.c, b.s].filter(Boolean).join(', ')) + (x.d == null ? '' : ' · ' + rvMi(x.d) + ' away') + (b.ty ? ' · ' + esc(b.ty) : '') + (b.v ? ' · visited' : '') + (z ? ' · ' + z : '') + '</li>'; };
+  var near = r.near.slice(0, 3).map(function (x) { return item(x, x.same ? ['dup', 'Same place?'] : ['nb', 'Next door']); }).concat(r.brand.slice(0, 3).map(function (x) { return item(x, ['brand', 'Same brand']); })).concat(r.like.slice(0, 2).map(function (x) { return item(x, ['nb', 'Similar name']); }));
+  if (r.brand.length > 3) near.push('<li>and ' + (r.brand.length - 3) + ' more with this brand</li>');
+  var sug = r.dup ? 'Already in Breweries' : r.ty === 'not a brewery?' ? 'Not a brewery' : '', t = rvDecText(r);
+  var suf = r.brand.length && r.c && f.n.indexOf(' - ') < 0 ? rvBrand(r.brand[0].b.n) + ' - ' + r.c : '';
+  h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(r.n) + '</h3><p class="sm">' + esc(r.ad || [r.c, r.s].filter(Boolean).join(', ')) + (r.tmp ? ' · temporarily closed' : '') + (r.ty === 'not a brewery?' ? ' · Google does not list it as a brewery' : '') + (t ? ' · <b class="' + (t === 'Add' ? 'rv-yes' : 'rv-no') + '">' + esc(t) + '</b> <button class="link" type="button" data-rv="clear">Back to undecided</button>' : '') + '</p></div>' + link(f.gm || r.gm, 'Google', 'G') + link(f.ut || r.ut, 'Untappd', 'U') + '</div>';
+  if (r.tri) h += '<ul class="rv-near">' + r.tri.map(function (x) { return '<li><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</li>'; }).join('') + '</ul>';
+  if (near.length) h += '<ul class="rv-near">' + near.join('') + '</ul>';
+  h += '<div class="rv-f"><label for="rvN">Name</label><div class="rv-line"><input type="text" id="rvN" maxlength="255" value="' + esc(f.n) + '">' + (suf && suf !== f.n ? '<button class="btn" type="button" data-rv="suf" data-v="' + esc(suf) + '" title="' + esc(suf) + '">+ city</button>' : '') + '</div>' +
+    '<label for="rvTy">Type</label><div class="rv-line"><select id="rvTy"><option value="">Not known yet</option>' + RV_TYPES.map(function (x) { return '<option' + (x === f.ty ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><label class="chk"><input type="checkbox" id="rvW"' + (f.w ? ' checked' : '') + '> Want to Go</label></div>' +
+    '<label for="rvUt">Untappd</label><input type="text" id="rvUt" maxlength="500" placeholder="Paste the brewery\'s Untappd page (optional)" value="' + esc(f.ut) + '">' +
+    '<label for="rvGm">Google</label><input type="text" id="rvGm" maxlength="500" placeholder="Paste a maps.app.goo.gl link if you checked it by hand (optional)" value="' + esc(f.gm) + '">' +
+    '<label for="rvNo">Note</label><input type="text" id="rvNo" maxlength="500" value="' + esc(f.no) + '"></div>' +
+    '<div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-rv="add">Add to Breweries<kbd>A</kbd></button><span class="sm">or exclude as:</span></div><div class="rv-why" style="margin-top:8px">' +
+    RV_WHY.map(function (w, i) { return '<button class="btn' + (w === sug ? ' hint' : '') + '" type="button" data-rv="no" data-v="' + w + '">' + w + '<kbd>' + (i + 1) % 10 + '</kbd></button>'; }).join('') + '</div>';
+  el.innerHTML = h; el.scrollTop = 0;
+}
+function rvColor(r) { var a = rvEff(r); return a === 1 ? '#2e9e3f' : a === 0 ? '#8a8a8a' : '#7b2cbf'; }
+function rvMap() {
+  if (!rv.layer) rv.layer = L.layerGroup(); rv.layer.clearLayers(); if (!rv.open) { map.removeLayer(rv.layer); return; }
+  rv.view.forEach(function (r) { if (r.x != null) rv.layer.addLayer(L.circleMarker([r.y, r.x], { renderer: visitCanvas, radius: 6, color: '#ffffff', weight: 1.5, fillColor: rvColor(r), fillOpacity: 1, interactive: false })); });
+  if (!map.hasLayer(rv.layer)) rv.layer.addTo(map);
+}
+function rvRefresh() { rvFilter(); rvTop(); rvHead(); rvBody(); rvMap(); }
+function rvShow(r, still) {                                       // open one candidate in the card and on the map
+  rv.cur = r || null; rv.draft = r ? rvDraft(r) : null; rvCard(); closeSheet();
+  var el = $('rvBody'), i = rv.view.indexOf(r);
+  if (i >= 0) { var t = i * RV_H; if (t < el.scrollTop) el.scrollTop = t; else if (t + RV_H > el.scrollTop + el.clientHeight) el.scrollTop = t + RV_H - el.clientHeight; }
+  rvBody();
+  if (r && r.x != null) { hiPoint(r); if (!still) map.setView([r.y, r.x], Math.max(map.getZoom(), 14), { animate: false }); }
+}
+function rvReadDraft() { if (!rv.draft || !$('rvN')) return; rv.draft = { n: $('rvN').value.trim(), ty: $('rvTy').value, w: $('rvW').checked ? 1 : 0, ut: $('rvUt').value.trim(), gm: $('rvGm').value.trim(), no: $('rvNo').value.trim() }; }
+function rvPut(r, d) {                                            // d null = undecided. A decision already in a file for Pro has to be taken back there too.
+  var old = rv.dec[r.k], known = old ? old.kn : [r.a == null ? 'blank' : String(r.a)];
+  if (!d && r.a == null && !(old && old.ever)) { delete rv.dec[r.k]; return; }
+  d = d || { a: null }; d.kn = known; d.ever = !!(old && old.ever); d.done = false; d.o = r.o; d.n0 = r.n; d.t = new Date().toISOString();
+  rv.dec[r.k] = d;
+}
+function rvDecide(list, make) {
+  var before = list.map(function (r) { return [r, rv.dec[r.k] ? JSON.parse(JSON.stringify(rv.dec[r.k])) : null]; });
+  rv.undo.push({ b: before, cur: rv.cur }); if (rv.undo.length > 50) rv.undo.shift();
+  list.forEach(function (r) { rvPut(r, make(r)); }); rvSaveDec();
+}
+function rvNext(at) {                                             // the row that moved up into this place, or the one below it
+  var r = rv.view[Math.min(at, rv.view.length - 1)]; rvShow(r || null);
+}
+function rvOne(make) {
+  var r = rv.cur; if (!r) return;
+  var at = rv.view.indexOf(r); rvDecide([r], make); rvRefresh();
+  if (rv.view.indexOf(r) >= 0) at++;
+  if (at >= rv.view.length && rv.view[rv.view.length - 1] === r) { rvShow(r, true); return; }
+  rvNext(Math.max(0, at));
+}
+function rvAddDec(f) { return { a: 1, n: f.n, ty: f.ty, w: f.w, ut: f.ut, gm: f.gm, no: f.no }; }
+function rvAdd() {
+  if (!rv.cur) return; rvReadDraft(); var f = rv.draft;
+  if (!f.n) { toast('Give it a name first'); $('rvN').focus(); return; }
+  if (f.ut && !/^https?:\/\/([\w-]+\.)*untappd\.com\//i.test(f.ut)) { toast('That is not an untappd.com link'); $('rvUt').focus(); return; }
+  if (f.gm && !/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|maps\.google\.com|(www\.)?google\.com)\//i.test(f.gm)) { toast('That is not a Google Maps link'); $('rvGm').focus(); return; }
+  rvOne(function () { return rvAddDec(f); });
+}
+function rvNo(why) { if (!rv.cur) return; rvReadDraft(); var no = rv.draft.no; rvOne(function () { return { a: 0, r: why, no: no }; }); }
+function rvUndo() {
+  var u = rv.undo.pop(); if (!u) { toast('Nothing to undo'); return; }
+  u.b.forEach(function (x) {
+    var now = rv.dec[x[0].k], was = x[1];
+    if (now && now.ever && !(was && was.ever && was.done)) { was = was || { a: x[0].a, r: x[0].r, n: x[0].n, ty: RV_TYPES.indexOf(x[0].ty) >= 0 ? x[0].ty : '', w: x[0].w, o: x[0].o, n0: x[0].n }; was.kn = now.kn; was.ever = true; was.done = false; }
+    else if (now && was && was.ever && JSON.stringify(now.kn) !== JSON.stringify(was.kn)) { was.kn = now.kn; was.done = false; }
+    if (was && !was.done) was.t = new Date().toISOString();        // the script uses the latest decision for a row
+    if (was) rv.dec[x[0].k] = was; else delete rv.dec[x[0].k];
+  });
+  rvSaveDec(); rvRefresh();
+  if (u.b.length === 1) rvShow(u.b[0][0]); else { toast('Undone for ' + u.b.length + ' rows'); rvShow(rv.view[0] || null, true); }
+}
+function rvMany(make, what) {
+  var list = rv.rows.filter(function (r) { return rv.pick[r.k]; }); if (!list.length) return;
+  rvDecide(list, make); rv.pick = {}; rvRefresh(); rvShow(rv.view.indexOf(rv.cur) >= 0 ? rv.cur : rv.view[0] || null, true); toast(list.length + (list.length === 1 ? ' row: ' : ' rows: ') + what);
+}
+function rvCsv(ks) {
+  var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var out = ['OBJECTID,SOURCE_ID,NAME_WAS,ADD,ADD_KNOWN,REASON,NAME,BREWERY_TYPE,WANT,UT_LINK,GMAPS_LINK,NOTES,DECIDED'];
+  ks.forEach(function (k) {
+    var d = rv.dec[k], y = d.a === 1;
+    out.push([d.o, /^oid:/.test(k) ? '' : k, d.n0, d.a == null ? 'CLEAR' : d.a, d.kn.join('/'), d.a === 0 ? d.r || 'Not interested' : '', y ? d.n : '', y ? d.ty : '', y ? d.w || 0 : '', y ? d.ut : '', y ? d.gm : '', d.a == null ? '' : d.no, d.t].map(q).join(','));
+  });
+  return '\ufeff' + out.join('\r\n') + '\r\n';
+}
+function rvSave(all) {
+  var ks = all ? Object.keys(rv.dec) : rvPending(); if (!ks.length) return;
+  var t = new Date(), z = function (n) { return ('0' + n).slice(-2); };
+  saveText('candidate_decisions_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + '.csv', rvCsv(ks), function () {
+    ks.forEach(function (k) { var d = rv.dec[k], v = d.a == null ? 'blank' : String(d.a); d.done = true; d.ever = true; if (d.kn.indexOf(v) < 0) d.kn.push(v); });
+    rvSaveDec(); rvTop(); if (rv.files) rvFiles(); toast('Saved ' + ks.length + (ks.length === 1 ? ' decision' : ' decisions') + '. Run Apply_Candidate_Decisions.py in Pro.');
+  });
+}
+function rvFiles() {
+  rv.files = true; rv.pick = {};
+  var saved = Object.keys(rv.dec).length, el = $('rvCard'); el.hidden = false;
+  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (rv.rows.length ? '<button class="btn" type="button" data-rv="nofiles">Back to review</button>' : '') + '</div>' +
+    '<ul class="rv-near"><li><b>Candidates:</b> ' + (rv.rows.length ? rv.rows.length.toLocaleString() + ' rows, loaded ' + esc(ago(rv.when)) : 'not loaded') + '</li><li><b>Brewery list to compare with:</b> ' + (rv.brews.length ? rv.brews.length.toLocaleString() + ' rows from Breweries' : rv.nB ? rv.nB.toLocaleString() + ' rows from the app\'s own data' : 'not loaded, so nothing is flagged as already in your list') + '</li></ul>' +
+    '<p class="sm" style="margin-top:8px">In Pro, run Features To JSON on New_Brewery_Candidates (and on Breweries) with Output to GeoJSON and Project to WGS_1984 checked. Choose both files together if you like. A Candidates_Triage CSV can be loaded too; its notes show beside each row.</p>' +
+    '<div class="rv-line" style="margin-top:10px"><button class="btn' + (rv.rows.length ? '' : ' primary') + '" type="button" data-rv="pick">Load files</button>' + (saved ? '<button class="btn" type="button" data-rv="saveall">Save all ' + saved.toLocaleString() + ' decisions again</button>' : '') + '</div>';
+}
+function rvLoadFiles(files) {
+  if (!files.length) return; toast('Reading…');
+  Promise.all(files.map(function (f) { return f.text().then(function (t) { return { name: f.name, t: t }; }); })).then(function (list) {
+    var put = {}, msg = [], tri = [];
+    list.forEach(function (f) {
+      if (/\.csv$/i.test(f.name)) { tri = tri.concat(parseCSV(f.t)); return; }
+      var g; try { g = rvFromGeo(JSON.parse(f.t.replace(/^\ufeff/, ''))); } catch (e) { throw e instanceof SyntaxError ? new Error(f.name + ' is not valid GeoJSON') : e; }
+      if (!g) throw new Error(f.name + ' is not New_Brewery_Candidates or Breweries');
+      if (g.cand) {
+        var old = {}; rv.rows.forEach(function (r) { if (r.tri) old[r.k] = r.tri; });
+        g.rows.forEach(function (r) { if (old[r.k]) r.tri = old[r.k]; });
+        rv.rows = g.rows; rv.when = new Date().toISOString(); rv.undo = []; rv.pick = {}; rv.cur = null; put.reviewWhen = rv.when;
+        // decisions that Pro already has are dropped; ones not saved for Pro yet are always kept
+        var by = {}; g.rows.forEach(function (r) { by[r.k] = r; });
+        Object.keys(rv.dec).forEach(function (k) { var d = rv.dec[k], r = by[k]; if (d.done && (!r || r.a === d.a)) delete rv.dec[k]; });
+        put.reviewDec = rv.dec; msg.push(g.rows.length.toLocaleString() + ' candidates');
+      } else { rv.brews = g.rows; put.reviewBrews = g.rows; msg.push(g.rows.length.toLocaleString() + ' breweries'); }
+    });
+    if (tri.length) {
+      if (!rv.rows.length) throw new Error('Load New_Brewery_Candidates before the triage CSV');
+      var byO = {}, n = 0, skip = /^(objectid|name|city|state|address|add_?|lon|lat|x|y|source_id|gmaps_link|ut_link|google|untappd)$/i;
+      rv.rows.forEach(function (r) { byO[r.o] = r; });
+      tri.forEach(function (c) { var r = byO[c.OBJECTID]; if (!r) return; var x = Object.keys(c).filter(function (k) { return c[k] && !skip.test(k); }).map(function (k) { return [k.replace(/_/g, ' '), c[k]]; }); if (x.length) { r.tri = x; n++; } });
+      if (!n) throw new Error('No notes in that CSV match these candidates (it needs an OBJECTID column)');
+      msg.push(n.toLocaleString() + ' triage notes');
+    }
+    rvMatch(); put.reviewRows = rv.rows.map(rvBare);
+    rv.files = false; rvRefresh(); rvShow(rv.view[0] || null); if (!rv.rows.length) rvFiles();
+    return idbPut(put).then(function () { toast('Loaded ' + msg.join(' and ')); }, function () { toast('Loaded, but this browser could not keep the files for next time.'); });
+  }).catch(function (e) { toast((e && e.message) || 'The file could not be read'); });
+}
+function rvBare(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== 'near' && k !== 'brand' && k !== 'like' && k !== 'dup' && k !== '_s') o[k] = r[k]; }); return o; }
+function rvOpen() {
+  closeItin(); closeSheet(); if (tool) endTool(); if (selMode) endSelect(); if (mode !== 'plan') { setMode('plan'); applyLayers(); }
+  rv.open = true; document.body.classList.add('rv-open'); $('review').hidden = false; map.invalidateSize();
+  if (!$('rvTop')) $('review').innerHTML = '<div class="rv-top" id="rvTop"></div><div class="rv-row rv-hd" id="rvHd"></div><div class="rv-body" id="rvBody"></div><div class="rv-card" id="rvCard" hidden></div>', $('rvBody').addEventListener('scroll', rvBody);
+  var go = function () { rvMatch(); rvRefresh(); if (rv.rows.length) rvShow(rv.cur || rv.view[0] || null); else rvFiles(); };
+  if (rv.loaded) { go(); return; }
+  Promise.all(['reviewRows', 'reviewBrews', 'reviewDec', 'reviewWhen'].map(idbGet)).then(function (v) { rv.rows = v[0] || []; rv.brews = v[1] || []; rv.dec = v[2] || {}; rv.when = v[3] || null; }, function () { toast('This browser is blocking storage, so decisions will not be kept.'); }).then(function () { rv.loaded = true; go(); });
+}
+function rvClose() { if (!rv.open) return; rv.open = false; document.body.classList.remove('rv-open'); $('review').hidden = true; clearHi(); rvMap(); map.invalidateSize(); }
+function rvTap(ev) {                                              // a tap on a candidate's dot opens it
+  var best = null, bd = 14 * 14, c = ev.containerPoint;
+  rv.view.forEach(function (r) { if (r.x == null) return; var p = map.latLngToContainerPoint([r.y, r.x]), d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y); if (d < bd) { bd = d; best = r; } });
+  if (best) { rv.pick = {}; rv.files = false; rvHead(); rvShow(best, true); } return !!best;
+}
+function rvStep(n) { var i = rv.view.indexOf(rv.cur); if (!rv.view.length) return; rvShow(rv.view[Math.max(0, Math.min(rv.view.length - 1, i < 0 ? 0 : i + n))]); }
+function rvWire() {
+  var el = $('review'), pick = $('rvPick');
+  $('btnReview').addEventListener('click', function () { if (rv.open) rvClose(); else rvOpen(); });
+  pick.addEventListener('change', function () { var f = [].slice.call(pick.files || []); pick.value = ''; rvLoadFiles(f); });
+  el.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-rv]'), v = b && b.getAttribute('data-v'), row = ev.target.closest('[data-rk]');
+    if (row) {
+      var k = row.getAttribute('data-rk'), r = rv.view.filter(function (x) { return x.k === k; })[0]; if (!r) return;
+      rv.files = false;
+      if (ev.target.type === 'checkbox') {
+        var on = ev.target.checked, i = rv.view.indexOf(r), j = ev.shiftKey && rv.last ? rv.view.indexOf(rv.last) : -1; if (j < 0) j = i;
+        for (var m = Math.min(i, j); m <= Math.max(i, j); m++) { if (on) rv.pick[rv.view[m].k] = 1; else delete rv.pick[rv.view[m].k]; }
+        rv.last = r; rvHead(); rvBody(); rvCard();
+      } else { rv.pick = {}; rvHead(); rvShow(r); }
+      return;
+    }
+    if (ev.target.id === 'rvAll') { rv.files = false; rv.pick = {}; if (ev.target.checked) rv.view.forEach(function (r) { rv.pick[r.k] = 1; }); rvBody(); rvCard(); return; }
+    if (!b) return;
+    var act = b.getAttribute('data-rv'), refilter = function () { rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvRefresh(); rvShow(rv.view[0] || null); };
+    if (act === 'close') rvClose();
+    else if (act === 'tab') { rv.tab = v; refilter(); }
+    else if (act === 'sort') { if (rv.sort === v) rv.dir = -rv.dir; else { rv.sort = v; rv.dir = 1; } refilter(); }
+    else if (act === 'add') rvAdd();
+    else if (act === 'no') rvNo(v);
+    else if (act === 'clear') rvOne(function () { return null; });
+    else if (act === 'suf') { rvReadDraft(); rv.draft.n = v; rvCard(); $('rvN').focus(); }
+    else if (act === 'undo') rvUndo();
+    else if (act === 'save') rvSave(false);
+    else if (act === 'saveall') rvSave(true);
+    else if (act === 'files') rvFiles();
+    else if (act === 'nofiles') { rv.files = false; rvShow(rv.cur || rv.view[0] || null, true); }
+    else if (act === 'pick') pick.click();
+    else if (act === 'madd') rvMany(function (r) { return rvAddDec(rvDraft(r)); }, 'Add');
+    else if (act === 'mno') { var w = $('rvWhy').value; rvMany(function (r) { return { a: 0, r: w, no: r.no || '' }; }, w); }
+    else if (act === 'mclear') rvMany(function () { return null; }, 'back to undecided');
+    else if (act === 'mnone') { rv.pick = {}; rvHead(); rvBody(); rvCard(); }
+  });
+  el.addEventListener('change', function (ev) {
+    if (ev.target.id === 'rvSt') rv.st = ev.target.value; else if (ev.target.id === 'rvFlag') rv.flag = ev.target.value; else return;
+    rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvRefresh(); rvShow(rv.view[0] || null);
+  });
+  el.addEventListener('input', function (ev) { if (ev.target.id !== 'rvQ') return; rv.q = ev.target.value; rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvFilter(); rvHead(); rvMap(); rvShow(rv.view[0] || null, true); });
+  window.addEventListener('resize', function () { if (rv.open) rvBody(); });
+  document.addEventListener('keydown', function (ev) {
+    if (!rv.open || rv.files || !rv.rows.length || !el.offsetWidth) return;
+    var t = ev.target, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox'), k = ev.key;
+    if (typing) { if (k === 'Enter' && t.closest('#rvCard')) { ev.preventDefault(); t.blur(); } return; }
+    if (k.toLowerCase() === 'z' && !ev.altKey) { ev.preventDefault(); rvUndo(); return; }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || Object.keys(rv.pick).length) return;
+    var used = true;
+    if (k === 'ArrowDown' || k === 'j') rvStep(1); else if (k === 'ArrowUp' || k === 'k') rvStep(-1);
+    else if (ev.repeat) return;
+    else if (k === 'a' || k === 'A') rvAdd();
+    else if (/^[0-9]$/.test(k)) rvNo(RV_WHY[(+k + 9) % 10]);
+    else if (/^[gu]$/i.test(k)) { var l = $('rvL' + k.toUpperCase()); if (l) l.click(); }
+    else used = false;
+    if (used) { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+}
+
 function start(data) { loadIcons().then(function () { start2(data); }); }
 function start2(data) {
   D = { brews: data.brews || [], counties: data.counties || [], caches: data.caches || [], labs: data.labs || [], pois: data.pois || [], route: data.route || [], built: data.built || '', hist: {} };
@@ -4540,7 +4951,7 @@ function start2(data) {
   if (!IN_PREVIEW && !D.counties.length && !D.caches.length && !D.route.length && !D.hist.hfound.length) showWelcome();
 }
 function boot() {
-  wire();
+  wire(); rvWire();
   $('filePick').addEventListener('change', function (ev) { var f = ev.target.files && ev.target.files[0]; ev.target.value = ''; importFile(f); });
   $('planPick').addEventListener('change', function (ev) { var f = ev.target.files && ev.target.files[0]; ev.target.value = ''; importPlanFile(f); });
   if (!window.L) { $('loadingMsg').textContent = 'The map library did not load. Check your connection and reload.'; return; }
