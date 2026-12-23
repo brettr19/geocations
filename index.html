@@ -1175,6 +1175,11 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
 .rv-why .btn.hint { border-color: var(--warn); }
 .review kbd { font: 600 11px var(--ui); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; color: var(--muted); background: var(--panel); }
 .review .btn.primary kbd { color: inherit; background: none; border-color: currentColor; }
+.rv-mg { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; table-layout: fixed; }
+.rv-mg th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 6px 4px 0; } .rv-mg th:first-child { width: 78px; }
+.rv-mg td { padding: 3px 8px 3px 0; border-top: 1px solid var(--line); vertical-align: top; } .rv-mg tbody th { border-top: 1px solid var(--line); vertical-align: top; padding-top: 6px; }
+.rv-mg label { display: flex; gap: 6px; align-items: flex-start; padding: 2px 0; } .rv-mg span { min-width: 0; overflow-wrap: anywhere; } .rv-mg small { display: block; color: var(--muted); }
+.rv-mg input { margin: 2px 0 0; accent-color: var(--itin); flex: none; }
 .review .link { padding: 0; font-size: 13px; text-align: left; }
 </style>
 
@@ -1337,7 +1342,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '19.5 trial';     // keep in step with the cache name in sw.js
+var APP_VERSION = '19.5 trial 2';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -4622,8 +4627,8 @@ function rvFromGeo(gj) {
     if (c) { x = +c[0]; y = +c[1]; if (Math.abs(x) > 180 || Math.abs(y) > 90) throw new Error('Coordinates are not latitude and longitude. Export with "Project to WGS_1984" checked.'); }
     if (cand) {
       var a = p.ADD_ !== undefined ? p.ADD_ : p.ADD;
-      out.push({ k: p.SOURCE_ID || 'oid:' + p.OBJECTID, o: p.OBJECTID, n: str(p.Name) || 'Unnamed', ty: str(p.Brewery_Type), ad: str(p.Address), c: str(p.City), s: str(p.State), ut: str(p.UT_LINK), gm: str(p.GMAPS_LINK), w: p.WANT === 1 ? 1 : 0, no: str(p.NOTES), tmp: p.Status === 2 ? 1 : 0, a: a === 1 || a === 0 ? a : null, r: str(p.REASON), x: x, y: y });
-    } else if (p.DUP_OF == null) out.push({ id: p.OBJECTID, n: str(p.Name), ty: str(p.Brewery_Type), c: str(p.City), s: str(p.State), z: p.Status, v: p.VISITED === 1 ? 1 : 0, x: x, y: y });
+      out.push({ k: p.SOURCE_ID || 'oid:' + p.OBJECTID, o: p.OBJECTID, n: str(p.Name) || 'Unnamed', ty: str(p.Brewery_Type), ad: str(p.Address), c: str(p.City), s: str(p.State), ut: str(p.UT_LINK), gm: str(p.GMAPS_LINK), w: p.WANT === 1 ? 1 : 0, no: str(p.NOTES), tmp: p.Status === 2 ? 1 : 0, z: p.Status, a: a === 1 || a === 0 ? a : null, r: str(p.REASON), x: x, y: y });
+    } else if (p.DUP_OF == null) out.push({ id: p.OBJECTID, n: str(p.Name), ty: str(p.Brewery_Type), ad: str(p.Address), c: str(p.City), s: str(p.State), gm: str(p.GMAPS_LINK), ut: str(p.UT_LINK), lf: str(p.LOC_FROM), z: p.Status, v: p.VISITED === 1 ? 1 : 0, x: x, y: y });
   }
   return { cand: cand, rows: out };
 }
@@ -4659,7 +4664,7 @@ function rvMatch() {
   });
 }
 function rvEff(r) { var d = rv.dec[r.k]; return d ? d.a : r.a; }
-function rvCounts() { var c = { todo: 0, add: 0, no: 0, all: rv.rows.length }; rv.rows.forEach(function (r) { var a = rvEff(r); c[a === 1 ? 'add' : a === 0 ? 'no' : 'todo']++; }); return c; }
+function rvCounts() { var c = { todo: 0, add: 0, up: 0, no: 0, all: rv.rows.length }; rv.rows.forEach(function (r) { var a = rvEff(r); c[a === 1 ? 'add' : a === 2 ? 'up' : a === 0 ? 'no' : 'todo']++; }); return c; }
 function rvPending() { return Object.keys(rv.dec).filter(function (k) { return !rv.dec[k].done; }); }
 function rvSaveDec() { return idbPut({ reviewDec: rv.dec }).catch(function () { toast('This browser is not keeping your decisions. Save the CSV before closing.'); }); }
 function rvFlag(r) { return r.dup ? ['dup', 'Already in list?'] : r.ty === 'not a brewery?' ? ['nb', 'Google: not a brewery'] : r.brand.length ? ['brand', 'Same brand in list'] : r.tmp ? ['nb', 'Temporarily closed'] : ['', '']; }
@@ -4667,7 +4672,7 @@ function rvFilter() {
   var q = rv.q.trim().toLowerCase();
   rv.view = rv.rows.filter(function (r) {
     var a = rvEff(r);
-    if (rv.tab === 'todo' ? a != null : rv.tab === 'add' ? a !== 1 : rv.tab === 'no' ? a !== 0 : false) return false;
+    if (rv.tab === 'todo' ? a != null : rv.tab === 'add' ? a !== 1 : rv.tab === 'up' ? a !== 2 : rv.tab === 'no' ? a !== 0 : false) return false;
     if (rv.st && (r.s || '?') !== rv.st) return false;
     if (rv.flag === 'dup' ? !r.dup : rv.flag === 'nb' ? r.ty !== 'not a brewery?' : rv.flag === 'brand' ? !r.brand.length || !!r.dup : rv.flag === 'note' ? !r.tri : rv.flag === 'tmp' ? !r.tmp : rv.flag === 'none' ? r.dup || r.brand.length || r.ty === 'not a brewery?' || r.tmp : false) return false;
     return !q || (r.n + ' ' + (r.c || '') + ' ' + (r.ad || '') + ' ' + ((rv.dec[r.k] || {}).n || '')).toLowerCase().indexOf(q) >= 0;
@@ -4676,14 +4681,14 @@ function rvFilter() {
   rv.view.forEach(function (r) { r._s = val(r).toLowerCase(); });
   rv.view.sort(function (a, b) { return (a._s < b._s ? -1 : a._s > b._s ? 1 : a.n < b.n ? -1 : a.n > b.n ? 1 : a.o - b.o) * rv.dir; });
 }
-function rvDecText(r) { var a = rvEff(r), d = rv.dec[r.k]; return a === 1 ? 'Add' : a === 0 ? 'Exclude: ' + ((d ? d.r : r.r) || 'Not interested') : ''; }
+function rvDecText(r) { var a = rvEff(r), d = rv.dec[r.k]; return a === 1 ? 'Add' : a === 2 ? 'Update ' + d.bn + ' #' + d.b : a === 0 ? 'Exclude: ' + ((d ? d.r : r.r) || 'Not interested') : ''; }
 function rvBody() {                                               // only the rows in sight are drawn
   var el = $('rvBody'); if (!el) return;
   if (!rv.view.length) { el.innerHTML = '<div class="rv-empty">' + (rv.tab === 'todo' && !rv.q && !rv.st && !rv.flag ? 'Every candidate has a decision. Save the CSV and apply it in Pro.' : 'Nothing matches these filters.') + '</div>'; return; }
   var a = Math.max(0, Math.floor(el.scrollTop / RV_H) - 6), z = Math.min(rv.view.length, a + Math.ceil(el.clientHeight / RV_H) + 12), h = '<div style="height:' + rv.view.length * RV_H + 'px"></div>';
   for (var i = a; i < z; i++) {
     var r = rv.view[i], d = rv.dec[r.k], f = rvFlag(r), t = rvDecText(r);
-    h += '<div class="rv-row' + (r === rv.cur ? ' cur' : '') + '" data-rk="' + esc(r.k) + '" style="top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select ' + esc(r.n) + '"' + (rv.pick[r.k] ? ' checked' : '') + '><span title="' + esc(r.n) + '">' + esc((d && d.a === 1 && d.n) || r.n) + '</span><span>' + esc(r.c) + '</span><span>' + esc(r.s) + '</span><span class="rv-tag ' + f[0] + '">' + f[1] + '</span><span class="' + (t === 'Add' ? 'rv-yes' : 'rv-no') + '" title="' + esc(t) + '">' + esc(t) + '</span></div>';
+    h += '<div class="rv-row' + (r === rv.cur ? ' cur' : '') + '" data-rk="' + esc(r.k) + '" style="top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select ' + esc(r.n) + '"' + (rv.pick[r.k] ? ' checked' : '') + '><span title="' + esc(r.n) + '">' + esc((d && d.a === 1 && d.n) || r.n) + '</span><span>' + esc(r.c) + '</span><span>' + esc(r.s) + '</span><span class="rv-tag ' + f[0] + '">' + f[1] + '</span><span class="' + (rvEff(r) ? 'rv-yes' : 'rv-no') + '" title="' + esc(t) + '">' + esc(t) + '</span></div>';
   }
   el.innerHTML = h;
 }
@@ -4694,7 +4699,7 @@ function rvTop() {
   var tab = function (k, t) { return '<button type="button" data-rv="tab" data-v="' + k + '" aria-pressed="' + (rv.tab === k) + '">' + t + ' ' + c[k].toLocaleString() + '</button>'; };
   $('rvTop').innerHTML = '<div class="rv-line"><h2>Review new breweries</h2><button class="btn" type="button" data-rv="files">Files</button>' +
     '<button class="btn primary" type="button" data-rv="save"' + (p ? '' : ' disabled') + '>' + (p ? 'Save ' + p.toLocaleString() + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-rv="close" aria-label="Close">×</button></div>' +
-    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show">' + tab('todo', 'To decide') + tab('add', 'Add') + tab('no', 'Exclude') + tab('all', 'All') + '</div>' +
+    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show">' + tab('todo', 'To decide') + tab('add', 'Add') + tab('up', 'Update') + tab('no', 'Exclude') + tab('all', 'All') + '</div>' +
     (rv.undo.length ? '<button class="link" type="button" data-rv="undo">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line"><select id="rvSt" aria-label="State">' + opt('', 'All states', rv.st) + Object.keys(sts).sort().map(function (s) { return opt(s, s + ' (' + sts[s] + ')', rv.st); }).join('') + '</select>' +
     '<select id="rvFlag" aria-label="Flag">' + opt('', 'Any flag', rv.flag) + opt('dup', 'Already in list?', rv.flag) + opt('brand', 'Same brand in list', rv.flag) + opt('nb', 'Google: not a brewery', rv.flag) + opt('tmp', 'Temporarily closed', rv.flag) + (rv.rows.some(function (r) { return r.tri; }) ? opt('note', 'Has a triage note', rv.flag) : '') + opt('none', 'No flag', rv.flag) + '</select>' +
@@ -4708,7 +4713,7 @@ function rvHead() {
 function rvMi(d) { return d == null ? '' : d < 1000 ? Math.round(d) + ' m' : fmtDist(d); }
 function rvDraft(r) {                                             // what the card starts with: your decision, or tidied values
   var d = rv.dec[r.k];
-  if (d && d.a === 1) return { n: d.n, ty: d.ty || '', w: d.w, ut: d.ut || '', gm: d.gm || '', no: d.no || '' };
+  if (d && (d.a === 1 || d.a === 2)) return { n: d.n, ty: d.ty || '', w: d.w, ut: d.ut || '', gm: d.gm || '', no: d.no || '' };
   var ty = RV_TYPES.indexOf(r.ty) >= 0 ? r.ty : '';
   if (!ty) { var par = r.brand.concat(r.near.filter(function (x) { return x.same && rvSameBrand(rvKey(rvBrand(r.n)), x.b._b, true) > 1; })).filter(function (x) { return RV_TYPES.indexOf(x.b.ty) >= 0; })[0]; if (par) ty = par.b.ty; }
   return { n: r.a === 1 ? r.n : rvTidy(r.n), ty: ty, w: r.w, ut: '', gm: '', no: (d && d.no) || r.no || '' };
@@ -4722,13 +4727,14 @@ function rvCard() {
     return;
   }
   el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
+  if (rv.mg) { rvMergeCard(el, r); return; }
   var f = rv.draft, link = function (u, t, k) { return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="rvL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + t + '<kbd>' + k + '</kbd></a>' : ''; };
-  var item = function (x, what) { var b = x.b, z = { 1: 'closed', 2: 'temporarily closed', 3: 'moved', 4: 'not found on Google' }[b.z]; return '<li>' + (what ? '<b class="rv-tag ' + what[0] + '">' + what[1] + '</b> ' : '') + esc(b.n) + (b.id != null ? ' #' + b.id : '') + ' · ' + esc([b.c, b.s].filter(Boolean).join(', ')) + (x.d == null ? '' : ' · ' + rvMi(x.d) + ' away') + (b.ty ? ' · ' + esc(b.ty) : '') + (b.v ? ' · visited' : '') + (z ? ' · ' + z : '') + '</li>'; };
+  var item = function (x, what) { var b = x.b, z = { 1: 'closed', 2: 'temporarily closed', 3: 'moved', 4: 'not found on Google' }[b.z]; return '<li>' + (what ? '<b class="rv-tag ' + what[0] + '">' + what[1] + '</b> ' : '') + esc(b.n) + (b.id != null ? ' #' + b.id : '') + ' · ' + esc([b.c, b.s].filter(Boolean).join(', ')) + (x.d == null ? '' : ' · ' + rvMi(x.d) + ' away') + (b.ty ? ' · ' + esc(b.ty) : '') + (b.v ? ' · visited' : '') + (z ? ' · ' + z : '') + (b.id != null && what ? ' <button class="link" type="button" data-rv="mgto" data-v="' + b.id + '">Update this one</button>' : '') + '</li>'; };
   var near = r.near.slice(0, 3).map(function (x) { return item(x, x.same ? ['dup', 'Same place?'] : ['nb', 'Next door']); }).concat(r.brand.slice(0, 3).map(function (x) { return item(x, ['brand', 'Same brand']); })).concat(r.like.slice(0, 2).map(function (x) { return item(x, ['nb', 'Similar name']); }));
   if (r.brand.length > 3) near.push('<li>and ' + (r.brand.length - 3) + ' more with this brand</li>');
   var sug = r.dup ? 'Already in Breweries' : r.ty === 'not a brewery?' ? 'Not a brewery' : '', t = rvDecText(r);
   var suf = r.brand.length && r.c && f.n.indexOf(' - ') < 0 ? rvBrand(r.brand[0].b.n) + ' - ' + r.c : '';
-  h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(r.n) + '</h3><p class="sm">' + esc(r.ad || [r.c, r.s].filter(Boolean).join(', ')) + (r.tmp ? ' · temporarily closed' : '') + (r.ty === 'not a brewery?' ? ' · Google does not list it as a brewery' : '') + (t ? ' · <b class="' + (t === 'Add' ? 'rv-yes' : 'rv-no') + '">' + esc(t) + '</b> <button class="link" type="button" data-rv="clear">Back to undecided</button>' : '') + '</p></div>' + link(f.gm || r.gm, 'Google', 'G') + link(f.ut || r.ut, 'Untappd', 'U') + '</div>';
+  h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(r.n) + '</h3><p class="sm">' + esc(r.ad || [r.c, r.s].filter(Boolean).join(', ')) + (r.tmp ? ' · temporarily closed' : '') + (r.ty === 'not a brewery?' ? ' · Google does not list it as a brewery' : '') + (t ? ' · <b class="' + (rvEff(r) ? 'rv-yes' : 'rv-no') + '">' + esc(t) + '</b> <button class="link" type="button" data-rv="clear">Back to undecided</button>' : '') + '</p></div>' + link(f.gm || r.gm, 'Google', 'G') + link(f.ut || r.ut, 'Untappd', 'U') + '</div>';
   if (r.tri) h += '<ul class="rv-near">' + r.tri.map(function (x) { return '<li><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</li>'; }).join('') + '</ul>';
   if (near.length) h += '<ul class="rv-near">' + near.join('') + '</ul>';
   h += '<div class="rv-f"><label for="rvN">Name</label><div class="rv-line"><input type="text" id="rvN" maxlength="255" value="' + esc(f.n) + '">' + (suf && suf !== f.n ? '<button class="btn" type="button" data-rv="suf" data-v="' + esc(suf) + '" title="' + esc(suf) + '">+ city</button>' : '') + '</div>' +
@@ -4736,11 +4742,11 @@ function rvCard() {
     '<label for="rvUt">Untappd</label><input type="text" id="rvUt" maxlength="500" placeholder="Paste the brewery\'s Untappd page (optional)" value="' + esc(f.ut) + '">' +
     '<label for="rvGm">Google</label><input type="text" id="rvGm" maxlength="500" placeholder="Paste a maps.app.goo.gl link if you checked it by hand (optional)" value="' + esc(f.gm) + '">' +
     '<label for="rvNo">Note</label><input type="text" id="rvNo" maxlength="500" value="' + esc(f.no) + '"></div>' +
-    '<div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-rv="add">Add to Breweries<kbd>A</kbd></button><span class="sm">or exclude as:</span></div><div class="rv-why" style="margin-top:8px">' +
+    '<div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-rv="add">Add to Breweries<kbd>A</kbd></button><button class="btn" type="button" data-rv="mg">Update an existing brewery<kbd>M</kbd></button><span class="sm">or exclude as:</span></div><div class="rv-why" style="margin-top:8px">' +
     RV_WHY.map(function (w, i) { return '<button class="btn' + (w === sug ? ' hint' : '') + '" type="button" data-rv="no" data-v="' + w + '">' + w + '<kbd>' + (i + 1) % 10 + '</kbd></button>'; }).join('') + '</div>';
   el.innerHTML = h; el.scrollTop = 0;
 }
-function rvColor(r) { var a = rvEff(r); return a === 1 ? '#2e9e3f' : a === 0 ? '#8a8a8a' : '#7b2cbf'; }
+function rvColor(r) { var a = rvEff(r); return a === 1 ? '#2e9e3f' : a === 2 ? '#0b6bcb' : a === 0 ? '#8a8a8a' : '#7b2cbf'; }
 function rvMap() {
   if (!rv.layer) rv.layer = L.layerGroup(); rv.layer.clearLayers(); if (!rv.open) { map.removeLayer(rv.layer); return; }
   rv.view.forEach(function (r) { if (r.x != null) rv.layer.addLayer(L.circleMarker([r.y, r.x], { renderer: visitCanvas, radius: 6, color: '#ffffff', weight: 1.5, fillColor: rvColor(r), fillOpacity: 1, interactive: false })); });
@@ -4748,7 +4754,7 @@ function rvMap() {
 }
 function rvRefresh() { rvFilter(); rvTop(); rvHead(); rvBody(); rvMap(); }
 function rvShow(r, still) {                                       // open one candidate in the card and on the map
-  rv.cur = r || null; rv.draft = r ? rvDraft(r) : null; rvCard(); closeSheet();
+  rv.mg = null; rv.cur = r || null; rv.draft = r ? rvDraft(r) : null; rvCard(); closeSheet();
   var el = $('rvBody'), i = rv.view.indexOf(r);
   if (i >= 0) { var t = i * RV_H; if (t < el.scrollTop) el.scrollTop = t; else if (t + RV_H > el.scrollTop + el.clientHeight) el.scrollTop = t + RV_H - el.clientHeight; }
   rvBody();
@@ -4757,6 +4763,7 @@ function rvShow(r, still) {                                       // open one ca
 function rvReadDraft() { if (!rv.draft || !$('rvN')) return; rv.draft = { n: $('rvN').value.trim(), ty: $('rvTy').value, w: $('rvW').checked ? 1 : 0, ut: $('rvUt').value.trim(), gm: $('rvGm').value.trim(), no: $('rvNo').value.trim() }; }
 function rvPut(r, d) {                                            // d null = undecided. A decision already in a file for Pro has to be taken back there too.
   var old = rv.dec[r.k], known = old ? old.kn : [r.a == null ? 'blank' : String(r.a)];
+  if (old && old.a === 2 && old.ever && !(d && d.a === 2)) setTimeout(function () { toast('If the script already updated Breweries for this one, put that row back in Pro by hand.'); }, 0);
   if (!d && r.a == null && !(old && old.ever)) { delete rv.dec[r.k]; return; }
   d = d || { a: null }; d.kn = known; d.ever = !!(old && old.ever); d.done = false; d.o = r.o; d.n0 = r.n; d.t = new Date().toISOString();
   rv.dec[r.k] = d;
@@ -4777,18 +4784,89 @@ function rvOne(make) {
   rvNext(Math.max(0, at));
 }
 function rvAddDec(f) { return { a: 1, n: f.n, ty: f.ty, w: f.w, ut: f.ut, gm: f.gm, no: f.no }; }
+function rvUtOk(u) { return /^https?:\/\/([\w-]+\.)*untappd\.com\//i.test(u || ''); }
+function rvGmOk(u) { return /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|maps\.google\.com|(www\.)?google\.com)\//i.test(u || ''); }
 function rvAdd() {
   if (!rv.cur) return; rvReadDraft(); var f = rv.draft;
   if (!f.n) { toast('Give it a name first'); $('rvN').focus(); return; }
-  if (f.ut && !/^https?:\/\/([\w-]+\.)*untappd\.com\//i.test(f.ut)) { toast('That is not an untappd.com link'); $('rvUt').focus(); return; }
-  if (f.gm && !/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|maps\.google\.com|(www\.)?google\.com)\//i.test(f.gm)) { toast('That is not a Google Maps link'); $('rvGm').focus(); return; }
+  if (f.ut && !rvUtOk(f.ut)) { toast('That is not an untappd.com link'); $('rvUt').focus(); return; }
+  if (f.gm && !rvGmOk(f.gm)) { toast('That is not a Google Maps link'); $('rvGm').focus(); return; }
   rvOne(function () { return rvAddDec(f); });
 }
 function rvNo(why) { if (!rv.cur) return; rvReadDraft(); var no = rv.draft.no; rvOne(function () { return { a: 0, r: why, no: no }; }); }
+/* ---- update an existing brewery from a candidate: the brewery's row stays, and takes only the values picked here ---- */
+var RV_Z = { 0: 'Open', 1: 'Permanently closed', 2: 'Temporarily closed', 3: 'Moved', 4: 'Not found on Google' };
+function rvPasted(u) { u = (u || '').toLowerCase(); return !!u && u.indexOf('google.com/maps/search') < 0 && !/^https?:\/\/maps\.google\.com\/\?cid=/.test(u); }
+function rvMerge() {
+  if (!rv.cur) return; rvReadDraft();
+  if (!rv.brews.length || !('lf' in rv.brews[0])) { toast('Load your Breweries export first (Files). This needs its addresses and links.'); return; }
+  var d = rv.dec[rv.cur.k]; if (d && d.a === 2) { rvMergeTo(d.b, d.take); return; }
+  rv.mg = { q: '' }; rvCard(); $('rvMq').focus();
+}
+function rvMergeList(r) {
+  var q = rv.mg.q.trim().toLowerCase(), k = rvKey(r.n), kb = rvKey(rvBrand(r.n)), l = [];
+  rv.brews.forEach(function (b) {
+    var s;
+    if (/^#\d+$/.test(q)) { if ('#' + b.id !== q) return; s = 0; }
+    else if (q) { var t = (b.n + ' ' + (b.c || '') + ' ' + (b.s || '') + ' ' + (b.ad || '') + ' #' + b.id).toLowerCase(); if (!q.split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; })) return; s = 0; }
+    else { s = b._k === k ? 1 : rvSameBrand(kb, b._b, r.s === b.s) || rvInside(k, b._k) >= 2 ? 0.95 : rvSim(k, b._k); if (s < 0.6) return; }
+    l.push({ b: b, s: s + (r.s === b.s ? 0.2 : 0), d: r.x == null || b.x == null ? null : gdist({ lat: r.y, lng: r.x }, { lat: b.y, lng: b.x }) });
+  });
+  l.sort(function (a, b) { return b.s - a.s || (a.d == null ? 1e12 : a.d) - (b.d == null ? 1e12 : b.d); });
+  return l.slice(0, 8).map(function (x) { var b = x.b; return '<li><button class="link" type="button" data-rv="mgto" data-v="' + b.id + '">' + esc(b.n) + ' #' + b.id + '</button> · ' + esc([b.c, b.s].filter(Boolean).join(', ')) + (x.d == null ? ' · no location' : ' · ' + rvMi(x.d) + ' away') + (b.v ? ' · visited' : '') + (b.z ? ' · ' + (RV_Z[b.z] || '').toLowerCase() : '') + '</li>'; }).join('') || '<li>No brewery matches. Try part of the name or the city.</li>';
+}
+function rvMergeRows(r, b) {                                      // only what differs; m = value in Breweries, t = value from the candidate, on = picked at first
+  var f = rv.draft, out = [], add = function (k, label, m, t, on, lock) { if (t && t !== m) out.push({ k: k, label: label, m: m, t: t, on: on && !lock, lock: lock }); };
+  var d = r.x == null || b.x == null ? null : gdist({ lat: r.y, lng: r.x }, { lat: b.y, lng: b.x }), hand = b.lf === 'Breweries visited', keep = hand || b.v || b.z === 3;
+  if (r.x != null && (d == null || d > 1)) add('LOCATION', 'Location', b.x == null ? 'No location' : 'Where it is now', d == null ? 'Candidate\'s spot' : rvMi(d) + ' from there', !b.v, hand ? 'You placed this point by hand' : b.z === 3 ? 'Old location kept for your history' : '');
+  add('NAME', 'Name', b.n, f.n || r.n, false);
+  add('ADDRESS', 'Address', b.ad, r.ad, !keep); add('CITY', 'City', b.c, r.c, !keep); add('STATE', 'State', b.s, r.s, !keep);
+  add('BREWERY_TYPE', 'Type', b.ty, f.ty, !b.ty);
+  add('STATUS', 'Status', RV_Z[b.z] || 'Blank', RV_Z[r.z], !keep, b.z === 3 ? 'Moved is kept for your history' : '');
+  add('GMAPS_LINK', 'Google link', b.gm, f.gm || r.gm, !keep, rvPasted(b.gm) ? 'You pasted this link' : '');
+  add('UT_LINK', 'Untappd', b.ut, f.ut, true);
+  return out;
+}
+function rvMergeTo(id, take) {
+  var r = rv.cur, b = rv.brews.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+  if (!b || !('lf' in b)) { toast('Load your Breweries export first (Files). This needs its addresses and links.'); return; }
+  var other = Object.keys(rv.dec).filter(function (k) { return k !== r.k && rv.dec[k].a === 2 && rv.dec[k].b === id; })[0];
+  if (other) { toast(rv.dec[other].n0 + ' is already set to update that brewery'); return; }
+  rv.mg = { b: b, take: {} }; rvMergeRows(r, b).forEach(function (x) { rv.mg.take[x.k] = take ? take.indexOf(x.k) >= 0 && !x.lock : x.on; });
+  closeSheet(); rvCard(); hiPoint(r);
+  if (b.x != null && r.x != null) {
+    hiLayer.addLayer(L.polyline([[b.y, b.x], [r.y, r.x]], { renderer: hiRend, pane: 'hilite', color: '#d32f2f', weight: 3, dashArray: '6 6', interactive: false }));
+    hiLayer.addLayer(L.circleMarker([b.y, b.x], { renderer: hiRend, pane: 'hilite', radius: 12, color: '#d32f2f', weight: 4, fillOpacity: 0, interactive: false }));
+    map.fitBounds([[b.y, b.x], [r.y, r.x]], { padding: [70, 70], maxZoom: 15, animate: false });
+  }
+}
+function rvMergeCard(el, r) {
+  var m = rv.mg, b = m.b, back = '<button class="btn" type="button" data-rv="mgback">Cancel</button>';
+  if (!b) {
+    el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Which brewery should ' + esc(r.n) + ' update?</h3>' + back + '</div><div class="rv-line" style="margin-top:8px"><input type="search" id="rvMq" style="flex:1" placeholder="Search Breweries by name, city or #OBJECTID" aria-label="Search Breweries" value="' + esc(m.q) + '"></div><ul class="rv-near" id="rvMl">' + rvMergeList(r) + '</ul>';
+    return;
+  }
+  var short = function (v) { return v ? esc(String(v).replace(/^https?:\/\//, '').slice(0, 60)) : '<i>blank</i>'; };
+  el.innerHTML = '<h3>Update ' + esc(b.n) + ' #' + b.id + '</h3><p class="sm">Pick which value to keep. Its visits, rating, Want to Go, notes and anything not listed stay as they are, and this candidate is not added. If it is a second location, cancel and add it instead.' + (b.x != null && r.x != null ? ' On the map, red is where the brewery is now and yellow is the candidate.' : '') + '</p>' +
+    (b.v ? '<p class="sm"><b>You have visited this one.</b> If it moved since then, cancel and add the candidate as a new brewery, so your visit stays at the old spot.</p>' : '') +
+    '<table class="rv-mg"><thead><tr><th></th><th>In Breweries</th><th>From the candidate</th></tr></thead><tbody>' +
+    rvMergeRows(r, b).map(function (x) { var on = m.take[x.k], c = function (v, t, dis) { return '<td><label><input type="radio" name="mg' + x.k + '" data-take="' + x.k + '" value="' + v + '"' + (on === (v === 1) ? ' checked' : '') + (dis ? ' disabled' : '') + '> <span>' + t + '</span></label></td>'; }; return '<tr><th>' + x.label + '</th>' + c(0, short(x.m) + (x.lock ? '<small>' + x.lock + '</small>' : '')) + c(1, short(x.t), x.lock) + '</tr>'; }).join('') +
+    '</tbody></table><div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-rv="mgok">Update this brewery</button>' + back + '<button class="link" type="button" data-rv="mgpick">Choose a different brewery</button></div>';
+  el.scrollTop = 0;
+}
+function rvMergeOk() {
+  var b = rv.mg.b, f = rv.draft, take = Object.keys(rv.mg.take).filter(function (k) { return rv.mg.take[k]; });
+  if (!take.length) { toast('Nothing is picked from the candidate. To leave the brewery as it is, exclude this as Already in Breweries.'); return; }
+  if (take.indexOf('UT_LINK') >= 0 && !rvUtOk(f.ut)) { toast('That is not an untappd.com link'); return; }
+  if (take.indexOf('GMAPS_LINK') >= 0 && f.gm && !rvGmOk(f.gm)) { toast('That is not a Google Maps link'); return; }
+  rvOne(function () { return { a: 2, b: b.id, bn: b.n, bx: b.x, by: b.y, take: take, n: f.n, ty: f.ty, ut: f.ut, gm: f.gm, no: '' }; });
+}
 function rvUndo() {
   var u = rv.undo.pop(); if (!u) { toast('Nothing to undo'); return; }
+  var gone = false;
   u.b.forEach(function (x) {
     var now = rv.dec[x[0].k], was = x[1];
+    if (now && now.a === 2 && now.ever) gone = true;
     if (now && now.ever && !(was && was.ever && was.done)) { was = was || { a: x[0].a, r: x[0].r, n: x[0].n, ty: RV_TYPES.indexOf(x[0].ty) >= 0 ? x[0].ty : '', w: x[0].w, o: x[0].o, n0: x[0].n }; was.kn = now.kn; was.ever = true; was.done = false; }
     else if (now && was && was.ever && JSON.stringify(now.kn) !== JSON.stringify(was.kn)) { was.kn = now.kn; was.done = false; }
     if (was && !was.done) was.t = new Date().toISOString();        // the script uses the latest decision for a row
@@ -4796,6 +4874,7 @@ function rvUndo() {
   });
   rvSaveDec(); rvRefresh();
   if (u.b.length === 1) rvShow(u.b[0][0]); else { toast('Undone for ' + u.b.length + ' rows'); rvShow(rv.view[0] || null, true); }
+  if (gone) toast('If the script already updated Breweries for this one, put that row back in Pro by hand.');
 }
 function rvMany(make, what) {
   var list = rv.rows.filter(function (r) { return rv.pick[r.k]; }); if (!list.length) return;
@@ -4803,10 +4882,10 @@ function rvMany(make, what) {
 }
 function rvCsv(ks) {
   var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  var out = ['OBJECTID,SOURCE_ID,NAME_WAS,ADD,ADD_KNOWN,REASON,NAME,BREWERY_TYPE,WANT,UT_LINK,GMAPS_LINK,NOTES,DECIDED'];
+  var out = ['OBJECTID,SOURCE_ID,NAME_WAS,ADD,ADD_KNOWN,REASON,NAME,BREWERY_TYPE,WANT,UT_LINK,GMAPS_LINK,NOTES,DECIDED,BREW_OBJECTID,BREW_NAME_WAS,BREW_LON_WAS,BREW_LAT_WAS,TAKE'];
   ks.forEach(function (k) {
-    var d = rv.dec[k], y = d.a === 1;
-    out.push([d.o, /^oid:/.test(k) ? '' : k, d.n0, d.a == null ? 'CLEAR' : d.a, d.kn.join('/'), d.a === 0 ? d.r || 'Not interested' : '', y ? d.n : '', y ? d.ty : '', y ? d.w || 0 : '', y ? d.ut : '', y ? d.gm : '', d.a == null ? '' : d.no, d.t].map(q).join(','));
+    var d = rv.dec[k], u = d.a === 2, y = d.a === 1 || u;
+    out.push([d.o, /^oid:/.test(k) ? '' : k, d.n0, d.a == null ? 'CLEAR' : u ? 'UPDATE' : d.a, d.kn.join('/'), d.a === 0 ? d.r || 'Not interested' : '', y ? d.n : '', y ? d.ty : '', y && !u ? d.w || 0 : '', y ? d.ut : '', y ? d.gm : '', d.a == null ? '' : d.no, d.t, u ? d.b : '', u ? d.bn : '', u ? d.bx : '', u ? d.by : '', u ? d.take.join('/') : ''].map(q).join(','));
   });
   return '\ufeff' + out.join('\r\n') + '\r\n';
 }
@@ -4814,7 +4893,7 @@ function rvSave(all) {
   var ks = all ? Object.keys(rv.dec) : rvPending(); if (!ks.length) return;
   var t = new Date(), z = function (n) { return ('0' + n).slice(-2); };
   saveText('candidate_decisions_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + '.csv', rvCsv(ks), function () {
-    ks.forEach(function (k) { var d = rv.dec[k], v = d.a == null ? 'blank' : String(d.a); d.done = true; d.ever = true; if (d.kn.indexOf(v) < 0) d.kn.push(v); });
+    ks.forEach(function (k) { var d = rv.dec[k], v = d.a == null ? 'blank' : d.a === 2 ? '0' : String(d.a); d.done = true; d.ever = true; if (d.kn.indexOf(v) < 0) d.kn.push(v); });
     rvSaveDec(); rvTop(); if (rv.files) rvFiles(); toast('Saved ' + ks.length + (ks.length === 1 ? ' decision' : ' decisions') + '. Run Apply_Candidate_Decisions.py in Pro.');
   });
 }
@@ -4840,7 +4919,7 @@ function rvLoadFiles(files) {
         rv.rows = g.rows; rv.when = new Date().toISOString(); rv.undo = []; rv.pick = {}; rv.cur = null; put.reviewWhen = rv.when;
         // decisions that Pro already has are dropped; ones not saved for Pro yet are always kept
         var by = {}; g.rows.forEach(function (r) { by[r.k] = r; });
-        Object.keys(rv.dec).forEach(function (k) { var d = rv.dec[k], r = by[k]; if (d.done && (!r || r.a === d.a)) delete rv.dec[k]; });
+        Object.keys(rv.dec).forEach(function (k) { var d = rv.dec[k], r = by[k]; if (d.done && (!r || r.a === d.a || (d.a === 2 && r.a === 0 && /^Used to update Breweries #/.test(r.no || '')))) delete rv.dec[k]; });
         put.reviewDec = rv.dec; msg.push(g.rows.length.toLocaleString() + ' candidates');
       } else { rv.brews = g.rows; put.reviewBrews = g.rows; msg.push(g.rows.length.toLocaleString() + ' breweries'); }
     });
@@ -4897,6 +4976,11 @@ function rvWire() {
     else if (act === 'sort') { if (rv.sort === v) rv.dir = -rv.dir; else { rv.sort = v; rv.dir = 1; } refilter(); }
     else if (act === 'add') rvAdd();
     else if (act === 'no') rvNo(v);
+    else if (act === 'mg') rvMerge();
+    else if (act === 'mgto') { if (!rv.mg) rvReadDraft(); rvMergeTo(+v); }
+    else if (act === 'mgback') { rv.mg = null; rvShow(rv.cur, true); }
+    else if (act === 'mgok') rvMergeOk();
+    else if (act === 'mgpick') { rv.mg = { q: '' }; clearHi(); hiPoint(rv.cur); rvCard(); $('rvMq').focus(); }
     else if (act === 'clear') rvOne(function () { return null; });
     else if (act === 'suf') { rvReadDraft(); rv.draft.n = v; rvCard(); $('rvN').focus(); }
     else if (act === 'undo') rvUndo();
@@ -4911,21 +4995,24 @@ function rvWire() {
     else if (act === 'mnone') { rv.pick = {}; rvHead(); rvBody(); rvCard(); }
   });
   el.addEventListener('change', function (ev) {
+    var tk = ev.target.getAttribute('data-take'); if (tk && rv.mg) { rv.mg.take[tk] = ev.target.value === '1'; return; }
     if (ev.target.id === 'rvSt') rv.st = ev.target.value; else if (ev.target.id === 'rvFlag') rv.flag = ev.target.value; else return;
     rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvRefresh(); rvShow(rv.view[0] || null);
   });
-  el.addEventListener('input', function (ev) { if (ev.target.id !== 'rvQ') return; rv.q = ev.target.value; rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvFilter(); rvHead(); rvMap(); rvShow(rv.view[0] || null, true); });
+  el.addEventListener('input', function (ev) { if (ev.target.id === 'rvMq' && rv.mg) { rv.mg.q = ev.target.value; $('rvMl').innerHTML = rvMergeList(rv.cur); return; } if (ev.target.id !== 'rvQ') return; rv.q = ev.target.value; rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvFilter(); rvHead(); rvMap(); rvShow(rv.view[0] || null, true); });
   window.addEventListener('resize', function () { if (rv.open) rvBody(); });
   document.addEventListener('keydown', function (ev) {
     if (!rv.open || rv.files || !rv.rows.length || !el.offsetWidth) return;
-    var t = ev.target, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox'), k = ev.key;
+    var t = ev.target, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox' && t.type !== 'radio'), k = ev.key;
     if (typing) { if (k === 'Enter' && t.closest('#rvCard')) { ev.preventDefault(); t.blur(); } return; }
     if (k.toLowerCase() === 'z' && !ev.altKey) { ev.preventDefault(); rvUndo(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || Object.keys(rv.pick).length) return;
     var used = true;
+    if (rv.mg) { if (k === 'Escape') { rv.mg = null; rvShow(rv.cur, true); return; } if (!/^(Arrow|j$|k$)/.test(k)) return; if (t.type === 'radio') return; }
     if (k === 'ArrowDown' || k === 'j') rvStep(1); else if (k === 'ArrowUp' || k === 'k') rvStep(-1);
     else if (ev.repeat) return;
     else if (k === 'a' || k === 'A') rvAdd();
+    else if (k === 'm' || k === 'M') rvMerge();
     else if (/^[0-9]$/.test(k)) rvNo(RV_WHY[(+k + 9) % 10]);
     else if (/^[gu]$/i.test(k)) { var l = $('rvL' + k.toUpperCase()); if (l) l.click(); }
     else used = false;
