@@ -1214,6 +1214,10 @@ table.rs { border-collapse: collapse; font-size: 13px; margin: 6px 0; } table.rs
 .ed-cp button { position: absolute; right: 2px; top: 2px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; } .ed-cp button:hover { background: var(--line); }
 .review .btn.ed-now { font-size: 12px; height: 26px; min-height: 0; padding: 0 8px; margin-top: 3px; white-space: nowrap; }
 .review .ed-n { white-space: nowrap; align-self: center; font-weight: 700; font-size: 13px; }
+.review h3.dc-h { font-size: 14px; margin: 14px 0 4px; } .dc-l { list-style: none; margin: 0; padding: 0; } .dc-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); }
+.dc-row .btn { min-width: 62px; justify-content: center; text-align: center; flex: none; } .dc-row .dc-0 { opacity: .55; } .dc-row small { display: block; color: var(--muted); font-size: 12.5px; } .dc-row small .link { font-size: 12.5px; }
+.dc-n { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: var(--itin); color: #fff; font-size: 12px; line-height: 18px; } .dc-n[hidden] { display: none; } .ed-chk.dc .rv-line { flex-wrap: wrap; }
+#edTop > .rv-line:first-child { gap: 6px; } #edTop > .rv-line:first-child .btn { padding-left: 11px; padding-right: 11px; }
 </style>
 
 <div id="app">
@@ -1383,7 +1387,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Keep the app open until they are on GitHub.'); drawVisits(); refreshChrome(); mkSoon(); }
-var APP_VERSION = '20.9';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.10';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -5207,7 +5211,7 @@ function edEntries(log) {
 }
 function edPending(k) { var n = 0; (k ? [k] : Object.keys(ED_LAYERS)).forEach(function (l) { if (ed.logs) edEntries(ed.logs[l]).forEach(function (x) { if (!x[2].done) n++; }); }); return n; }
 function edKeep() { var k = {}; k[edK('edit:' + ed.layer + ':log')] = ed.log; idbPut(k).catch(function () { toast('This browser is not keeping your edits. Save before closing.'); }); }
-function edPut(r, f, v) {                                         // h = values already saved in a file for Pro, oldest first
+function edPut(r, f, v) { dc.dirty = true;                                         // h = values already saved in a file for Pro, oldest first
   var L = ed.log[r.o] || {}, old = L[f], h = old ? old.h : [], w = edRaw(r, f), last = h.length ? h[h.length - 1] : w;
   if (edNil(v)) v = null;
   if (edSame(v, last) && !h.length) delete L[f];
@@ -5223,9 +5227,9 @@ function edUndo() {
   if (ed.busy) return;
   if (ed.ln) { edLnBack(); return; }
   var u = ed.undo.pop(); if (!u) { toast('Nothing to undo'); return; }
-  if (u.ck) { delete ck.done[u.ck]; ckKeep(); }
+  if (u.ck) { delete ck.done[u.ck]; ckKeep(); } if (u.dc) dcSet(u.dc[0], u.dc[1], false);
   u.b.forEach(function (x) { if (ed.by[x[0]]) edPut(ed.by[x[0]], x[1], x[2]); }); edKeep();
-  edMoveEnd(); edRefresh(); var r = u.ck ? ed.by[u.ck] : u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur; edShow(r && r.o < 0 && edVal(r, '_ROW') !== 'NEW' ? ed.view[0] || null : r, true); toast('Undone: ' + u.what);
+  edMoveEnd(); edRefresh(); var r = u.ck ? ed.by[u.ck] : u.dc ? ed.by[u.dc[1].o] || ed.cur : u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur; edShow(r && r.o < 0 && edVal(r, '_ROW') !== 'NEW' ? ed.view[0] || null : r, true); toast('Undone: ' + u.what);
 }
 /* ---- the filter: the SQL you would type in Select By Attributes ---- */
 function edSql(src) {
@@ -5266,23 +5270,24 @@ function edSql(src) {
   var run = or(); need(i >= tk.length, 'AND or OR'); if (ed.rows[0]) ed.rows.slice(0, 50).forEach(run); return run;
 }
 function edFilter() {
-  ckBuild(); var fit = edFit(); ed.view = ed.err ? [] : ed.rows.filter(fit); if (ed.err) ed.view = [];
+  ckBuild(); if (ed.tab === 'dc' && !dcCur()) ed.tab = 'all'; dcFresh(); var fit = edFit(); ed.view = ed.err ? [] : ed.rows.filter(fit); if (ed.err) ed.view = [];
   var L = edL();
   var s = ed.sort || L.name;
   ed.view.forEach(function (r) { var v = edVal(r, s); r._s = edNil(v) ? null : typeof v === 'number' ? v : String(v).toLowerCase(); });
   ed.view.sort(function (a, b) { return a._s === b._s ? a.o - b.o : a._s == null ? 1 : b._s == null ? -1 : (a._s < b._s ? -1 : 1) * ed.dir; });     // blanks last
+  if (ed.tab === 'dc' && !ed.sort) { var fl = dc.res[dc.on]; ed.view.sort(function (a, b) { return (fl[a.o].p || 0) - (fl[b.o].p || 0); }); }     // the ones that matter most come first
 }
 function edCols() { return [edL().name].concat(edL().cols, edL().bare ? [] : [ed.extra || edL().extra]); }
 function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + (edL().bare ? '' : ' minmax(0,1.2fr)'); }
 function edTop() {
   var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
-  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (trOk() ? '<button class="btn" type="button" data-tr="open">After a trip</button>' : '') + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
-    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button>' + (Object.keys(ck.by).length ? '<button type="button" data-ed="tab" data-v="chk" aria-pressed="' + (ed.tab === 'chk') + '">To check ' + ckCount().toLocaleString() + '</button>' : '') + '</div>' +
+  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (dcOk() ? '<button class="btn" type="button" data-dc="open">Checks<span class="dc-n" id="dcN" hidden></span></button>' : '') + (trOk() ? '<button class="btn" type="button" data-tr="open">After a trip</button>' : '') + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
+    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button>' + (Object.keys(ck.by).length ? '<button type="button" data-ed="tab" data-v="chk" aria-pressed="' + (ed.tab === 'chk') + '">To check ' + ckCount().toLocaleString() + '</button>' : '') + (dcCur() ? '<button type="button" data-ed="tab" data-v="dc" aria-pressed="' + (ed.tab === 'dc') + '">' + esc(dcCur().n) + ' ' + dcList(dc.on).length.toLocaleString() + '</button>' : '') + '</div>' +
     '<input type="search" id="edQ" placeholder="Search, or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '<span class="sm ed-n" id="edN" role="status"></span></div>' + (ed.tab === 'chk' && (ck.all || ckCount(true)) ? '<label class="sm" style="display:block;margin-top:6px"><input type="checkbox" id="ckAll"' + (ck.all ? ' checked' : '') + '> Also show the ' + ckCount(true).toLocaleString() + ' already handled in Pro or marked done</label>' : '') + '<p class="sm rv-no" id="edErr"></p>';
   edNote();
 }
-function edNote() { edCount(); var e = $('edErr'); if (e) { e.textContent = ed.err || ''; e.hidden = !ed.err; } }
+function edNote() { edCount(); dcBadge(); var e = $('edErr'); if (e) { e.textContent = ed.err || ''; e.hidden = !ed.err; } }
 function edHead() {
   var n = ed.view.length, on = n && ed.view.every(function (r) { return ed.pick[r.o]; }), s = ed.sort || edL().name;
   var all = ed.rows[0] ? Object.keys(ed.rows[0].p).filter(function (f) { return f !== 'OBJECTID' && f !== edL().name && edL().cols.indexOf(f) < 0; }) : [ed.extra || edL().extra];
@@ -5351,16 +5356,19 @@ function edFit() {                                               // does a row f
     if (one != null && r.o !== one) return false;
     if (r.o < 0 && edVal(r, '_ROW') !== 'NEW') return false;
     if (ed.tab === 'mod' && !ed.log[r.o]) return false; if (ed.tab === 'chk' && !ckOpen(r.o)) return false;
+    if (ed.tab === 'dc' && !dcHas(r.o)) return false;
     if (q && ('#' + r.o + ' ' + [L.name].concat(L.find).map(function (f) { return edVal(r, f) || ''; }).join(' ')).toLowerCase().indexOf(q) < 0) return false;
     try { return !run || run(r) === true; } catch (e) { ed.err = e.message; return false; }
   };
 }
-function edCount() {                                             // rows stay listed after an edit, so say how many still fit
+function edCount() {
+  if (ed.tab === 'dc') dcFresh();                                             // rows stay listed after an edit, so say how many still fit
   var e = $('edN'); if (!e) return; if (!ed.rows.length || ed.err) { e.textContent = ''; return; }
   var n = ed.view.length, err = ed.err, left = ed.sql || ed.q.trim() || ed.tab !== 'all' ? ed.view.filter(edFit()).length : n; ed.err = err;
   e.textContent = left < n ? left.toLocaleString() + ' left of ' + n.toLocaleString() : n.toLocaleString() + ' showing';
 }
 function edCard() {
+  if (dc.open && dcOk() && !ed.files) { dcCard(); return; }
   if (tr.open && trOk() && !ed.files) { trCard(); return; }
   if (go.open && goOk() && !ed.files) { goCard(); return; }
   var el = $('edCard'), L = edL(), n = Object.keys(ed.pick).length, r = ed.cur;
@@ -5371,8 +5379,8 @@ function edCard() {
   var was = function (f) { var e = log[f]; return e ? '<small class="ed-was">was ' + (esc(edText(f, e.w)) || 'blank') + ' <button class="link" type="button" data-ed="back" data-v="' + f + '">Put back</button></small>' : ''; };
   var h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(edTitle(r)) + '</h3><p class="sm">' + (r.o < 0 ? (ed.src === 'gh' ? 'New, not saved yet' : 'New, not in Pro yet') : '#' + r.o) + (r.o > 0 && Object.keys(log).length ? ' · ' + pl(Object.keys(log).filter(function (f) { return !/^_(WHY|LOC)$/.test(f); }).length, 'change') + (Object.keys(log).every(function (f) { return log[f].done; }) ? ', saved for Pro' : '') : '') + '</p></div>' +
     Object.keys(L.links).map(function (k) { var u = edVal(r, L.links[k][1]); return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="edL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + L.links[k][0] + '<kbd>' + k + '</kbd></a>' : ''; }).join('') + '</div>';
-  if (edGone(r)) { el.innerHTML = h + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be ' + (log._WHY ? 'moved to Excluded_Breweries: ' + esc(log._WHY.v) : 'deleted from ' + esc(ed.layer)) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
-  h += ckHtml(r);
+  if (edGone(r)) { el.innerHTML = h + dcHtml(r) + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be ' + (log._WHY ? 'moved to Excluded_Breweries: ' + esc(log._WHY.v) : 'deleted from ' + esc(ed.layer)) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
+  h += ckHtml(r) + dcHtml(r);
   if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>'
     : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + (r.o > 0 ? was('SHAPE') : '') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
   if (L.geom === 'line') h += ed.ln ? edLnCard() : '<div class="ed-loc"><div class="rv-line"><span style="flex:1">' + (edVal(r, 'LINE') ? edText('LINE', edVal(r, 'LINE')) + ' line' : r.g ? 'Load your Routes export again (Files) to edit this line' : 'No line yet') + (r.o > 0 ? was('LINE') : '') + '</span><button class="btn" type="button" data-ed="ln">' + (edVal(r, 'LINE') || r.g ? 'Edit the line' : 'Draw the line') + '</button></div></div>';
@@ -5454,7 +5462,7 @@ function edGoTo(r) {
 }
 function edRefresh() { edFilter(); edTop(); edHead(); edBody(); edDots(); }
 function edShow(r, still) {
-  edMoveEnd(); ed.cur = r || null; ed.files = false; tr.open = false; if (!go.run) go.open = false; edCard(); closeSheet();
+  edMoveEnd(); ed.cur = r || null; ed.files = false; tr.open = dc.open = false; if (dc.back && r && ed.view.indexOf(r) >= 0) dc.back = null; if (!go.run) go.open = false; edCard(); closeSheet();
   var el = $('edBody'), i = ed.view.indexOf(r);
   if (i >= 0) { var t = i * RV_H; if (t < el.scrollTop) el.scrollTop = t; else if (t + RV_H > el.scrollTop + el.clientHeight) el.scrollTop = t + RV_H - el.clientHeight; }
   edBody(); edHi(); $('edCard').scrollTop = 0;
@@ -6096,7 +6104,7 @@ function ghSave() {
   ghCommit(null, ghSay, 0).then(function () { return ghPull(ghSay).then(trFiled).then(function () { gh.err = ''; tr.back = null; ghEnd(); toast('Saved ' + pl(n0, 'change') + ' to GitHub'); }, function () { gh.err = 'Your changes were saved to GitHub, but this copy was not refreshed afterwards. Click Check for changes.'; ed.files = true; ghEnd(true); toast(gh.err); }); }).catch(ghFail);
 }
 function ghEnd(files) {                                           // redraw after GitHub work
-  ed.busy = false; gh.note = ''; $('editor').inert = false; var show = ed.files || files || (ed.src === 'gh' && gh.conf.length); if (!ed.open) return; var again = ed.again; ed.again = null; if (gh.moved && gh.moved[again]) again = gh.moved[again]; gh.moved = null;
+  ed.busy = false; gh.note = ''; $('editor').inert = false; dcAuto(); var show = ed.files || files || (ed.src === 'gh' && gh.conf.length); if (!ed.open) return; var again = ed.again; ed.again = null; if (gh.moved && gh.moved[again]) again = gh.moved[again]; gh.moved = null;
   return edReady().then(function () { if (ed.tab === 'mod' && !Object.keys(ed.log).length) ed.tab = 'all'; edRefresh(); if (show) edFiles(); else edShow(ed.by[again] || ed.cur || ed.view[0] || null, true); });
 }
 function ghFail(e) {
@@ -7059,6 +7067,185 @@ function tyGo() {
   ghCommit({ tidy: true }, ghSay, 0).then(function () { return ghPull(ghSay); }).then(function () { gh.tidy = null; ghEnd(true); toast('Cleaned up and saved to GitHub'); }).catch(function (e) { gh.tidy = null; ghFail(e.kind === 'left' ? ghErr('other', 'There was nothing left to clean up') : e); });
 }
 document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-ty]')) tyGo(); });
+/* ================= Data checks: looks through every layer for rows worth a second look =================
+   Nothing here changes data or asks Google. A row leaves a list when it is fixed, or when you say it is fine. What you
+   called fine is kept with the values it was judged on, so it comes back only if those change. */
+var dc = { open: false, on: null, res: {}, fine: {}, when: null, busy: false, err: '' };
+function dcOk() { return ed.src === 'gh' && !!ghCfg(); }
+function dcCounty(at) { var c = countyAt(at[1], at[0]); return c; }
+function dcNearState(at, st, m) {                                  // is this state within m meters
+  var dy = m / 111320, dx = dy / Math.max(0.1, Math.cos(at[1] * Math.PI / 180));
+  for (var ring = 1; ring <= 2; ring++) for (var i = 0; i < 12; i++) { var a = i * Math.PI / 6, c = dcCounty([at[0] + Math.cos(a) * dx * ring / 2, at[1] + Math.sin(a) * dy * ring / 2]); if (c && c.s === st) return true; } return false;
+}
+function dcSpot(at) { return at ? at[0].toFixed(3) + ',' + at[1].toFixed(3) : ''; }
+function dcKeyU(u) { var m = /untappd\.com\/(?!search)([^?#]+)/i.exec(u || ''); return m ? m[1].toLowerCase().replace(/\/+$/, '') : null; }
+function dcPair(a, b, v) {                                         // which row of a pair to look at: the one that was not visited, then the newer one
+  var s = function (r) { return (v(r, 'VISITED') === 1 ? 4 : 0) + (v(r, 'WANT') === 1 ? 2 : 0) + (rvPasted(v(r, 'GMAPS_LINK')) ? 1 : 0); }, x = s(a) - s(b); return x > 0 || (!x && a.o < b.o) ? [b, a] : [a, b];
+}
+var DC = [
+  { k: 'dup', l: 'Breweries', g: 1, n: 'Possible duplicates', d: 'The same Google place or Untappd page, or similar names close together', run: function (R, v) {
+    var out = [], seen = {}, add = function (a, b, why) { var p = dcPair(a, b, v); if (seen[p[0].o]) return; seen[p[0].o] = 1; out.push({ o: p[0].o, to: p[1].o, why: why, s: p[0].o + '=' + p[1].o }); };
+    R = R.filter(function (r) { return edNil(v(r, 'DUP_OF')) && v(r, 'Status') !== 3; });
+    var by = function (f, why) { var m = {}; R.forEach(function (r) { var k = f(r); if (k) (m[k] = m[k] || []).push(r); }); Object.keys(m).forEach(function (k) { for (var i = 1; i < m[k].length; i++) add(m[k][0], m[k][i], why); }); };
+    by(function (r) { return goCid(v(r, 'GMAPS_LINK')); }, 'Both link to the same Google place'); by(function (r) { var u = v(r, 'GMAPS_LINK'); return /goo\.gl/.test(u || '') ? u : null; }, 'Both have the same Google link');
+    var N = new goNear(R.map(function (r) { return { r: r, n: v(r, 'Name'), at: v(r, 'SHAPE') }; }));
+    R.forEach(function (r) { var at = v(r, 'SHAPE'); if (!at) return; var n = v(r, 'Name'), k = rvKey(rvBrand(n)); N.near(at, 400).forEach(function (x) { var q = x[1].r; if (q.o <= r.o) return; var m = v(q, 'Name'), j = rvKey(rvBrand(m)); if (k === j || (x[0] <= 150 && (rvInside(k, j) || goStrong(n, m)))) add(r, q, 'Similar names, ' + rvMi(x[0]) + ' apart'); }); });
+    var t = {}; R.forEach(function (r) { var u = dcKeyU(v(r, 'UT_LINK')), k = u && u + '|' + String(v(r, 'City') || '').toLowerCase(); if (!k) return; if (!t[k]) t[k] = r; else if (!goBranches(v(t[k], 'Name'), v(r, 'Name'))) add(t[k], r, 'The same Untappd page in the same town'); });
+    by(function (r) { var n = v(r, 'Name'), c = v(r, 'City'); return n && c && n.toLowerCase() + '|' + c.toLowerCase() + '|' + v(r, 'State'); }, 'The same name in the same town'); return out;
+  } },
+  { k: 'spot', l: 'Breweries', g: 1, n: 'Point outside its state', d: 'The point is not in the state the brewery lists', run: function (R, v) { return dcState(R, v, 'State', 'Country'); } },
+  { k: 'contra', l: 'Breweries', g: 1, n: 'Details that disagree', d: 'Such as a visit date but not Visited, Moved with no new location, or Want to Go on a place that closed', run: function (R, v) {
+    var out = [], now = isoToday(), by = {}; R.forEach(function (r) { by[r.o] = r; }); R.forEach(function (r) {
+      var w = [], z = v(r, 'Status'), vis = v(r, 'VISITED') === 1, d = v(r, 'VISIT_DATE'), dup = v(r, 'DUP_OF');
+      if (!vis && !edNil(d)) w.push('It has a visit date but is not marked Visited'); if (!vis && !edNil(v(r, 'VISIT_NOTES'))) w.push('It has visit notes but is not marked Visited'); if (d && edDay(d) > now) w.push('The visit date is in the future');
+      if (z === 3 && edNil(v(r, 'MOVED_TO'))) w.push('It is marked Moved, with no new location'); if (z !== 3 && !edNil(v(r, 'MOVED_TO'))) w.push('It has a new location but is not marked Moved');
+      if (v(r, 'WANT') === 1 && (z === 1 || z === 3 || z === 4)) w.push('It is on Want to Go, but its status is ' + ED_LAYERS.Breweries.fields.filter(function (F) { return F.f === 'Status'; })[0].of[z]); if (v(r, 'WANT') === 1 && vis) w.push('It is on Want to Go, but you have visited it');
+      if (!edNil(dup) && (dup === r.o || !by[dup])) w.push('It is marked a duplicate of #' + dup + ', which is not in Breweries');
+      if (w.length) out.push({ o: r.o, why: w.join('. '), s: [z, vis ? 1 : 0, edDay(d), v(r, 'WANT'), dup, v(r, 'MOVED_TO') ? 1 : 0].join('|') });
+    }); return out;
+  } },
+  { k: 'name', l: 'Breweries', g: 1, n: 'Naming rules', d: 'Company, LLC, Inc, Ltd, periods, or a name all in capitals', run: function (R, v) {
+    var out = []; R.forEach(function (r) { var n = v(r, 'Name') || '', w = []; if (rvTidy(n) !== n || /\b(company|l\.?l\.?c|inc|ltd)\b/i.test(n.replace(/^(inc|company)\b/i, ''))) w.push('The name breaks a naming rule'); if (n.length > 8 && /\s/.test(n) && n === n.toUpperCase() && /[A-Z]{4}/.test(n)) w.push('The name is all in capitals'); if (w.length) out.push({ o: r.o, why: w.join('. '), s: n }); }); return out;
+  } },
+  { k: 'suf', l: 'Breweries', g: 2, n: 'Location in the name', d: 'A location suffix on a brewery with one location, or several in one state with the same name and no suffix', run: function (R, v) {
+    var by = {}, out = [], first = {}; R.forEach(function (r) { var k = rvKey(rvBrand(v(r, 'Name'))); (by[k] = by[k] || []).push(r); });
+    var keys = Object.keys(by); keys.forEach(function (k) { var w = k.split(' ')[0]; (first[w] = first[w] || []).push(k); });
+    keys.forEach(function (k) { var L = by[k], suf = L.filter(function (r) { return / - /.test(v(r, 'Name') || ''); });
+      if (L.length === 1) { if (suf.length && !first[k.split(' ')[0]].some(function (j) { return j !== k && rvInside(j, k); })) out.push({ o: L[0].o, why: 'It has a location in its name, and no other location is in your list', s: v(L[0], 'Name') }); return; }
+      var m = {}; L.forEach(function (r) { var n = (v(r, 'Name') || '').toLowerCase(); n += '|' + v(r, 'State'); (m[n] = m[n] || []).push(r); }); Object.keys(m).forEach(function (n) { var t = {}; m[n].forEach(function (r) { t[String(v(r, 'City')).toLowerCase()] = 1; }); if (Object.keys(t).length > 1 && !/ - /.test(n)) m[n].forEach(function (r) { out.push({ o: r.o, why: 'These have exactly the same name, so each needs its town or street added: ' + m[n].map(function (q) { return '#' + q.o + ' ' + (v(q, 'City') || '') + ' ' + (v(q, 'State') || ''); }).join(', '), s: v(r, 'Name') + m[n].length }); }); }); }); return out;
+  } },
+  { k: 'miss', l: 'Breweries', g: 1, n: 'Missing details', d: 'No city, state, address, Google link or point, or a type that is not on the list', run: function (R, v) {
+    var T = ED_LAYERS.Breweries.fields.filter(function (F) { return F.f === 'Brewery_Type'; })[0].of, out = []; R.forEach(function (r) { var c = v(r, 'Country'), na = edNil(c) || c === 'United States' || c === 'Canada', w = [], t = v(r, 'Brewery_Type');
+      if (edNil(v(r, 'City'))) w.push('city'); if (na && edNil(v(r, 'State'))) w.push('state'); if (edNil(v(r, 'Address'))) w.push('address'); if (!v(r, 'SHAPE')) w.push('point'); if (edNil(v(r, 'GMAPS_LINK'))) w.push('Google link'); if (edNil(t)) w.push('type');
+      var s = w.length ? 'No ' + w.join(', ') : ''; if (!edNil(t) && T.indexOf(t) < 0) s += (s ? '. ' : '') + 'The type ' + t + ' is not one of yours'; if (s) out.push({ o: r.o, why: s, s: s }); }); return out;
+  } },
+  { k: 'rate', l: 'Breweries', g: 2, n: 'No Untappd rating', d: 'Open breweries you visited or want to visit. Want to Go comes first', run: function (R, v) {
+    return R.filter(function (r) { return v(r, 'Status') === 0 && (v(r, 'VISITED') === 1 || v(r, 'WANT') === 1) && edNil(v(r, 'UT_RATING')); }).map(function (r) { return { o: r.o, why: (v(r, 'WANT') === 1 ? 'On Want to Go' : 'Visited') + ', with no Untappd rating' + (dcKeyU(v(r, 'UT_LINK')) ? '' : ', and its Untappd link is only a search'), s: 'x' + edDay(v(r, 'UT_CHECKED')), p: v(r, 'WANT') === 1 ? 0 : 1 }; });
+  } },
+  { k: 'type', l: 'Breweries', g: 2, n: 'Locations of one brewery with different types', d: 'A taproom takes its parent brewery\'s type', run: function (R, v) {
+    var by = {}, out = []; R.forEach(function (r) { var n = v(r, 'Name') || '', k = n.split(' - ')[0].trim().toLowerCase(); if (v(r, 'Status') !== 1) (by[k] = by[k] || []).push(r); });
+    Object.keys(by).forEach(function (k) { var L = by[k], c = {}; if (L.length < 2 || !L.some(function (r) { return / - /.test(v(r, 'Name')); })) return; L.forEach(function (r) { var t = v(r, 'Brewery_Type'); if (t) c[t] = (c[t] || 0) + 1 + ({ Untappd: 0.5, 'By hand': 0.6 }[v(r, 'TYPE_FROM')] || 0); }); var ts = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }); if (ts.length < 2) return;
+      L.forEach(function (r) { var t = v(r, 'Brewery_Type'); if (t && t !== ts[0]) out.push({ o: r.o, why: 'This one is ' + t + ', but ' + (L.length > 2 ? 'its other locations are mostly ' : 'its other location is ') + ts[0], s: t + '>' + ts[0], set: ['Brewery_Type', ts[0]] }); }); }); return out;
+  } },
+  { k: 'old', l: 'Breweries', g: 2, n: 'Not checked in a year', d: 'Open breweries. Want to Go and visited come first', run: function (R, v) {
+    var d = new Date(); d.setFullYear(d.getFullYear() - 1); var cut = d.toISOString().slice(0, 10), out = []; R.forEach(function (r) { if (v(r, 'Status') !== 0) return; var t = edDay(v(r, 'STATUS_DATE')); if (t && t >= cut) return; out.push({ o: r.o, why: t ? 'Last checked ' + dcDay(t) : 'It has no check date', s: t || '-', p: v(r, 'WANT') === 1 ? 0 : v(r, 'VISITED') === 1 ? 1 : 2, chk: 1 }); }); return out;
+  } },
+  { k: 'cty', l: 'Geocache_Counties', g: 1, n: 'US counties with a find, not marked Found', d: 'Finds within about 300 m of the county line are left out', run: function (R, v, X) { return dcCty(R, v, X, true); } },
+  { k: 'ctyca', l: 'Geocache_Counties_Canada', g: 1, n: 'Canadian provinces with a find, not marked Found', d: 'Finds within about 300 m of the line are left out', run: function (R, v, X) { return dcCty(R, v, X, true); } },
+  { k: 'cty0', l: 'Geocache_Counties', g: 2, n: 'US counties marked Found, with no find loaded', d: 'Often fine: you can mark a county before loading the find', run: function (R, v, X) { return dcCty(R, v, X, false); } },
+  { k: 'ctyca0', l: 'Geocache_Counties_Canada', g: 2, n: 'Canadian provinces marked Found, with no find loaded', d: 'Often fine: you can mark one before loading the find', run: function (R, v, X) { return dcCty(R, v, X, false); } },
+  { k: 'rt', l: 'Routes', g: 1, n: 'Routes', d: 'No trip name, no date when the rest of the trip has dates, the same drive twice, or miles that do not match the line', run: function (R, v) {
+    var T = {}, out = [], W = {}, w = function (r, s) { (W[r.o] = W[r.o] || []).push(s); }; R.forEach(function (r) { var t = v(r, 'TRIP'); if (edNil(t)) w(r, 'No trip name'); else if (!edNil(v(r, 'DATE'))) T[t] = 1; });
+    R.forEach(function (r) { var t = v(r, 'TRIP'); if (t && T[t] && edNil(v(r, 'DATE'))) w(r, 'No date, though other drives of this trip have one'); var m = dcMiles(r), d = v(r, 'DISTANCE'); if (m && d != null && Math.abs(d - m) > Math.max(1, m * 0.05)) w(r, 'It says ' + (+d).toFixed(1) + ' miles, but the line is about ' + m.toFixed(1)); if (m && d == null) w(r, 'No miles'); });
+    var S = R.filter(function (r) { return r.g && r.g.b; }).sort(function (a, b) { return a.g.b[0] - b.g.b[0]; }); S.forEach(function (a, i) { for (var j = i + 1; j < S.length && S[j].g.b[0] - a.g.b[0] < 0.002; j++) { var b = S[j], da = v(a, 'DISTANCE'), db = v(b, 'DISTANCE'), ta = edDay(v(a, 'DATE')), tb = edDay(v(b, 'DATE')); if ([1, 2, 3].some(function (x) { return Math.abs(a.g.b[x] - b.g.b[x]) > 0.002; }) || Math.abs(da - db) > Math.max(0.3, da * 0.01)) continue; if (ta && tb ? ta !== tb : v(a, 'TRIP') !== v(b, 'TRIP')) continue; w(a.o > b.o ? a : b, 'It looks like the same drive as #' + Math.min(a.o, b.o)); } });
+    R.forEach(function (r) { if (W[r.o]) out.push({ o: r.o, why: W[r.o].join('. '), s: W[r.o].join('|') }); }); return out;
+  } },
+  { k: 'ven', l: 'Guster_Venues', g: 1, n: 'Guster venues', d: 'Missing details, duplicates, or a point outside its state', run: function (R, v) { return dcOther(R, v, 'Name', [['Concert_Date', 'concert date'], ['Address', 'address'], ['City', 'city'], ['State', 'state'], ['google_maps_url', 'Google link']], true); } },
+  { k: 'hike', l: 'Hikes_Completed', g: 1, n: 'Hikes', d: 'Missing details, duplicates, or a point that is not on land in the US or Canada', run: function (R, v) { return dcOther(R, v, 'NAME', [['NAME', 'name'], ['TRAIL_LEN', 'miles'], ['URL', 'web page']]); } },
+  { k: 'park', l: 'Parks_Gardens', g: 1, n: 'Parks and gardens', d: 'Missing details, duplicates, or a point that is not on land in the US or Canada', run: function (R, v) { return dcOther(R, v, 'NAME', [['NAME', 'name'], ['URL', 'web page']]); } }
+];
+function dcDay(t) { return new Date(t + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function dcMiles(r) { var e = ed.logs.Routes[r.o], t = e && e.LINE ? e.LINE.v : r.f; return t ? edLnMiles(t) : 0; }
+function dcState(R, v, F, C) {
+  var out = []; R.forEach(function (r) { var st = v(r, F), c = C && v(r, C), at = v(r, 'SHAPE'); if (!at || !st || (!edNil(c) && c !== 'United States' && c !== 'Canada')) return; var k = dcCounty(at); if (k ? k.s === st : !DC_STS()[st]) return; if (dcNearState(at, st, 2500)) return;
+    out.push({ o: r.o, why: 'It lists ' + st + ', but the point is ' + (k ? 'in ' + k.n + ', ' + k.s : 'not on land in the US or Canada'), s: st + dcSpot(at) }); }); return out;
+}
+var dcSts = null; function DC_STS() { if (!dcSts) { dcSts = {}; D.counties.forEach(function (c) { dcSts[c.s] = 1; }); } return dcSts; }
+function dcCty(R, v, X, want) {
+  var F = dcFinds(X), out = [], us = R[0] && 'STATEFP' in R[0].p; R.forEach(function (r) { var id = us ? ghCountyId({ geoid: r.p.GEOID, statefp: r.p.STATEFP, countyfp: r.p.COUNTYFP, name: r.p.NAME }) : r.p.CDUID, g = v(r, 'GEOCACHE'), f = F[id]; if (g == null) return;
+    if (want && g !== 1 && f && f.n) out.push({ o: r.o, why: pl(f.n, 'find') + ' in it, such as ' + f.x.join(', '), s: 'n' + f.n, set: ['GEOCACHE', 1] }); if (!want && g === 1 && !(f && (f.n || f.e))) out.push({ o: r.o, why: 'It is marked Found, and none of your loaded finds is in it. That is fine if the find is not loaded yet, or was a lab cache', s: 'f' }); }); return out;
+}
+function dcFinds(X) {                                              // finds per county; e: only near its edge
+  if (X.finds) return X.finds; var F = X.finds = {}; (X.rows.Geocaches_Found || []).forEach(function (r) { var at = X.val('Geocaches_Found', r, 'SHAPE'); if (!at) return; var c = dcCounty(at); if (!c) return; var f = F[c.id] = F[c.id] || { n: 0, e: 0, x: [] }, dy = 300 / 111320, dx = dy / Math.cos(at[1] * Math.PI / 180), id = c.id, C = c;
+    var edge = [[dx, 0], [-dx, 0], [0, dy], [0, -dy]].some(function (q) { return !inCounty(C, mx(at[0] + q[0]), my(at[1] + q[1])); }); if (edge) f.e++; else { f.n++; if (f.x.length < 3) f.x.push(r.p.code); } }); return F;
+}
+function dcOther(R, v, N, need, st) {
+  var W = {}, out = [], w = function (r, s) { (W[r.o] = W[r.o] || []).push(s); }, seen = {}, urls = {}; R.forEach(function (r) {
+    var m = need.filter(function (q) { return edNil(v(r, q[0])); }).map(function (q) { return q[1]; }), at = v(r, 'SHAPE'); if (!at) m.push('point'); if (m.length) w(r, 'No ' + m.join(', '));
+    var k = String(v(r, N) || '').trim().toLowerCase(), u = st ? null : v(r, 'URL'); if (k && seen[k] && at && seen[k].at && goDist(at, seen[k].at) < 5000) w(r, 'The same name as #' + seen[k].r.o); else if (k) seen[k] = { r: r, at: at }; if (u && urls[u]) w(r, 'The same web page as #' + urls[u]); else if (u) urls[u] = r.o;
+    if (at && !st && !dcCounty(at) && !dcNearAny(at, 3000)) w(r, 'The point is not on land in the US or Canada'); });
+  if (st) dcState(R, v, 'State', 'Country').forEach(function (x) { (W[x.o] = W[x.o] || []).push(x.why); }); R.forEach(function (r) { if (W[r.o]) out.push({ o: r.o, why: W[r.o].join('. '), s: W[r.o].join('|') }); }); return out;
+}
+function dcNearAny(at, m) { var dy = m / 111320, dx = dy / Math.cos(at[1] * Math.PI / 180); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (q) { return dcCounty([at[0] + q[0] * dx, at[1] + q[1] * dy]); }); }
+
+/* ---- running them ---- */
+function dcChk(k) { return DC.filter(function (c) { return c.k === k; })[0]; }
+function dcCur() { var c = dc.on && dcChk(dc.on); return c && c.l === ed.layer && dc.res[c.k] ? c : null; }
+function dcRows(k) {                                              // a layer with the edits waiting here, without disturbing the one on screen
+  if (k === ed.layer && ed.loaded) return Promise.resolve(ed.rows); if (edShelf[k] && edShelf[k].loaded) return Promise.resolve(edShelf[k].rows);
+  var keep = ed.full; return ghRows(k).then(function (R) { if (ED_LAYERS[k].geom === 'line') ed.full = keep; return R; });
+}
+function dcVal(k, r, f) { var e = ed.logs[k][r.o] && ed.logs[k][r.o][f]; return e ? e.v : edRaw(r, f); }
+function dcDo(c, X) {
+  var v = function (r, f) { return dcVal(c.l, r, f); }, by = {}, R = (X.rows[c.l] || []).filter(function (r) { var z = v(r, '_ROW'); return r.o > 0 ? z !== 'DELETE' : z === 'NEW'; });
+  c.run(R, v, X).forEach(function (x) { by[x.o] = x; }); dc.res[c.k] = by;
+}
+function dcRun() {
+  if (dc.busy) return dc.busy; if (!D.counties.length) { dc.err = 'The county outlines are not on this computer yet, so the checks cannot run. Close Edit data once, let the map finish loading, and try again.'; return Promise.resolve(); }
+  var X = { rows: {}, val: dcVal }, p = edLogs(); dc.err = ''; dcSts = null; DC.map(function (c) { return c.l; }).concat('Geocaches_Found').forEach(function (k, i, a) { if (a.indexOf(k) === i) p = p.then(function () { return dcRows(k); }).then(function (R) { X.rows[k] = R; }); });
+  DC.forEach(function (c) { p = p.then(function () { dcDo(c, X); return new Promise(function (r) { setTimeout(r, 0); }); }); });
+  dc.busy = p.then(function () { dc.finds = X.finds; dc.when = Date.now(); dc.dirty = false; }, function (e) { dc.err = 'The checks stopped: ' + e.message; }).then(function () { dc.busy = false; if (!ed.open) return; dcBadge(); if (dc.open) dcCard(); });
+  return dc.busy;
+}
+function dcAuto() { clearTimeout(dc.timer); dc.timer = setTimeout(function () { if (ed.open && dcOk() && !ed.busy && !go.run && Object.keys(ed.whole).length) dcPull().then(dcRun); }, 2500); }      // a moment after opening or saving, so the count is up to date
+function dcFresh() { var c = dc.dirty && dcCur(); if (!c) return; dc.dirty = false; var X = { rows: {}, val: dcVal, finds: dc.finds }; X.rows[c.l] = ed.rows; dcDo(c, X); }
+/* ---- what you called fine: shared by your computers on its own branch, away from the master ---- */
+var DC_BR = 'data-checks';
+function dcLoad() { return dc.loaded ? Promise.resolve() : idbGet('gh/fine').then(function (v) { dc.fine = v || {}; dc.loaded = true; }); }
+function dcKeep() { return idbPut({ 'gh/fine': dc.fine }).catch(function () { toast('This browser is not keeping what you marked as fine'); }); }
+function dcIsFine(k, x) { var f = dc.fine[k + ':' + x.o]; return !!f && !f.x && f.s === String(x.s); }
+function dcSet(k, x, on) { dc.fine[k + ':' + x.o] = on ? { s: String(x.s), t: Date.now() } : { x: 1, t: Date.now() }; dcKeep(); clearTimeout(dc.push); dc.push = setTimeout(function () { dcPush(); }, 4000); }
+function dcMix(a) { var n = 0; Object.keys(a || {}).forEach(function (k) { var m = dc.fine[k]; if (a[k] && a[k].t && (!m || a[k].t > m.t)) { dc.fine[k] = a[k]; n++; } }); return n; }
+function dcGet() { return ghAsk('GET', '/git/ref/heads/' + DC_BR).then(function (r) { return ghAsk('GET', '/contents/fine.json?ref=' + r.object.sha, null, true).then(function (b) { return { sha: r.object.sha, f: JSON.parse(ghStr(new Uint8Array(b))) }; }); }, function (e) { if (e.kind === 'none') return { sha: null, f: {} }; throw e; }); }
+function dcPull() { return dcLoad().then(dcGet).then(function (x) { if (dcMix(x.f)) dcKeep(); if (Object.keys(dc.fine).some(function (k) { return !x.f[k] || x.f[k].t < dc.fine[k].t; })) return dcPush(); }).catch(function () {}); }
+function dcPush(n) {
+  return dcGet().then(function (x) { if (dcMix(x.f)) dcKeep(); if (!Object.keys(dc.fine).some(function (k) { return !x.f[k] || x.f[k].t < dc.fine[k].t; })) return;
+    return ghAsk('POST', '/git/trees', { tree: [{ path: 'fine.json', mode: '100644', type: 'blob', content: JSON.stringify(dc.fine) + '\n' }] }).then(function (t) { return ghAsk('POST', '/git/commits', { message: 'Data checks marked as fine', tree: t.sha, parents: x.sha ? [x.sha] : [] }); })
+      .then(function (c) { return x.sha ? ghAsk('PATCH', '/git/refs/heads/' + DC_BR, { sha: c.sha, force: false }) : ghAsk('POST', '/git/refs', { ref: 'refs/heads/' + DC_BR, sha: c.sha }); });
+  }).catch(function (e) { if (e.kind === 'moved' && (n || 0) < 4) return dcPush((n || 0) + 1); });      // no signal or a read-only key: kept here, and sent the next time
+}
+/* ---- on screen ---- */
+function dcList(k) { var by = dc.res[k] || {}; return Object.keys(by).filter(function (o) { return !dcIsFine(k, by[o]); }); }
+function dcHas(o) { var x = dc.on && (dc.res[dc.on] || {})[o]; return !!x && !dcIsFine(dc.on, x); }
+function dcTotal() { return DC.reduce(function (n, c) { return n + (c.g === 1 ? dcList(c.k).length : 0); }, 0); }
+function dcBadge() { var e = $('dcN'), n = dc.when ? dcTotal() : 0; if (e) { e.textContent = n.toLocaleString(); e.hidden = !n; } }
+function dcOpen() { if (go.run) { toast('Wait for the Google run to finish, or stop it.'); return; } edMoveEnd(); tr.open = go.open = false; ed.files = false; dc.open = true; dcCard(); if (!dc.when || dc.dirty) dcLoad().then(dcRun); }
+function dcCard() {
+  var el = $('edCard'), row = function (c) { var n = dcList(c.k).length, f = Object.keys(dc.res[c.k] || {}).length - n; return '<li class="dc-row"><button class="btn' + (n ? '' : ' dc-0') + '" type="button" data-dc="go" data-v="' + c.k + '"' + (n ? '' : ' disabled') + ' aria-label="' + esc(c.n) + ', ' + n + '">' + (n ? n.toLocaleString() : '✓') + '</button><div><b>' + esc(c.n) + '</b><small>' + esc(c.d) + (f ? '. ' + f.toLocaleString() + ' marked fine <button class="link" type="button" data-dc="back" data-v="' + c.k + '">Show them again</button>' : '') + '</small></div></li>'; };
+  el.hidden = false; el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Data checks</h3><button class="btn" type="button" data-dc="run"' + (dc.busy ? ' disabled' : '') + '>Run checks</button><button class="btn" type="button" data-dc="close">Back to editing</button></div>' + (dc.err ? '<p class="sm rv-no">' + esc(dc.err) + '</p>' : '') +
+    (!dc.when ? '<p style="margin:10px 0">' + (dc.err ? '' : 'Looking through your layers…') + '</p>' : '<p class="sm">Click a number to go through those rows. The checks only point things out: nothing changes until you edit a row and save. They use no Google lookups.</p><h3 class="dc-h">Worth fixing</h3><ul class="dc-l">' + DC.filter(function (c) { return c.g === 1; }).map(row).join('') + '</ul><h3 class="dc-h">When you have time</h3><ul class="dc-l">' + DC.filter(function (c) { return c.g === 2; }).map(row).join('') + '</ul>');
+}
+function dcStart(k) {
+  var c = dcChk(k); dc.on = k; dc.back = null; dc.open = false; edSwitch(c.l); ed.tab = 'dc'; ed.sql = ''; ed.q = ''; ed.sort = null; ed.dir = 1; ed.pick = {}; ed.files = false; ed.cur = null;
+  return edReady().then(function () { if (!ed.open || ed.layer !== c.l) return; ed.tab = 'dc'; $('edBody').scrollTop = 0; edRefresh(); edShow(ed.view[0] || null); });
+}
+function dcHtml(r) {
+  var c = ed.tab === 'dc' && dcCur(); if (!c) return ''; var x = dc.res[c.k][r.o], q = x && x.to && ed.by[x.to], b = function (a, t, k, p) { return '<button class="btn' + (p ? ' primary' : '') + '" type="button" data-dc="' + a + '">' + t + (k ? '<kbd>' + k + '</kbd>' : '') + '</button>'; }, h = '<div class="ed-loc ed-chk dc">';
+  if (dc.back && dc.back !== r.o && ed.by[dc.back]) return h + '<div class="rv-line"><span style="flex:1">The other one of the pair.</span>' + b('ret', 'Back to #' + dc.back, '', 1) + '</div></div>';
+  if (!x || dcIsFine(c.k, x)) return h + '<div class="rv-line"><b class="rv-yes" style="flex:1">' + (x ? 'Marked as fine' : 'Nothing left to fix here') + '</b>' + b('next', 'Next', 'N', 1) + '</div></div>';
+  h += '<p><b>' + esc(x.why) + '.</b></p>'; if (q) { var z = edVal(q, 'Status'); h += '<p>The other one: <button class="link" type="button" data-dc="other">#' + q.o + ' ' + esc(edVal(q, 'Name')) + '</button>, ' + esc([edVal(q, 'Address'), edVal(q, 'City'), edVal(q, 'State')].filter(Boolean).join(', ')) + '. ' + esc(edF('Status').of[z] || '') + (edVal(q, 'VISITED') === 1 ? ', visited' : '') + '.</p>'; }
+  if (ed.mv) return h + '</div>';
+  return h + '<div class="rv-line">' + (q ? b('dup', 'It is a duplicate of #' + q.o) : '') + (x.set ? b('set', x.set[0] === 'GEOCACHE' ? 'Mark it Found' : 'Make it ' + esc(x.set[1]), '', 1) : '') + (x.chk ? b('chk', 'Still open, checked today', '', 1) : '') + b('fine', 'This is fine', 'F') + b('next', 'Next', 'N') + '</div></div>';
+}
+function dcNext() {                                               // a row that was fixed leaves the list, so the next one is then in its place
+  var r = ed.cur, i = ed.view.indexOf(r); edMoveEnd(); edRefresh(); var at = ed.view.indexOf(r) >= 0 ? ed.view.indexOf(r) + 1 : Math.max(i, 0); if (at >= ed.view.length) at = ed.view.length - 1; edShow(ed.view[at] || null);
+  if (!ed.view.length) { toast('That was the last one.' + (edPending() ? ' Save to GitHub when you are ready.' : '')); dcOpen(); }
+}
+function dcAct(a) {
+  var c = dcCur(), r = ed.cur, x = c && r && dc.res[c.k][r.o]; if (!c || !r) return;
+  if (a === 'next') { dcNext(); return; } if (a === 'ret') { var o = ed.by[dc.back]; dc.back = null; if (o) edShow(o); return; } if (!x) return;
+  if (a === 'other') { dc.back = r.o; edShow(ed.by[x.to]); return; }
+  if (a === 'fine') { dcSet(c.k, x, true); ed.undo.push({ what: 'marking ' + edTitle(r) + ' as fine', b: [], dc: [c.k, x] }); }
+  else if (a === 'dup') edDo([[r, 'DUP_OF', x.to]], edTitle(r) + ' is a duplicate'); else if (a === 'set') edDo([[r, x.set[0], x.set[1]]], edLabel(x.set[0]) + ' of ' + edTitle(r)); else if (a === 'chk') edDo([[r, 'STATUS_DATE', isoToday()]], 'checking ' + edTitle(r) + ' today');
+  dcNext();
+}
+function dcWire() {
+  $('editor').addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-go=open],[data-tr=open],[data-ed=files]')) dc.open = false; var b = ev.target.closest('[data-dc]'), a = b && b.getAttribute('data-dc'), v = b && b.getAttribute('data-v'); if (!b) return; ev.stopPropagation();
+    if (a === 'open') dcOpen(); else if (a === 'close') { dc.open = false; edCard(); } else if (a === 'run') { dc.when = null; dcRun(); dcCard(); } else if (a === 'go') dcStart(v);
+    else if (a === 'back') { Object.keys(dc.res[v]).forEach(function (o) { if (dcIsFine(v, dc.res[v][o])) dcSet(v, dc.res[v][o], false); }); dcBadge(); dcCard(); } else dcAct(a);
+  }, true);
+}
 /* ================= Trips on every device =================
    Each trip is a file on its own branch of the repository (trips), so planning never touches the map data or its
    Earlier versions. A trip changed on two devices is put together part by part. Where both changed the same part, the
@@ -7420,7 +7607,7 @@ function edZoom() {
 }
 function edStep(n) { var i = ed.view.indexOf(ed.cur); if (ed.view.length) edShow(ed.view[Math.max(0, Math.min(ed.view.length - 1, i < 0 ? 0 : i + n))]); }
 function edWire() {
-  goWire(); trWire(); liWire(); rsWire();
+  goWire(); trWire(); liWire(); rsWire(); dcWire();
   ghWire();
   var el = $('editor'), pick = $('edPick');
   $('btnEdit').addEventListener('click', function () { if (ed.open) edClose(); else edOpen(); });
@@ -7520,6 +7707,7 @@ function edWire() {
     if (ed.files || ed.mv) return;
     if (k.toLowerCase() === 'z' && !ev.altKey) { ev.preventDefault(); edUndo(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || Object.keys(ed.pick).length) return;
+    var dk = ed.tab === 'dc' && !ev.repeat && { f: 'fine', n: 'next' }[k.toLowerCase()], dkb = dk && $('edCard').querySelector('[data-dc=' + dk + ']'); if (dkb) { ev.preventDefault(); ev.stopPropagation(); dcAct(dk); return; }
     var cks = ed.tab === 'chk' && !ev.repeat && { o: 'open', c: 'shut', p: 'use', d: 'done' }[k.toLowerCase()], ckb = cks && $('edCard').querySelector('[data-ed=ck][data-v=' + cks + ']'); if (ckb) { ev.preventDefault(); ev.stopPropagation(); ckAct(cks); return; }
     var a = /^[a-z]$/i.test(k) && $('edL' + k.toUpperCase());
     if (/^g$/i.test(k) && ed.tab === 'chk' && $('edLM')) a = $('edLM');
