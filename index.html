@@ -1370,7 +1370,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '19.5 trial 5';     // keep in step with the cache name in sw.js
+var APP_VERSION = '19.5 trial 6';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -5135,7 +5135,7 @@ var edTrips = {};
 function edTripColor(t) { if (!edTrips[t]) edTrips[t] = TRIP_COLORS[Object.keys(edTrips).length % TRIP_COLORS.length]; return edTrips[t]; }
 function edFresh() { return { rows: [], by: {}, when: null, loaded: null, sql: '', q: '', tab: 'all', sort: null, dir: 1, extra: null, view: [], cur: null, pick: {}, undo: [], last: null, bulk: null, err: '' }; }
 var ed = edFresh(), edShelf = {};                                 // edShelf: the layers not on screen just now
-ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.ln = null; ed.full = null; ed.imp = null; ed.g = null; ed.logs = null; ed.log = {};
+ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.ln = null; ed.full = null; ed.imp = null; ed.schema = null; ed.whole = {}; ed.busy = false; ed.g = null; ed.logs = null; ed.log = {};
 function edSwitch(k) {                                            // bring another layer on screen; each keeps its own filter, selection and undo
   if (k === ed.layer) return; edMoveEnd(); var keep = {}, f = edFresh(); Object.keys(f).forEach(function (x) { keep[x] = ed[x]; });
   edShelf[ed.layer] = keep; Object.assign(ed, edShelf[k] || f); delete edShelf[k]; ed.layer = k; ed.log = ed.logs ? ed.logs[k] : {}; store.set('edLayer', k);
@@ -5617,9 +5617,150 @@ function edImpHtml() {
     (s.part ? '<li>This file holds only part of your finds, so geocaches missing from it are not listed.</li>' : '<li><b>' + s.gone.length.toLocaleString() + '</b> in the layer but not in the file' + (s.gone.length ? '. They are left alone. <button class="link" type="button" data-ed="gcgone">Show them</button>' : '') + '</li>') +
     (s.skip ? '<li>' + pl(s.skip, 'cache') + ' skipped: not marked as found</li>' : '') + (s.noxy ? '<li>' + pl(s.noxy, 'new find') + ' skipped: no coordinates</li>' : '') + (s.nodate ? '<li>' + pl(s.nodate, 'new find') + ' without a readable found date</li>' : '') + '</ul>' + (s.add || s.rows ? '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-ed="gcnew">Look through the changes</button><button class="btn" type="button" data-ed="undo">Undo this file</button></div>' : '') + '</div>';
 }
+/* ---- GeoPackage writer: a small, write-only SQLite file builder, enough for one GeoPackage ----
+   sqTable writes a table in rowid order, sqIndex the lookup SQLite keeps for a PRIMARY KEY or UNIQUE text column. */
+var SQ = 4096;
+function sqNew() { return { p: [new Uint8Array(SQ)], m: [] }; }
+function sqPage(db) { db.p.push(new Uint8Array(SQ)); return db.p.length; }                 // pages count from 1
+function sq32(a, i, v) { a[i] = v >>> 24; a[i + 1] = v >>> 16; a[i + 2] = v >>> 8; a[i + 3] = v; }
+function sqVar(v) {                                               // variable-length integer
+  if (v < 0) { var b = BigInt.asUintN(64, BigInt(v)), o = new Array(9); o[8] = Number(b & 255n); b >>= 8n; for (var i = 7; i >= 0; i--) { o[i] = Number(b & 127n) | 128; b >>= 7n; } return o; }
+  var a = [v % 128]; v = Math.floor(v / 128); while (v) { a.unshift(v % 128 + 128); v = Math.floor(v / 128); } return a;
+}
+var sqText = new TextEncoder();
+function sqRec(vals) {                                            // null, whole number, {r: real}, text or bytes
+  var h = [], body = [], n = 0; vals.forEach(function (v) {
+    var t, b; if (v == null) { t = 0; b = []; }
+    else if (typeof v === 'number') {
+      if (v === 0 || v === 1) { t = 8 + v; b = []; }
+      else { var len = v >= -128 && v < 128 ? 1 : v >= -32768 && v < 32768 ? 2 : v >= -8388608 && v < 8388608 ? 3 : v >= -2147483648 && v < 2147483648 ? 4 : 8, x = BigInt.asUintN(64, BigInt(v)); t = len === 8 ? 6 : len; b = new Array(len); for (var i = len - 1; i >= 0; i--) { b[i] = Number(x & 255n); x >>= 8n; } }
+    } else if (typeof v === 'string') { b = sqText.encode(v); t = 13 + 2 * b.length; }
+    else if (v instanceof Uint8Array) { b = v; t = 12 + 2 * b.length; }
+    else { t = 7; b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v.r); }
+    h = h.concat(sqVar(t)); body.push(b); n += b.length;
+  });
+  var hl = h.length + 1; if (hl > 127) hl++; h = sqVar(hl).concat(h); var out = new Uint8Array(h.length + n), at = h.length; out.set(h); body.forEach(function (b) { out.set(b, at); at += b.length; }); return out;
+}
+function sqLeaf(type) { return { a: new Uint8Array(SQ), n: 0, top: SQ, type: type }; }
+function sqFits(L, len) { return 8 + 2 * (L.n + 1) + len <= L.top; }
+function sqPut(L, cell) { L.top -= cell.length; L.a.set(cell, L.top); var i = 8 + 2 * L.n++; L.a[i] = L.top >> 8; L.a[i + 1] = L.top; }
+function sqHead(a, at, type, n, top) { a[at] = type; a[at + 3] = n >> 8; a[at + 4] = n; a[at + 5] = top >> 8; a[at + 6] = top; }
+function sqTable(db, rows, first) {                               // rows: [[id, record], ...] by rising id; first: this is the schema table, whose top must be page 1
+  var kids = [], L = sqLeaf(13), last = 0, done = function () { sqHead(L.a, 0, 13, L.n, L.top); db.p.push(L.a); kids.push([db.p.length, last]); L = sqLeaf(13); };
+  rows.forEach(function (r, k) {
+    var rec = r[1], P = rec.length, X = SQ - 35, keep = P, more = 0;
+    if (P > X) { var M = Math.floor((SQ - 12) * 32 / 255) - 23, K = M + (P - M) % (SQ - 4); keep = K <= X ? K : M; for (var end = keep, prev = null; end < P; end += SQ - 4) { var g = sqPage(db); if (prev) sq32(prev, 0, g); else more = g; prev = db.p[g - 1]; prev.set(rec.subarray(end, Math.min(P, end + SQ - 4)), 4); } }
+    var h = sqVar(P).concat(sqVar(r[0])), cell = new Uint8Array(h.length + keep + (more ? 4 : 0)); cell.set(h); cell.set(rec.subarray(0, keep), h.length); if (more) sq32(cell, h.length + keep, more);
+    if (!sqFits(L, cell.length) || (first && k === rows.length >> 1)) done(); sqPut(L, cell); last = r[0];
+  });
+  done();
+  while (kids.length > 1) {
+    var G = Math.ceil(kids.length / 200), up = []; if (first && G > 1) throw new Error('Too many tables');
+    for (var i = 0; i < G; i++) {
+      var part = kids.slice(Math.floor(i * kids.length / G), Math.floor((i + 1) * kids.length / G)), no = first ? 1 : sqPage(db), a = db.p[no - 1], at = first ? 100 : 0, top = SQ, tail = part[part.length - 1];
+      part.slice(0, -1).forEach(function (c, j) { var v = sqVar(c[1]); top -= 4 + v.length; sq32(a, top, c[0]); a.set(v, top + 4); a[at + 12 + 2 * j] = top >> 8; a[at + 13 + 2 * j] = top; });
+      sqHead(a, at, 5, part.length - 1, top); sq32(a, at + 8, tail[0]); up.push([no, tail[1]]);
+    }
+    kids = up;
+  }
+  return kids[0][0];
+}
+function sqIndex(db, keys) {                                      // keys: [[text, ..., rowid], ...]; one page is plenty for a list of layers
+  var L = sqLeaf(10), cmp = function (a, b) { var x = sqText.encode(a), y = sqText.encode(b); for (var i = 0; i < x.length && i < y.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return x.length - y.length; };
+  keys.slice().sort(function (a, b) { return cmp(a[0], b[0]); }).forEach(function (k) { var r = sqRec(k), h = sqVar(r.length), c = new Uint8Array(h.length + r.length); c.set(h); c.set(r, h.length); if (!sqFits(L, c.length)) throw new Error('Too many layers'); sqPut(L, c); });
+  sqHead(L.a, 0, 10, L.n, L.top); db.p.push(L.a); return db.p.length;
+}
+function sqAdd(db, name, sql, rows, indexes) {
+  db.m.push(['table', name, name, sqTable(db, rows), sql]); (indexes || []).forEach(function (k, i) { db.m.push(['index', 'sqlite_autoindex_' + name + '_' + (i + 1), name, sqIndex(db, k), null]); });
+}
+function sqDone(db) {
+  sqTable(db, db.m.map(function (r, i) { return [i + 1, sqRec(r)]; }), true); var a = db.p[0]; a.set(sqText.encode('SQLite format 3\u0000'));
+  a[16] = SQ >> 8; a[17] = SQ & 255; a[18] = a[19] = 1; a[21] = 64; a[22] = a[23] = 32; sq32(a, 24, 1); sq32(a, 28, db.p.length); sq32(a, 40, 1); sq32(a, 44, 4); sq32(a, 56, 1); sq32(a, 60, 10300); sq32(a, 68, 0x47504B47); sq32(a, 92, 1); sq32(a, 96, 3045000);
+  return new Blob(db.p, { type: 'application/geopackage+sqlite3' });
+}
+function gpGeom(g) {                                              // GeoJSON geometry to a GeoPackage shape, lines and outlines always multi-part; null when empty
+  if (!g || !g.coordinates || !g.coordinates.length) return null; var C = g.coordinates, b, d, at, pt = function (c) { d.setFloat64(at, c[0], true); d.setFloat64(at + 8, c[1], true); at += 16; }, head = function (t, n) { d.setUint8(at, 1); d.setUint32(at + 1, t, true); at += 5; if (n != null) { d.setUint32(at, n, true); at += 4; } };
+  var open = function (size, env) { b = new Uint8Array(8 + (env ? 32 : 0) + size); d = new DataView(b.buffer); b.set([71, 80, 0, env ? 3 : 1]); d.setInt32(4, 4326, true); at = 8; };
+  if (g.type === 'Point') { open(21); head(1); pt(C); return b; }
+  var poly = /Polygon/.test(g.type), parts = /^Multi/.test(g.type) ? C : [C], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, size = 9, see = function (P) { size += 16 * P.length; P.forEach(function (c) { if (c[0] < x0) x0 = c[0]; if (c[0] > x1) x1 = c[0]; if (c[1] < y0) y0 = c[1]; if (c[1] > y1) y1 = c[1]; }); };
+  parts.forEach(function (P) { size += 9; if (poly) P.forEach(function (R) { size += 4; see(R); }); else see(P); });
+  open(size, true); [x0, x1, y0, y1].forEach(function (v) { d.setFloat64(at, v, true); at += 8; }); head(poly ? 6 : 5, parts.length);
+  parts.forEach(function (P) { head(poly ? 3 : 2, P.length); if (poly) P.forEach(function (R) { d.setUint32(at, R.length, true); at += 4; R.forEach(pt); }); else P.forEach(pt); }); return b;
+}
+function gpBox(b, box) {                                          // widen a layer's extent by one shape
+  var d = new DataView(b.buffer, b.byteOffset), e = b[3] & 14 ? [8, 24, 16, 32] : [13, 21, 13, 21], v = e.map(function (i) { return d.getFloat64(i, true); });
+  box[0] = Math.min(box[0], v[0]); box[1] = Math.min(box[1], v[1]); box[2] = Math.max(box[2], v[2]); box[3] = Math.max(box[3], v[3]);
+}
+/* ---- back up everything: every layer Export_For_App.py wrote, with the edits made here ----
+   Each layer is kept whole as 'full:<name>' {n, when, oid, cols, vals, ids, geo}, apart from what the editor shows. */
+var GP_SQL = { SmallInteger: 'SMALLINT', Integer: 'MEDIUMINT', BigInteger: 'INTEGER', Single: 'FLOAT', Double: 'DOUBLE', Date: 'DATETIME', DateOnly: 'DATE' };
+function edName(file) { return file.replace(/\.[^.]+$/, '').replace(/ ?\(\d+\)$/, ''); }
+function edWhole(gj, name) {                                      // keep a layer whole; returns a promise
+  var cols = Object.keys(gj.features[0] ? gj.features[0].properties : {}), S = ed.schema && ed.schema.layers[name], oid = S && cols.indexOf(S.oid) >= 0 ? S.oid : cols.indexOf('OBJECTID') >= 0 ? 'OBJECTID' : 'OID', ids = [], vals = [], geo = [];
+  gj.features.forEach(function (f) { var o = f.properties[oid]; ids.push(o == null ? f.id : o); vals.push(cols.map(function (c) { return f.properties[c]; })); geo.push(gpGeom(f.geometry)); });
+  var put = {}; put['full:' + name] = { cols: cols, vals: vals, ids: ids, geo: geo, oid: oid }; ed.whole[name] = { n: ids.length, when: new Date().toISOString() }; put['full:index'] = ed.whole; return idbPut(put);
+}
+function gpVal(v, type, len) {                                    // a value as stored in Pro or typed in the editor, for a column of this type
+  if (v == null || v === '') return null;
+  if (/Integer$/.test(type)) { v = Math.round(+v); return isFinite(v) ? v : null; }
+  if (type === 'Double' || type === 'Single') { v = +v; return isFinite(v) ? { r: v } : null; }
+  if (type === 'Date') { v = typeof v === 'number' ? new Date(v).toISOString() : v.length === 10 ? v + 'T00:00:00.000Z' : /T\d\d:\d\d$/.test(v) ? v + ':00.000Z' : v; return v; }
+  if (type === 'DateOnly') return typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : String(v).slice(0, 10);
+  v = String(v); return len ? v.slice(0, len) : v;
+}
+function gpState() {                                              // what a backup would hold now
+  var S = ed.schema, a = S ? Object.keys(S.layers) : []; return { all: a, got: a.filter(function (k) { return ed.whole[k]; }), short: a.filter(function (k) { return !ed.whole[k]; }) };
+}
+function gpLayer(db, k, F, meta) {                                // one layer into the file; edits not yet in Pro are included
+  var S = ed.schema.layers[k], L0 = ED_LAYERS[k], log = (L0 && ed.logs[k]) || {}, col = {}, box = [1e9, 1e9, -1e9, -1e9], rows = [], max = 0, now = ed.layer, n = { edited: 0, added: 0, deleted: 0 };
+  F.cols.forEach(function (c, i) { col[c] = i; }); var fs = S.fields.filter(function (f) { return !/^(OID|Geometry|GlobalID|Blob|Raster)$/.test(f.type) && !/^shape_(length|area)$/i.test(f.name); });
+  if (L0) ed.layer = k; var line = function (s) { return gpGeom({ type: 'MultiLineString', coordinates: edLnParts(s).map(function (P) { return P.map(function (c) { return [c[1], c[0]]; }); }) }); };
+  var one = function (id, base, geo, G) {
+    var extra = {}; if (G) Object.keys(G).forEach(function (f) { var e = G[f]; if (L0.also[f] && !edNil(e.v) && (f === '_ROW' ? e.v === 'NEW' : !edSame(e.v, e.w))) { var al = L0.also[f](e.v); Object.keys(al).forEach(function (x) { extra[x] = al[x]; }); } });
+    if (G && G.SHAPE && G.SHAPE.v) geo = gpGeom({ type: 'Point', coordinates: G.SHAPE.v }); if (G && G.LINE && /^ln:/.test(G.LINE.v || '')) geo = line(G.LINE.v); if (geo) gpBox(geo, box);
+    rows.push([id, sqRec([null, geo].concat(fs.map(function (f) { return gpVal(G && G[f.name] ? G[f.name].v : extra[f.name] !== undefined ? extra[f.name] : base ? base[col[f.name]] : null, f.type, f.length); })))]);
+  };
+  F.ids.map(function (id, i) { return [id, i]; }).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) { var G = log[x[0]]; if (x[0] > max) max = x[0]; if (G && G._ROW && G._ROW.v === 'DELETE') { n.deleted++; return; } if (G) n.edited++; one(x[0], F.vals[x[1]], F.geo[x[1]], G); });
+  Object.keys(log).map(Number).filter(function (o) { return o < 0 && log[o]._ROW && log[o]._ROW.v === 'NEW'; }).sort(function (a, b) { return b - a; }).forEach(function (o) { n.added++; one(++max, null, null, log[o]); });
+  ed.layer = now; var q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }, T = S.shape === 'Point' ? 'POINT' : S.shape === 'Polyline' ? 'MULTILINESTRING' : 'MULTIPOLYGON';
+  sqAdd(db, k, 'CREATE TABLE ' + q(k) + ' ("OBJECTID" INTEGER PRIMARY KEY NOT NULL, "Shape" ' + T + ', ' + fs.map(function (f) { return q(f.name) + ' ' + (GP_SQL[f.type] || 'TEXT' + (f.length > 0 && f.type === 'String' ? '(' + f.length + ')' : '')); }).join(', ') + ')', rows);
+  meta.push({ k: k, T: T, box: rows.length && box[0] < 1e9 ? box : [null, null, null, null], n: rows.length, e: n });
+}
+function gpBuild(say) {                                           // promise of {blob, meta}
+  var db = sqNew(), meta = [], at = new Date().toISOString(), st = gpState(), p = Promise.resolve();
+  st.got.forEach(function (k, i) { p = p.then(function () { return say('Backing up ' + k + ' (' + (i + 1) + ' of ' + st.got.length + ')…'); }).then(function () { return idbGet('full:' + k); }).then(function (F) { if (!F) throw new Error(k + ' is no longer kept in this browser. Load it again.'); gpLayer(db, k, F, meta); }); });
+  return p.then(function () {
+    var r = function (v) { return v == null ? null : { r: v }; }, W = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]';
+    var counts = {}; meta.forEach(function (m) { counts[m.k] = { rows: m.n, edited: m.e.edited, added: m.e.added, deleted: m.e.deleted }; });
+    sqAdd(db, 'geocations_info', 'CREATE TABLE geocations_info (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, value TEXT)', [['about', 'Geocations backup. Restore_From_Backup.py turns it into a geodatabase.'], ['format', '1'], ['app_version', APP_VERSION], ['saved', at], ['schema', JSON.stringify(ed.schema)], ['counts', JSON.stringify(counts)], ['missing', JSON.stringify(st.short)], ['app_data', backupText(false)]].map(function (x, i) { return [i + 1, sqRec([null].concat(x))]; }));
+    sqAdd(db, 'gpkg_spatial_ref_sys', 'CREATE TABLE gpkg_spatial_ref_sys (srs_name TEXT NOT NULL, srs_id INTEGER PRIMARY KEY, organization TEXT NOT NULL, organization_coordsys_id INTEGER NOT NULL, definition TEXT NOT NULL, description TEXT)', [[-1, ['Undefined cartesian SRS', null, 'NONE', -1, 'undefined', null]], [0, ['Undefined geographic SRS', null, 'NONE', 0, 'undefined', null]], [4326, ['WGS 84 geodetic', null, 'EPSG', 4326, W, 'longitude/latitude in decimal degrees on the WGS 84 spheroid']]].map(function (x) { return [x[0], sqRec(x[1])]; }));
+    var C = meta.map(function (m) { return [m.k, 'features', m.k, '', at, r(m.box[0]), r(m.box[1]), r(m.box[2]), r(m.box[3]), 4326]; }).concat([['geocations_info', 'attributes', 'geocations_info', '', at, null, null, null, null, null]]), ix = function (a) { return a.map(function (x, i) { return [x[0], i + 1]; }); };
+    sqAdd(db, 'gpkg_contents', 'CREATE TABLE gpkg_contents (table_name TEXT NOT NULL PRIMARY KEY, data_type TEXT NOT NULL, identifier TEXT UNIQUE, description TEXT DEFAULT \'\', last_change DATETIME NOT NULL DEFAULT (strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')), min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE, srs_id INTEGER, CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id))', C.map(function (x, i) { return [i + 1, sqRec(x)]; }), [ix(C), ix(C)]);
+    var Y = meta.map(function (m) { return [m.k, 'Shape', m.T, 4326, 0, 0]; });
+    sqAdd(db, 'gpkg_geometry_columns', 'CREATE TABLE gpkg_geometry_columns (table_name TEXT NOT NULL, column_name TEXT NOT NULL, geometry_type_name TEXT NOT NULL, srs_id INTEGER NOT NULL, z TINYINT NOT NULL, m TINYINT NOT NULL, CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name), CONSTRAINT uk_gc_table_name UNIQUE (table_name), CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name), CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys (srs_id))', Y.map(function (x, i) { return [i + 1, sqRec(x)]; }), [Y.map(function (x, i) { return [x[0], x[1], i + 1]; }), ix(Y)]);
+    return { blob: sqDone(db), meta: meta };
+  });
+}
+function edBackup() {
+  edMoveEnd(); var st = gpState(); if (!st.got.length || ed.busy) return; if (IN_PREVIEW) { toast('Backups work in the app itself, not in this preview'); return; } ed.busy = true;
+  var say = function (t) { var e = $('edBusy'); if (e) e.textContent = t; toast(t); return new Promise(function (r) { setTimeout(r, 30); }); }, t = new Date(), z = function (n) { return ('0' + n).slice(-2); }, name = 'Geocations_backup_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + z(t.getSeconds()) + '.gpkg';
+  gpBuild(say).then(function (R) {
+    var a = document.createElement('a'), u = URL.createObjectURL(R.blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    var s = { name: name, at: t.toISOString(), mb: R.blob.size / 1048576, short: st.short, rows: R.meta.map(function (m) { return [m.k, m.n, m.e]; }) }; store.set('edBackup', s); ed.busy = false; edFiles(); toast('Saved ' + name + ' in Downloads');
+  }).catch(function (e) { ed.busy = false; edFiles(['The backup was not made: ' + ((e && e.message) || 'something went wrong')]); });
+}
+function gpHtml() {
+  var st = gpState(), b = store.get('edBackup', null), h = '<div class="ed-loc" style="margin-top:10px"><b>Back up everything</b>';
+  if (!st.all.length) return h + '<p style="margin:6px 0 0">Run Export_For_App.py in Pro once, then load every file in the folder it makes. It writes all your layers at once, with the field types and domains a full backup needs.</p></div>';
+  h += '<p style="margin:6px 0">One GeoPackage with ' + pl(st.got.length, 'layer') + ' and any edits made here. Pro opens it directly, and Restore_From_Backup.py turns it into a geodatabase.</p>';
+  if (st.short.length) h += '<p class="sm rv-no">Not in the backup until you load ' + (st.short.length === 1 ? 'it' : 'them') + ' from the export folder: ' + st.short.map(esc).join(', ') + '</p>';
+  var extra = st.got.filter(function (k) { return !ED_LAYERS[k]; }); if (extra.length) h += '<p class="sm">Kept for the backup only: ' + extra.map(function (k) { return esc(k) + ' (' + ed.whole[k].n.toLocaleString() + ')'; }).join(', ') + '</p>';
+  if (b) h += '<p class="sm">Last backup: ' + esc(ago(b.at)) + ', ' + b.rows.length + ' layers, ' + b.rows.reduce(function (n, r) { return n + r[1]; }, 0).toLocaleString() + ' rows, ' + b.mb.toFixed(1) + ' MB' + (b.short.length ? '. <b class="rv-no">It left out ' + b.short.map(esc).join(', ') + '.</b>' : '') + '</p>';
+  return h + '<div class="rv-line" style="margin-top:8px"><button class="btn' + (st.short.length ? '' : ' primary') + '" type="button" data-ed="backup"' + (st.got.length ? '' : ' disabled') + '>Back up ' + (st.short.length ? 'without ' + (st.short.length === 1 ? 'it' : 'them') : 'everything') + '</button></div></div>';
+}
 /* ---- files ---- */
 function edLogs() {                                               // changes to every layer, loaded once
-  if (!ed.logs0) ed.logs0 = Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet('edit:' + k + ':log'); })).then(function (v) { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k, i) { ed.logs[k] = v[i] || {}; }); }, function () { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k) { ed.logs[k] = {}; }); toast('This browser is blocking storage, so edits will not be kept.'); }).then(function () { ed.log = ed.logs[ed.layer]; });
+  if (!ed.logs0) ed.logs0 = Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet('edit:' + k + ':log'); }).concat([idbGet('edit:schema'), idbGet('full:index')])).then(function (v) { ed.whole = v.pop() || {}; ed.schema = v.pop() || null; ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k, i) { ed.logs[k] = v[i] || {}; }); }, function () { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k) { ed.logs[k] = {}; }); toast('This browser is blocking storage, so edits will not be kept.'); }).then(function () { ed.log = ed.logs[ed.layer]; });
   return ed.logs0;
 }
 function edReady() {                                              // the layer on screen, as last loaded
@@ -5681,7 +5822,7 @@ function edTake(gj, k) {                                          // a fresh exp
   });
 }
 function edLoad(files) {                                          // one file at a time: the county and route files are large
-  if (!files.length) return; edMoveEnd(); var done = [], bad = [], p = edLogs(), csv = function (f) { return /\.csv$/i.test(f.name) ? 1 : 0; }; files.sort(function (a, b) { return csv(a) - csv(b); });    // finds go in after the layer they update
+  if (!files.length) return; edMoveEnd(); var done = [], bad = [], p = edLogs(), csv = function (f) { return /\.csv$/i.test(f.name) ? 1 : 0; }; var rank = function (f) { return /schema.*\.json$/i.test(f.name) ? -1 : csv(f); }, kept = 0; files.sort(function (a, b) { return rank(a) - rank(b); });    // field types first; finds after the layer they update
   var say = function (t) { var e = $('edBusy'); if (e) e.textContent = t; toast(t); return new Promise(function (r) { setTimeout(r, 40); }); };
   files.forEach(function (f) {
     p = p.then(function () { return say('Reading ' + f.name + '…'); }).then(function () { return f.text(); }).then(function (t) {
@@ -5690,19 +5831,23 @@ function edLoad(files) {                                          // one file at
         return edFinds(q, f.name).then(function (s) { done.push(pl(s.add, 'new find')); });
       }
       var j, k; try { j = JSON.parse(t.replace(/^\ufeff/, '')); } catch (e) { throw new Error('it is not valid GeoJSON'); }
-      k = edKind(j); if (!k) throw new Error('it is not an export of a layer this editor knows');
+      if (j && j.geocations === 'schema') { ed.schema = j; kept++; return idbPut({ 'edit:schema': j }).then(function () { done.push('field types for ' + pl(Object.keys(j.layers).length, 'layer')); }); }
+      var nm = edName(f.name), known = ed.schema && ed.schema.layers[nm]; if (!j || !Array.isArray(j.features)) throw new Error('it is not GeoJSON');
+      if (known && !ED_LAYERS[nm]) return edWhole(j, nm).then(function () { kept++; done.push(nm + ' (' + j.features.length.toLocaleString() + ')'); });
+      k = edKind(j); if (k === 'Breweries' && /exclu|closed/i.test(nm)) throw new Error('it looks like ' + nm + ', not Breweries. Load it together with geocations_schema.json');
+      if (known && k !== nm && j.features.length) throw new Error('its fields are not those of ' + ED_LAYERS[nm].label); if (!k) throw new Error('it is not an export of a layer this editor knows');
       if (k === 'Breweries') { rv.brews = rvFromGeo(j).rows; idbPut({ reviewBrews: rv.brews }).catch(function () {}); }
-      return edTake(j, k).then(function (n) { done.push(ED_LAYERS[k].label + ' (' + n.toLocaleString() + ')'); });
+      return edWhole(j, k).then(function () { return edTake(j, k); }).then(function (n) { done.push(ED_LAYERS[k].label + ' (' + n.toLocaleString() + ')'); });
     }).catch(function (e) { bad.push(f.name + ' was not loaded: ' + ((e && e.message) || 'it could not be read')); });
   });
-  p.then(function () { ed.files = files.length > 1 || !!bad.length || files.some(csv); edRefresh(); if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
+  p.then(function () { ed.files = files.length > 1 || !!bad.length || !!kept || files.some(csv); return edReady(); }).then(function () { edRefresh(); if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length && ed.rows.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
 }
 function edFiles(bad) {
   var el = $('edCard'), ks = Object.keys(ED_LAYERS), n = 0; ks.forEach(function (k) { n += edEntries(ed.logs[k]).length; }); el.hidden = false; ed.files = true;
   var html = function (when) {
     el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div>' + (bad || []).map(function (x) { return '<p class="sm rv-no">' + esc(x) + '</p>'; }).join('') + (ed.layer === 'Geocaches_Found' ? edImpHtml() : '') +
-      '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('') + '</ul>' +
-      '<p class="sm" style="margin-top:8px">In Pro, run Features To JSON on a layer with Output to GeoJSON and Project to WGS_1984 checked. You can choose several files at once; the app works out which layer each one is. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p><p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p><p class="sm" id="edBusy"></p>' +
+      '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('')+ '</ul>' + gpHtml() +
+      '<p class="sm" style="margin-top:8px">In Pro, run Export_For_App.py, then load all the files in the folder it makes. Files from Features To JSON (Output to GeoJSON, Project to WGS_1984) work for editing too, but have no field types for a backup. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p><p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p><p class="sm" id="edBusy"></p>' +
       '<div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">Load files</button>' + (n ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
   };
   Promise.all(ks.map(function (k) { return k === ed.layer ? ed.when : idbGet('edit:' + k + ':when'); })).then(function (w) { if (ed.files) html(w); }, function () { html([]); });
@@ -5788,6 +5933,7 @@ function edWire() {
     else if (act === 'unnew' && c) { edMoveEnd(); edDo([[c, '_ROW', null]], 'discarding a new ' + edL().one); edRefresh(); edShow(ed.view[0] || null, true); }
     else if (act === 'del' && c) { edMoveEnd(); edDo([[c, '_ROW', 'DELETE']], 'deleting ' + edTitle(c)); edAfter(); }
     else if (act === 'mdel') { var dl = edBulkRows(), dn = edDo(dl.map(function (r) { return [r, '_ROW', r.o < 0 ? null : 'DELETE']; }), 'deleting ' + pl(dl.length, 'row')); ed.pick = {}; edRefresh(); edShow(ed.view.indexOf(ed.cur) >= 0 ? ed.cur : ed.view[0] || null, true); toast(pl(dn, 'row') + ' marked for deletion. Z undoes it.'); }
+    else if (act === 'backup') edBackup();
     else if (act === 'ln') edLnStart('v');
     else if (act === 'lnok') { edLnKeep(); edAfter(); }
     else if (act === 'lnno') { edLnStop(); edAfter(); }
