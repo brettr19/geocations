@@ -1207,6 +1207,8 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
 .review p.ed-src { font-size: 13px; margin: 6px 0; padding: 5px 10px; border-radius: 8px; background: var(--line); color: var(--fg); } .review p.ed-src.on { background: #fff1c2; color: #4a3600; } .review p.ed-src.on .link { color: #7a2f00; }
 .review p.ed-src.main { background: #dcefdc; color: #14401c; } .review p.ed-src.old { background: #f6d5d0; color: #5c1409; } .review p.ed-src.old .link { color: #5c1409; font-weight: 700; }
 .ed-chk { border-left: 4px solid var(--itin); } .ed-chk p { margin: 0 0 6px; overflow-wrap: anywhere; } .ed-chk a { color: var(--itin); }
+.review input.go-n { font: inherit; box-sizing: border-box; width: 100%; height: 34px; padding: 0 10px; color: var(--fg); background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; }
+.review #goKey { font: inherit; box-sizing: border-box; width: 100%; height: 34px; padding: 0 10px; color: var(--fg); background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; }
 </style>
 
 <div id="app">
@@ -1373,7 +1375,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '20.2';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.3';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -5312,7 +5314,7 @@ function edCols() { return [edL().name].concat(edL().cols, edL().bare ? [] : [ed
 function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + (edL().bare ? '' : ' minmax(0,1.2fr)'); }
 function edTop() {
   var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
-  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button><button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
+  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
     '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button>' + (Object.keys(ck.by).length ? '<button type="button" data-ed="tab" data-v="chk" aria-pressed="' + (ed.tab === 'chk') + '">To check ' + ckCount().toLocaleString() + '</button>' : '') + '</div>' +
     '<input type="search" id="edQ" placeholder="Search, or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '</div>' + (ed.tab === 'chk' && (ck.all || ckCount(true)) ? '<label class="sm" style="display:block;margin-top:6px"><input type="checkbox" id="ckAll"' + (ck.all ? ' checked' : '') + '> Also show the ' + ckCount(true).toLocaleString() + ' already handled in Pro or marked done</label>' : '') + '<p class="sm rv-no" id="edErr"></p>';
@@ -5359,6 +5361,7 @@ function edParse(F, s, r) {                                       // typed text 
   return s;
 }
 function edCard() {
+  if (go.open && goOk() && !ed.files) { goCard(); return; }
   var el = $('edCard'), L = edL(), n = Object.keys(ed.pick).length, r = ed.cur;
   if (ed.files) { edFiles(); return; }
   if (n) { edBulkCard(el, n); return; }
@@ -5450,7 +5453,7 @@ function edGoTo(r) {
 }
 function edRefresh() { edFilter(); edTop(); edHead(); edBody(); edDots(); }
 function edShow(r, still) {
-  edMoveEnd(); ed.cur = r || null; ed.files = false; edCard(); closeSheet();
+  edMoveEnd(); ed.cur = r || null; ed.files = false; if (!go.run) go.open = false; edCard(); closeSheet();
   var el = $('edBody'), i = ed.view.indexOf(r);
   if (i >= 0) { var t = i * RV_H; if (t < el.scrollTop) el.scrollTop = t; else if (t + RV_H > el.scrollTop + el.clientHeight) el.scrollTop = t + RV_H - el.clientHeight; }
   edBody(); edHi(); $('edCard').scrollTop = 0;
@@ -6072,7 +6075,7 @@ function ghCommit(rvw, say, tries) {                               // rvw: null 
       p = p.then(function () { return idbGet('gh/full:' + k); }).then(function (F) { var R = ghApply(k, F, S.layers[k], log, meta.next[k] || 1), w = []; if (k === 'Breweries') out = ghSweep(F, R, S, log); Object.keys(log).forEach(function (o) { Object.keys(log[o]).forEach(function (f) { P.edits.push([k, o, f, log[o][f].t, log[o][f].v]); }); }); P.map[k] = R.map; meta.next[k] = R.next; full[k] = R.F; touch[k] = { r: R.ids, s: R.shp }; if (k === 'Geocaches_Found') pts = R.pts; if (R.n.added) w.push(R.n.added + ' added'); if (R.n.edited) w.push(R.n.edited + ' changed'); if (R.n.deleted) w.push(R.n.deleted + ' deleted'); if (k === 'Breweries' && out.length) w.push(out.length + ' moved to Excluded_Breweries'); if (w.length) what.push(ED_LAYERS[k].label + ': ' + w.join(', ')); });
     });
     p = p.then(function () { if (pts.length) return ghMany(['Geocache_Counties', 'Geocache_Counties_Canada'].filter(function (k) { return S.layers[k]; }), 1, function (k) { return (full[k] ? Promise.resolve(full[k]) : idbGet('gh/full:' + k)).then(function (F) { if (!F) return; F = Object.assign({}, F, { vals: F.vals.slice() }); var hit = ghFound(F, S.layers[k], pts); if (!hit.length) return; full[k] = F; touch[k] = touch[k] || { r: [], s: [] }; touch[k].r = touch[k].r.concat(hit); what.push(ED_LAYERS[k].label + ': ' + hit.length + ' now Found'); }); }); });
-    p = p.then(function () { return ghExcl(X, out); }); if (rvw) p = p.then(function () { return ghReview(X, rvw.dec, rvw.pro, P); });
+    p = p.then(function () { return ghExcl(X, out); }); if (rvw) p = p.then(function () { return rvw.goog ? goAddCands(X, rvw.goog, P) : ghReview(X, rvw.dec, rvw.pro, P); });
     return p.then(function () { if (rvw && !P.n) throw Object.assign(ghErr('left', ''), { left: P.left }); return ghMany(Object.keys(touch), 1, function (k) {
       var only = {}; touch[k].r.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[0]] = 1; }); if (GH_SHAPES[S.layers[k].shape]) touch[k].s.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[1]] = 1; });
       return ghFiles(k, full[k], S.layers[k], Object.keys(only)).then(function (m) { Object.assign(files, m); if (GH_VIEW[k]) files['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, full[k]))); });
@@ -6333,6 +6336,350 @@ function exOne(why, chk) {
   if (chk) ckDone(r, l, 'excluding ' + edTitle(r)); else { edMoveEnd(); edDo(l, 'excluding ' + edTitle(r)); edAfter(); }
 }
 function exMany(why) { var rows = edBulkRows(), l = exList(rows, why), n = l.length / 2; if (!n) { toast('Breweries you visited stay in the list'); return; } edDo(l, 'excluding ' + pl(n, 'row')); ed.pick = {}; edRefresh(); edShow(ed.view.indexOf(ed.cur) >= 0 ? ed.cur : ed.view[0] || null, true); toast(pl(n, 'row') + ' to exclude' + (rows.length > n ? '; ' + (rows.length - n) + ' visited or new left alone' : '') + '. Z undoes it.'); }
+/* ======== Google lookups: Check Brewery Locations, Refresh Brewery Status and Find Breweries in Area ========
+   The same questions, matching and rules as GeocationTools.pyt. What they find becomes ordinary edits (or rows in
+   New_Brewery_Candidates), so nothing reaches the master until it is saved.
+   The key stays in this browser and goes to places.googleapis.com only. Answers are kept here for 30 days.
+   The month's count is on its own branch of the repository (google-usage), so it covers every computer, and an old
+   version of the data can be brought back without changing it. */
+var GO_API = 'https://places.googleapis.com', GO_LIMIT = 4900, GO_FROM = '2027-01', GO_TRIAL = 25, GO_DAYS = 30, GO_BR = 'google-usage';
+var GO_FIELDS = 'displayName location formattedAddress googleMapsUri businessStatus types'.split(' ');
+var GO_CHAINS = ["BJ's Restaurant", "BJ's Brewhouse", 'Rock Bottom', 'Gordon Biersch', 'Granite City', 'Ram Restaurant', 'Big Horn Brewing', 'Big Horn Brewery', 'C.B. & Potts', 'Chophouse & Brewery', 'Big River Grille', 'A1A Ale Works', 'Seven Bridges Grille', 'Old Chicago', 'Bricktown Brewery', "John Harvard's", 'Hops Restaurant', 'Hofbrauhaus', 'World of Beer', "Miller's Ale House", 'Growler USA', 'Iron Hill Brewery'];
+var GO_WORDS = /brew|beer|bier|taproom|tap room|taphouse|tap house|alehouse|ale house|\bales\b|brauerei|brasserie|brauhaus|zymurgy|cervec|brouwerij|blendery|fermentation|\blager|aleworks|\bbrasseur/i;
+var GO_AREA = /brewing|brewery|breweries|brewpub|brew pub|brewhouse|brew house|brew ?works|blendery|beer co\b|beer company|ale ?works|brasserie|brauerei|cervecer|fermentation|meadery and brew/i;
+var GO_SKIP = /kombucha|kombuchary|\bbooch|bucha\b|\bsake\b|\bsool\b|espresso|\btours?\b|\blofts?\b|art walk|homebrew|brewing suppl|brew suppl|bottle ?shop|wine (?:&|and) (?:craft )?beer|wine bar|liquor|package store|growler fill|beer store|ginger beer|employee store|education center|museum|\bspa\b|\binn\b|airbnb|bungalow|pete'?s restaurant|oggi'?s|board (?:&|and) brew|jack brown'?s|7 brew\b|brass tap|burgers? (?:&|and) brews?|world of beer|yard house/i;
+var GO_SKIP2 = /distill|winery|vineyard|whisk(?:e)?y|cidery|meadery|spirits|coffee|kaffee|beer (?:&|and) wine|casino/i, GO_BREWS = /brewing|brewery|brewpub|brew pub|brewhouse|beer co\b|beer company/i;
+var GO_NOTBEER = /\bcider|\bcidery|\bciderie|\bmeadery|\bmeads?\b|\bwinery|\bvineyard/i;
+var go = { open: false, tab: 'check', run: null, rep: null, use: null, err: '', set: {} };
+
+/* ---- names, as the toolbox compares them ---- */
+function goRatio(a, b) {                                          // difflib.SequenceMatcher(None, a, b).ratio()
+  if (!a.length && !b.length) return 1; var at = {}, n = 0, todo = [[0, a.length, 0, b.length]]; for (var i = 0; i < b.length; i++) (at[b[i]] = at[b[i]] || []).push(i);
+  while (todo.length) {
+    var q = todo.pop(), bi = q[0], bj = q[2], k = 0, last = {}; for (var x = q[0]; x < q[1]; x++) { var now = {}, l = at[a[x]] || []; for (var y = 0; y < l.length; y++) { var j = l[y]; if (j < q[2]) continue; if (j >= q[3]) break; var s = now[j] = (last[j - 1] || 0) + 1; if (s > k) { bi = x - s + 1; bj = j - s + 1; k = s; } } last = now; }
+    if (k) { n += k; if (q[0] < bi && q[2] < bj) todo.push([q[0], bi, q[2], bj]); if (bi + k < q[1] && bj + k < q[3]) todo.push([bi + k, q[1], bj + k, q[3]]); }
+  }
+  return 2 * n / (a.length + b.length);
+}
+var goKeys = {}; function goKey(n) { n = n || ''; return goKeys['$' + n] != null ? goKeys['$' + n] : (goKeys['$' + n] = rvKey(n)); }
+function goIn(a, b) { a = a.split(' '); b = b.split(' '); var A = {}, B = {}; a.forEach(function (w) { A[w] = 1; }); b.forEach(function (w) { B[w] = 1; }); return a.every(function (w) { return B[w]; }) || b.every(function (w) { return A[w]; }); }
+function goSim(a, b) { a = goKey(a); b = goKey(b); return !a || !b ? 0 : a === b || goIn(a, b) ? 1 : goRatio(a, b); }
+function goSame(a, b, t) { return goSim(a, b) >= t; }
+function goStrong(a, b, t) {
+  a = goKey(a); b = goKey(b); if (!a || !b) return false; if (a === b) return true; var set = function (s) { return Object.keys(s.split(' ').reduce(function (o, w) { o['$' + w] = 1; return o; }, {})); };
+  return (goIn(a, b) && Math.min(set(a).length, set(b).length) >= 2) || goRatio(a, b) >= (t || 0.85);
+}
+function goSplit(n) { var m = /\s+[-\u2013]\s+/.exec(n || ''); return m ? [n.slice(0, m.index), goKey(n.slice(m.index + m[0].length))] : [n || '', '']; }
+function goBranches(a, b) { a = goSplit(a)[1]; b = goSplit(b)[1]; return !!(a || b) && a !== b; }
+function goDist(a, b) { var r = Math.PI / 180, s = Math.sin((b[1] - a[1]) * r / 2), t = Math.sin((b[0] - a[0]) * r / 2); return 2 * 6371008.8 * Math.asin(Math.sqrt(s * s + Math.cos(a[1] * r) * Math.cos(b[1] * r) * t * t)); }     // meters between [lon, lat] spots
+function goCid(u) { u = u || ''; var m = /[?&]cid=(\d+)/.exec(u); if (m) return m[1]; m = /0x[0-9a-fA-F]+:0x([0-9a-fA-F]+)/.exec(u); return m ? BigInt('0x' + m[1]).toString() : null; }
+function goPlace(p) {                                             // a Google place in Breweries terms
+  var l = p.location || {}, ad = p.formattedAddress || '', tail = ad ? ad.slice(ad.lastIndexOf(',') + 1).trim() : '', ctry = { US: 'United States', USA: 'United States', CA: 'Canada' }[tail] || tail || null, parts = ad.split(',').map(function (x) { return x.trim(); }), city = null;
+  for (var i = 1; i < parts.length && !city; i++) if (/^[A-Z]{2}\s+(\d{5}|[A-Z]\d[A-Z])/.test(parts[i])) city = parts[i - 1];
+  var st = ctry === 'United States' || ctry === 'Canada' ? /,\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?|[A-Z]\d[A-Z]\s?\d[A-Z]\d)\b/.exec(ad) : null, z = { OPERATIONAL: 0, CLOSED_TEMPORARILY: 2, CLOSED_PERMANENTLY: 1 }[p.businessStatus || 'OPERATIONAL'];
+  return { n: (p.displayName || {}).text || '', at: l.latitude == null ? null : [l.longitude, l.latitude], ad: ad.slice(0, 255) || null, city: city, st: st ? st[1] : null, ctry: ctry, url: p.googleMapsUri || null, cid: goCid(p.googleMapsUri), z: z == null ? 0 : z, t: p.types || [] };
+}
+function goBeer(r) { return (GO_WORDS.test(r.n) || r.t.indexOf('brewery') >= 0 || r.t.indexOf('brewpub') >= 0) && !!r.n && !(GO_NOTBEER.test(r.n) && !/brew|beer|bier/i.test(r.n)); }
+function goStatus(cur, g, reopen) { if (cur === 3) return cur; if (g == null) return cur == null || cur === 0 || cur === 4 ? 4 : cur; if (g === 1 || g === 2) return g; return cur === 1 && !reopen ? cur : 0; }
+function goPick(name, state, at, places) {                        // the Google result that is this brewery: {d: meters, r: place}, or null
+  var base = goSplit(name)[0], kn = goKey(name), kb = goKey(base), out = [];
+  places.forEach(function (p) {
+    var r = goPlace(p); if (!r.at || (state && r.st && r.st !== state)) return; var d = at ? goDist(at, r.at) : 0, kg = goKey(r.n);
+    if (!(goStrong(name, r.n) || goStrong(base, r.n)) && !(at && d <= 2000 && goBeer(r) && [kn, kb].some(function (k) { return k && k.indexOf(' ') < 0 && (kg === k || kg.indexOf(k + ' ') === 0); }))) return;
+    if (kg !== kn && kg !== kb && !goBeer(r)) return; if (d > 60000) return; out.push({ s: +Math.max(goSim(name, r.n), goSim(base, r.n)).toFixed(1), c: r.z === 1 ? 1 : 0, d: d, r: r });
+  });
+  out.sort(function (a, b) { return b.s - a.s || a.c - b.c || a.d - b.d; }); return out[0] || null;
+}
+function goTown(name, city, r) { var a = goKey(goSplit(name)[0]), b = goKey(r.n); city = (city || '').trim().toLowerCase(); return !!a && !!b && (a === b || goRatio(a, b) >= 0.92) && !!city && (city === (r.city || '').trim().toLowerCase() || (r.ad || '').toLowerCase().indexOf(', ' + city + ',') >= 0); }
+/* what is near a spot, from {n, at} items in 0.05 degree squares */
+function goNear(items) { this.c = {}; (items || []).forEach(this.add, this); }
+goNear.prototype.add = function (x) { if (!x.at) return; var k = Math.floor(x.at[0] / 0.05) + ',' + Math.floor(x.at[1] / 0.05); (this.c[k] = this.c[k] || []).push(x); };
+goNear.prototype.near = function (at, m) { var cx = Math.floor(at[0] / 0.05), cy = Math.floor(at[1] / 0.05), s = Math.floor(m / 4000) + 1, out = []; for (var x = -s; x <= s; x++) for (var y = -s; y <= s; y++) (this.c[(cx + x) + ',' + (cy + y)] || []).forEach(function (i) { var d = goDist(at, i.at); if (d <= m) out.push([d, i]); }); return out.sort(function (a, b) { return a[0] - b[0]; }); };
+goNear.prototype.match = function (n, at) { if (!at) return null; var l = this.near(at, 1500); for (var i = 0; i < l.length; i++) { var d = l[i][0], x = l[i][1]; if (!n || !x.n) { if (d <= 150) return x; continue; } if ((d <= 150 && goSame(n, x.n, 0.7)) || goStrong(n, x.n)) return x; } return null; };
+
+/* ---- the key, the saved answers and the month's count ---- */
+function goKeyG() { return store.get('gKey', ''); }
+function goMonth() { return new Date(Date.now() - 8 * 36e5).toISOString().slice(0, 7); }       // Google counts in Pacific time
+function goMine(m) { return (store.get('gUse', {}))[m] || 0; }
+function goCount(m) { var u = store.get('gUse', {}); u[m] = (u[m] || 0) + 1; if (!store.set('gUse', u) || goMine(m) !== u[m]) throw ghErr('stop', 'This browser is not keeping the count of lookups, so the run stopped.'); }
+function goDev() { var d = store.get('gDev', ''); if (!d) { d = 'app-' + Math.random().toString(36).slice(2, 10); store.set('gDev', d); } return d; }
+function goPy(v, fl) {                                            // a value as Python's json.dumps(sort_keys=True) writes it; fl: numbers are floats
+  if (typeof v === 'string') return JSON.stringify(v).replace(/[\u007f-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
+  if (typeof v === 'number') return fl && v % 1 === 0 ? v + '.0' : String(v); if (Array.isArray(v)) return '[' + v.map(function (x) { return goPy(x, fl); }).join(', ') + ']';
+  return '{' + Object.keys(v).sort().map(function (k) { return goPy(k) + ': ' + goPy(v[k], k !== 'pageSize'); }).join(', ') + '}';
+}
+function goHash(parts) { var s = goPy(parts, true); if (!window.crypto || !crypto.subtle) return Promise.resolve('ga/' + s); return crypto.subtle.digest('SHA-1', ghBytes(s)).then(function (d) { return 'ga/' + [].map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }      // the name the toolbox gives a saved answer
+function goSaved(k) { return idbGet(k).then(function (x) { return x && x.t > Date.now() - GO_DAYS * 864e5 ? x.v : null; }); }
+function goTidy() { return idb().then(function (db) { return new Promise(function (res) { var n = 0, cut = Date.now() - GO_DAYS * 864e5, q = db.transaction('kv', 'readwrite').objectStore('kv').openCursor(IDBKeyRange.bound('ga/', 'ga/\uffff')); q.onsuccess = function () { var c = q.result; if (!c) return res(n); if (!(c.value && c.value.t > cut)) c.delete(); else n++; c.continue(); }; q.onerror = function () { res(n); }; }); }); }
+function goImport(t) {                                            // google_answers.jsonl from Pro: its answers count as already asked
+  var put = {}, n = 0, all = 0, p = Promise.resolve(), cut = Date.now() / 1000 - GO_DAYS * 86400, flush = function () { var x = put; put = {}; n = 0; p = p.then(function () { return idbPut(x); }); };
+  t.split('\n').forEach(function (l) { var j; try { j = JSON.parse(l); } catch (e) { return; } if (!j || !/^[0-9a-f]{40}$/.test(j.k || '') || !(j.t > cut) || !j.v) return; put['ga/' + j.k] = { t: j.t * 1000, v: j.v }; all++; if (++n >= 400) flush(); }); if (n) flush(); return p.then(function () { return all; });
+}
+function goUseGet() {                                             // {sha, u: {month: {pro or computer: count}}}
+  return ghAsk('GET', '/git/ref/heads/' + GO_BR).then(function (r) { return ghAsk('GET', '/contents/usage.json?ref=' + r.object.sha, null, true).then(function (b) { return { sha: r.object.sha, u: JSON.parse(ghStr(new Uint8Array(b))) }; }); }, function (e) { if (e.kind === 'none') return { sha: null, u: {} }; throw e; });
+}
+function goUsePut(fn, tries) {                                    // change the shared count; refused and repeated if another computer changed it first
+  return goUseGet().then(function (x) {
+    var m = goMonth(); x.u[m] = x.u[m] || {}; fn(x.u[m], m); go.use = x.u;
+    return ghAsk('POST', '/git/trees', { tree: [{ path: 'usage.json', mode: '100644', type: 'blob', content: JSON.stringify(x.u, null, 1) + '\n' }] }).then(function (t) { return ghAsk('POST', '/git/commits', { message: 'Google lookups ' + m, tree: t.sha, parents: x.sha ? [x.sha] : [] }); })
+      .then(function (c) { return x.sha ? ghAsk('PATCH', '/git/refs/heads/' + GO_BR, { sha: c.sha, force: false }) : ghAsk('POST', '/git/refs', { ref: 'refs/heads/' + GO_BR, sha: c.sha }); }).then(function () { return x.u; });
+  }).catch(function (e) { if (e.kind === 'moved' && (tries || 0) < 5) return goUsePut(fn, (tries || 0) + 1); throw e; });
+}
+function goOthers(u, m) { var n = 0, me = goDev(), x = (u || {})[m] || {}; Object.keys(x).forEach(function (k) { if (k !== me) n += +x[k] || 0; }); return n; }
+function goLoadUse() { return goUseGet().then(function (x) { go.use = x.u; var m = goMonth(); if (((x.u[m] || {})[goDev()] || 0) !== goMine(m) && !go.run) { var there = (x.u[m] || {})[goDev()] || 0; if (goMine(m) || there) return goUsePut(function (a) { a[goDev()] = goMine(m); }); } }).then(function () { go.err = ''; }, function (e) { go.err = e.message; }); }
+
+function goAsk(mask, body, key) {                                 // one question. key: where its answer is kept, or null to always ask
+  return (key ? goSaved(key) : Promise.resolve(null)).then(function (v) {
+    if (v) { go.run.hits++; return v; } var R = go.run; if (R.stop) throw ghErr('stop', 'You stopped it.'); if (goMonth() !== R.m) throw ghErr('stop', 'A new month began. Start the run again.'); if (R.paid >= R.max) throw ghErr('max', 'It reached the most lookups for this run.');
+    R.paid++; goCount(R.m); var c = new AbortController(), timer = setTimeout(function () { c.abort(); }, 30000);
+    return fetch(GO_API + '/v1/places:searchText', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': goKeyG(), 'X-Goog-FieldMask': mask }, body: JSON.stringify(body), signal: c.signal, credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw ghErr('google', 'Google said: ' + String((j.error && j.error.message) || 'error ' + r.status).split(goKeyG()).join('(key)').slice(0, 300)); return j; }); }, function () { throw ghErr('google', 'Google could not be reached.'); })
+      .then(function (j) { clearTimeout(timer); return key ? idbPut(goPut1(key, j)).then(function () { return j; }) : j; }, function (e) { clearTimeout(timer); throw e; });
+  });
+}
+function goPut1(k, v) { var o = {}; o[k] = { t: Date.now(), v: v }; return o; }
+function goMask(f) { return f.map(function (x) { return 'places.' + x; }).join(','); }
+function goText(body, f, more) { var mask = goMask(f) + (more ? ',nextPageToken' : ''); return goHash(['searchText', mask, body]).then(function (k) { return goAsk(mask, body, k); }).then(function (j) { return j.places || []; }); }
+function goBias(at, r) { return { circle: { center: { latitude: at[1], longitude: at[0] }, radius: r } }; }
+function goCheckBody(d) { var b = { textQuery: [d.n, d.city, d.st].filter(Boolean).join(', '), pageSize: 5 }; if (d.at) b.locationBias = goBias(d.at, 50000); return b; }
+function goStatBody(d) { return { textQuery: d.city ? d.n + ', ' + d.city + (d.st ? ' ' + d.st : '') : d.n, pageSize: 5, locationBias: goBias(d.at, 500) }; }
+var GO_STAT = ['displayName', 'location', 'businessStatus'];
+
+/* ---- which breweries ---- */
+function goRow(r) { var v = function (f) { return edVal(r, f); }, u = v('GMAPS_LINK'), s = v('SOURCE_ID') || ''; return { o: r.o, r: r, n: v('Name'), city: v('City'), st: v('State'), at: v('SHAPE'), z: v('Status'), zd: v('STATUS_DATE'), dup: v('DUP_OF'), moved: v('MOVED_TO'), vis: v('VISITED'), want: v('WANT'), rt: v('UT_RATING'), url: u, cid: goCid(u) || (/^cid:/.test(s) ? s.slice(4) || null : null), loc: v('_LOC') || v('LOC_FROM'), ad: v('Address'), notes: v('NOTES') }; }
+function goOld(d) { return d.z === 3 || !!String(d.moved || '').trim(); }     // an old location kept for the history
+function goSince(v) { if (v == null || v === '') return null; var t = typeof v === 'number' ? v : Date.parse(/Z$/.test(v) || v.length === 10 ? v : v + 'Z'); return isFinite(t) ? t : null; }
+function goAll() { return ed.rows.filter(function (r) { return !edGone(r) && (r.o > 0 || edVal(r, '_ROW') === 'NEW'); }).map(goRow); }
+function goTodo(what) {                                           // {todo, and why the others are left out}
+  var S = go.set, all = goAll(), cut = Date.now() - S.days * 864e5, pick = Object.keys(ed.pick), on = {}, x = { todo: [], old: 0, hand: 0, fresh: 0, link: 0, all: all };
+  (what === 'check' ? (pick.length ? pick : ed.view.map(function (r) { return r.o; })) : []).forEach(function (o) { on[o] = 1; });
+  all.forEach(function (d) {
+    if ((what === 'check' && !on[d.o]) || d.dup != null || !d.n || d.o < 0) return; var t = goSince(d.zd);
+    if (what === 'check') { if (goOld(d)) { x.old++; return; } if (d.loc === 'Breweries visited' || (ed.log[d.o] && ed.log[d.o].SHAPE)) { x.hand++; return; } if (S.link && rvPasted(d.url)) { x.link++; return; } }
+    else { if (!d.at) return; if (d.z === 3) { x.old++; return; } if (S.vis && d.vis !== 1) return; if (S.shut && d.z === 1) return; }
+    if (S.days > 0 && t && t > cut) { x.fresh++; return; } x.todo.push(d);
+  }); return x;
+}
+function goNeed(what, todo) {                                     // how many of these are not answered yet
+  var mask = goMask(what === 'check' ? GO_FIELDS : GO_STAT) + (what === 'check' ? ',nextPageToken' : ''); return idb().then(function (db) {
+    return ghMany(todo, 8, function (d) { return goHash(['searchText', mask, what === 'check' ? goCheckBody(d) : goStatBody(d)]); }).then(function (ks) { return new Promise(function (res) { var n = 0, st = db.transaction('kv').objectStore('kv'), left = ks.length, cut = Date.now() - GO_DAYS * 864e5; if (!left) return res(0); ks.forEach(function (k) { var q = st.get(k); q.onsuccess = function () { if (!(q.result && q.result.t > cut)) n++; if (!--left) res(n); }; q.onerror = function () { n++; if (!--left) res(n); }; }); }); });
+  });
+}
+/* ---- Check Brewery Locations ---- */
+function goCheck(todo, all, say) {
+  var ans = [], bad = null, done = 0, n0 = todo.length;
+  return ghMany(todo, 4, function (d, i) { if (bad) return; return goText(goCheckBody(d), GO_FIELDS, true).then(function (p) { ans[i] = p; say(++done + ' of ' + n0 + ' breweries'); }, function (e) { if (!e.kind) throw e; bad = bad || e; }); }).then(function () { todo = todo.filter(function (d, i) { d.ans = ans[i]; return !!ans[i]; }); return goCheckRead(todo, all, bad); });
+}
+function goCheckRead(todo, all, bad) {
+  var now = ghNow(), day = now.slice(0, 10), ch = {}, on = {}, own = {}, S = go.set, R = { bad: bad, n: todo.length, moved: [], placed: [], shut: [], temp: [], none: [], dups: [], far: [], left: [] };
+  todo.forEach(function (d) { d.at0 = d.at; on[d.o] = 1; }); all.forEach(function (x) { if (x.cid && !on[x.o] && x.at && x.dup == null && !goOld(x)) own[x.cid] = x; });
+  todo.forEach(function (d) {
+    var c = ch[d.o] = { STATUS_DATE: now }, hit = goPick(d.n, d.st, d.at, d.ans), z;
+    if (!hit) { z = goStatus(d.z, null); if (z !== d.z) c.Status = z; R.none.push([d, '']); return; }
+    var r = hit.r, took = r.cid && own[r.cid];
+    if (took && took.o !== d.o && d.at && goDist(d.at, took.at) > 300) { R.left.push([d, 'the same Google place as ' + took.n + ' (' + (took.city || '') + ')']); return; }
+    if (d.at && hit.d > S.max * 1000 && !goTown(d.n, d.city, r)) {
+      var old = d.notes || ''; c.NOTES = (old.replace(/\s*\|?\s*Google \d{4}-\d\d-\d\d: a listing .*?not applied/g, '') + (old.trim() ? ' | ' : '') + 'Google ' + day + ': a listing ' + (hit.d / 1000).toFixed(1) + ' km away, ' + r.n + ' (' + ['open', 'permanently closed', 'temporarily closed'][r.z] + '), not applied').slice(0, 500);
+      R.far.push([d, r.n + ', ' + (r.ad || '') + ' (' + ckMi(hit.d / 1000) + ')', r.url]); return;
+    }
+    if (rvPasted(d.url) === false && r.url) c.GMAPS_LINK = r.url; z = goStatus(d.z, r.z, false); if (z !== d.z) { c.Status = z; if (z === 1) R.shut.push([d, '']); else if (z === 2) R.temp.push([d, '']); }
+    if (!d.at || hit.d > S.move) {
+      if (d.vis === 1 && d.at) { R.left.push([d, 'you visited it, so the point was not moved. Google has it ' + ckMi(hit.d / 1000) + ' away', r.url]); }
+      else { c.SHAPE = r.at; c.Address = r.ad || d.ad; c.City = r.city || d.city; (d.at ? R.moved : R.placed).push([d, d.at ? ckMi(hit.d / 1000) : '']); d.at = r.at; c._LOC = 'Google'; }
+    } else c._LOC = 'Google';
+    d.cid = r.cid; if (r.cid && !own[r.cid]) own[r.cid] = d;
+  });
+  // two rows that turn out to be one Google place, or one name at one spot
+  var score = function (x) { return (x.vis === 1) * 8 + (x.want === 1) * 4 + (x.rt != null) * 2 + (x.loc === 'Breweries visited'); }, rest = all.filter(function (x) { return x.dup == null && !goOld(x) && !on[x.o]; }), idx = new goNear(rest), by = {}, lost = {}, z0 = function (x) { return x.at0 || x.at; }; rest.forEach(function (x) { if (x.cid) by[x.cid] = x; });
+  todo.forEach(function (d) {
+    if (lost[d.o] || !d.at) return; var o = d.cid && by[d.cid];
+    if (o && (goBranches(d.n, o.n) || !goStrong(goSplit(d.n)[0], goSplit(o.n)[0], 0.9))) o = null; if (o && d.at0 && o.at && goDist(d.at0, z0(o)) > 300) o = null;
+    if (!o) idx.near(d.at, 150).some(function (q) { var x = q[1]; if (x.o === d.o || !goStrong(d.n, x.n, 0.9) || goBranches(d.n, x.n) || (d.at0 && z0(x) && goDist(d.at0, z0(x)) > 300)) return false; o = x; return true; });
+    if (!o) { idx.add(d); if (d.cid) by[d.cid] = d; return; }
+    var lose = score(d) <= score(o) ? d : o, win = lose === d ? o : d, a = ch[lose.o] = ch[lose.o] || {}, w = ch[win.o] = ch[win.o] || {}; a.DUP_OF = win.o; if (lose.rt != null && win.rt == null) w.UT_RATING = lose.rt; if (lose.want === 1) w.WANT = 1; lost[lose.o] = 1; R.dups.push([lose, 'the same as ' + win.n + ' (#' + win.o + ')']);
+  });
+  R.ch = ch; return R;
+}
+/* ---- Refresh Brewery Status ---- */
+function goStat(todo, say) {
+  var now = ghNow(), R = { bad: null, n: 0, ch: {}, shut: [], temp: [], none: [], open: [], went: [] }, done = 0;
+  return ghMany(todo, 3, function (d) {
+    if (R.bad) return; return goText(goStatBody(d), GO_STAT).then(function (f) {
+      var hit = null; f.forEach(function (p) { if (!p.location || p.location.latitude == null) return; var m = goDist(d.at, [p.location.longitude, p.location.latitude]), g = (p.displayName || {}).text || '', s = goSim(d.n, g); if (((m <= 300 && s >= 0.6) || m <= 60) && (!hit || s - m / 1000 > hit.s)) hit = { s: s - m / 1000, b: p.businessStatus || 'OPERATIONAL' }; });
+      if (hit && hit.b !== 'CLOSED_PERMANENTLY') return [hit.b, null];
+      return goText({ textQuery: d.n, pageSize: 10, locationBias: goBias(d.at, 50000) }, GO_STAT.concat('formattedAddress')).then(function (w) {
+        var b = null; w.concat(f).forEach(function (p) { if (!p.location || p.location.latitude == null || p.businessStatus === 'CLOSED_PERMANENTLY') return; var m = goDist(d.at, [p.location.longitude, p.location.latitude]), g = (p.displayName || {}).text || ''; if (m > 300 && m <= 50000 && goSame(d.n, g, 0.85) && (!b || m < b.m)) b = { m: m, g: g, a: p.formattedAddress || '' }; }); return [hit && hit.b, b];
+      });
+    }).then(function (x) {
+      R.n++; say(++done + ' of ' + todo.length + ' breweries'); var c = R.ch[d.o] = { STATUS_DATE: now };
+      if (x[1]) { c.MOVED_TO = (x[1].g + ', ' + x[1].a + ' (' + (Math.round(x[1].m) / 1609.344).toFixed(1) + ' mi away)').slice(0, 255); R.went.push([d, c.MOVED_TO]); return; }
+      var g = x[0] == null ? null : { OPERATIONAL: 0, CLOSED_TEMPORARILY: 2, CLOSED_PERMANENTLY: 1 }[x[0]], z = goStatus(d.z, g == null ? null : g, go.set.reopen); if (z !== d.z) { c.Status = z; if (z === 1) R.shut.push([d, '']); else if (z === 2) R.temp.push([d, '']); else if (z === 0 && d.z === 1) R.open.push([d, '']); } if (x[0] == null) R.none.push([d, '']);
+    }, function (e) { if (!e.kind) throw e; R.bad = R.bad || e; });
+  }).then(function () { return R; });
+}
+/* ---- Find Breweries in Area ---- */
+function goPolys(sts, only) {                                     // the counties of these states: [{b: box, P: rings}]
+  var out = [], left = only.slice(); return ghMany([['Geocache_Counties', 'statefp', 'name'], ['Geocache_Counties_Canada', 'prname', 'cdname']], 1, function (L) {
+    return idbGet('gh/full:' + L[0]).then(function (F) {
+      if (!F) return; F.ids.forEach(function (id, i) {
+        var a = ghRec(F, i), s = L[1] === 'statefp' ? ED_ST[a.statefp] || ED_ST[+a.statefp] : goProv(a); if (sts.indexOf(s) < 0) return; var nm = String(a[L[2]] || a.namelsad || a.county || '').toLowerCase();
+        if (only.length) { var h = only.filter(function (x) { return nm && nm.indexOf(x) === 0; }); if (!h.length) return; left = left.filter(function (x) { return h.indexOf(x) < 0; }); }
+        var g = gpRead(F.geo[i]); if (!g) return; var b = [1e9, 1e9, -1e9, -1e9], P = []; g.coordinates.forEach(function (p) { p.forEach(function (r) { P.push(r); r.forEach(function (c) { if (c[0] < b[0]) b[0] = c[0]; if (c[1] < b[1]) b[1] = c[1]; if (c[0] > b[2]) b[2] = c[0]; if (c[1] > b[3]) b[3] = c[1]; }); }); }); out.push({ b: b, P: P });
+      });
+    });
+  }).then(function () { return { P: out, miss: left }; });
+}
+function goProv(a) { var k = Object.keys(a).filter(function (f) { return /^(prname|province|prov|pruid)$/.test(f) && a[f]; })[0], v = k ? String(a[k]) : ''; return { 10: 'NL', 11: 'PE', 12: 'NS', 13: 'NB', 24: 'QC', 35: 'ON', 46: 'MB', 47: 'SK', 48: 'AB', 59: 'BC', 60: 'YT', 61: 'NT', 62: 'NU' }[v] || GO_PROV[v.split(' / ')[0]] || v; }
+var GO_PROV = { 'Newfoundland and Labrador': 'NL', 'Prince Edward Island': 'PE', 'Nova Scotia': 'NS', 'New Brunswick': 'NB', 'Quebec': 'QC', 'Québec': 'QC', 'Ontario': 'ON', 'Manitoba': 'MB', 'Saskatchewan': 'SK', 'Alberta': 'AB', 'British Columbia': 'BC', 'Yukon': 'YT', 'Northwest Territories': 'NT', 'Nunavut': 'NU' };
+function goInside(g, x, y) { if (x < g.b[0] || x > g.b[2] || y < g.b[1] || y > g.b[3]) return false; var on = false; g.P.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) on = !on; } }); return on; }
+function goTouch(g, c) {                                          // does this county touch the square [x0, y0, x1, y1]?
+  if (c[2] < g.b[0] || c[0] > g.b[2] || c[3] < g.b[1] || c[1] > g.b[3]) return false; if (goInside(g, c[0], c[1])) return true;
+  return g.P.some(function (r) { for (var i = 1; i < r.length; i++) { var a = r[i - 1], b = r[i], t0 = 0, t1 = 1, dx = b[0] - a[0], dy = b[1] - a[1], hit = [[-dx, a[0] - c[0]], [dx, c[2] - a[0]], [-dy, a[1] - c[1]], [dy, c[3] - a[1]]].every(function (e) { if (e[0] === 0) return e[1] >= 0; var t = e[1] / e[0]; if (e[0] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } return true; }); if (hit) return true; } return false; });
+}
+function go6(v) { return Math.round(v * 1e6) / 1e6; }
+function goGrid(P, km) {                                          // one grid lined up on fixed lines, so neighbouring states share squares and their saved answers
+  var s = km / 111, b = [1e9, 1e9, -1e9, -1e9], out = []; P.forEach(function (g) { b = [Math.min(b[0], g.b[0]), Math.min(b[1], g.b[1]), Math.max(b[2], g.b[2]), Math.max(b[3], g.b[3])]; });
+  for (var y = Math.floor(b[1] / s) * s; y < b[3]; y += s) for (var x = Math.floor(b[0] / s) * s; x < b[2]; x += s) { var c = [go6(x), go6(y), go6(x + s), go6(y + s)]; if (P.some(function (g) { return goTouch(g, c); })) out.push(c); } return out;
+}
+function goKids(c) { var x = (c[0] + c[2]) / 2, y = (c[1] + c[3]) / 2; return [[c[0], c[1], x, y], [x, c[1], c[2], y], [c[0], y, x, c[3]], [x, y, c[2], c[3]]]; }
+function goCellKey(c) { return goHash(['cell', 'brewery', c.map(go6)]); }
+function goCell(c) {                                              // up to 60 places in one square: {places, full}
+  return goCellKey(c).then(function (k) { return goSaved(k).then(function (v) {
+    if (v) { go.run.hits++; return v; } var out = [], body = { textQuery: 'brewery', pageSize: 20, locationRestriction: { rectangle: { low: { latitude: c[1], longitude: c[0] }, high: { latitude: c[3], longitude: c[2] } } } };
+    if (go.run.paid + 3 > go.run.max) throw ghErr('max', 'It reached the most lookups for this run.');
+    var page = function (n, tok) { return goAsk(goMask(GO_FIELDS) + ',nextPageToken', tok ? Object.assign({}, body, { pageToken: tok }) : body, null).then(function (j) { out = out.concat(j.places || []); return j.nextPageToken && n < 2 ? page(n + 1, j.nextPageToken) : null; }); };
+    return page(0, null).then(function () { var v = { places: out, full: out.length >= 60 }; return idbPut(goPut1(k, v)).then(function () { return v; }); });
+  }); });
+}
+function goGuess(cells) {                                         // about how many lookups: from the breweries already known in each square. A saved square costs nothing.
+  return idbGet('gh/full:Excluded_Breweries').then(function (F) {
+    var pts = goAll().filter(function (d) { return d.at; }).map(function (d) { return d.at; }); if (F) F.ids.forEach(function (id, i) { var a = ghRec(F, i); if (a.lon != null && a.lat != null) pts.push([a.lon, a.lat]); }); pts.sort(function (a, b) { return a[0] - b[0]; });
+    var n = 0, saved = 0, one = function (c, P) { return goCellKey(c).then(goSaved).then(function (v) { var q = P.filter(function (p) { return p[0] >= c[0] && p[0] < c[2] && p[1] >= c[1] && p[1] < c[3]; }), k = q.length * 1.3, split = v ? v.full : k >= 60; if (v) saved++; else n += Math.min(3, Math.max(1, Math.ceil(k / 20))); if (split && c[2] - c[0] > 0.02) return ghMany(goKids(c), 1, function (d) { return one(d, q); }); }); };
+    return ghMany(cells, 8, function (c) { return one(c, pts); }).then(function () { return { n: n, saved: saved }; });
+  });
+}
+function goFind(cells, P, say) {
+  var q = cells.slice(), seen = {}, res = [], bad = null, R = go.run;
+  var step = function () { if (!q.length) return; if (R.stop) throw ghErr('stop', 'You stopped it.'); var c = q[0]; return goCell(c).then(function (v) { q.shift(); if (v.full && c[2] - c[0] > 0.02) q = q.concat(goKids(c)); v.places.forEach(function (p) { var r = goPlace(p), k = r.cid || r.n + '|' + r.at; if (seen[k] || !r.at) return; seen[k] = 1; res.push(r); }); say(R.paid.toLocaleString() + ' lookups, ' + q.length.toLocaleString() + ' squares left'); return step(); }); };
+  return Promise.resolve().then(step).catch(function (e) { if (!e.kind) throw e; bad = e; }).then(function () { return Promise.all(['Excluded_Breweries', 'New_Brewery_Candidates'].map(function (k) { return idbGet('gh/full:' + k); })); }).then(function (v) { return goFindRead(res, P, v[0], v[1], bad, q.length); });
+}
+function goListed(F) { return F ? F.ids.map(function (id, i) { var a = ghRec(F, i), g = gpRead(a._g), s = a.source_id || ''; return { n: a.name, city: a.city, st: a.state, sid: s, cid: goCid(a.gmaps_link) || (/^cid:/.test(s) ? s.slice(4) || null : null), at: g ? g.coordinates : a.lon != null && a.lat != null ? [a.lon, a.lat] : null }; }) : []; }
+function goFindRead(res, P, FX, FC, bad, left) {
+  var chain = go.set.chains.split('\n').map(goChain).filter(function (x) { return x.trim(); }), rows = goAll().filter(function (d) { return !goOld(d); }), by = {}, idx = new goNear(rows), ex = goListed(FX), exC = {}, exK = {}, exI = new goNear(ex), pk = function (n, c, s) { return goKey(n) + '|' + (c || '').trim().toLowerCase() + '|' + (s || '').trim().toUpperCase(); }, R = { bad: bad, left: left, add: [], links: {}, have: 0, not: 0, chain: 0, shut: 0, out: 0, wait: 0 };
+  rows.forEach(function (d) { if (d.cid) by[d.cid] = d; }); ex.forEach(function (d) { if (d.cid) exC[d.cid] = 1; if (d.n && d.city) exK[pk(d.n, d.city, d.st)] = 1; });
+  var cand = goListed(FC), cS = {}, cC = {}, cI = new goNear(cand); cand.forEach(function (d) { if (d.sid) cS[d.sid] = 1; if (d.cid) cC[d.cid] = 1; });
+  res.forEach(function (r) {
+    if (!P.some(function (g) { return goInside(g, r.at[0], r.at[1]); })) return; var typed = r.t.indexOf('brewery') >= 0 || r.t.indexOf('brewpub') >= 0;
+    if (!goBeer(r) || !(typed || GO_AREA.test(r.n)) || GO_SKIP.test(r.n) || (GO_SKIP2.test(r.n) && !GO_BREWS.test(r.n))) { R.not++; return; } var cn = goChain(r.n); if (chain.some(function (c) { return cn.indexOf(c) >= 0; })) { R.chain++; return; }
+    var x = (r.cid && by[r.cid]) || idx.match(r.n, r.at); if (x) { R.have++; if (x.o > 0 && !x.cid && r.url && !rvPasted(x.url)) R.links[x.o] = r.url; return; } if (r.z === 1) { R.shut++; return; }
+    if ((r.cid && exC[r.cid]) || (r.n && r.city && exK[pk(r.n, r.city, r.st)]) || exI.match(r.n, r.at)) { R.out++; return; }
+    idx.add(r); var s = 'cid:' + (r.cid || ''); if (cS[s] || (r.cid && cC[r.cid]) || cI.match(r.n, r.at)) { R.wait++; return; } cI.add(r); r.typed = typed; R.add.push(r);
+  }); return R;
+}
+function goChain(t) { return ' ' + String(t || '').replace(/['\u2018\u2019`]/g, '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
+function goCandRecs(R) { var now = ghNow(); return R.add.map(function (r) { return { name: r.n, brewery_type: r.typed ? null : 'not a brewery?', address: r.ad, city: r.city, state: r.st, country: r.ctry, gmaps_link: r.url, ut_link: 'https://untappd.com/search?q=' + encodeURIComponent(r.n).replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }).replace(/%20/g, '+') + '&type=brewery', visited: 0, want: 0, status: r.z, status_date: now, source: 'Google area search', source_id: 'cid:' + (r.cid || ''), loc_from: 'Google', found_by: 'Google area search', found_on: now, _g: gpGeom({ type: 'Point', coordinates: r.at }) }; }); }
+function goAddCands(X, rec, P) {                                  // part of a save: new candidates, and Google's link on listed breweries that had none
+  return ghGetL(X, 'New_Brewery_Candidates').then(function (F) {
+    var have = {}; goListed(F).forEach(function (d) { if (d.sid) have[d.sid] = 1; }); var l = rec.add.filter(function (r) { return r.source_id === 'cid:' || !have[r.source_id]; }), ks = Object.keys(rec.links); P.n = [l.length]; X.what.push('Google area search: ' + pl(l.length, 'new candidate') + (ks.length ? ', ' + pl(ks.length, 'link') : ''));
+    return (l.length ? ghAdd(X, 'New_Brewery_Candidates', l) : Promise.resolve()).then(function () { if (!ks.length) return; return ghGetL(X, 'Breweries').then(function (B) { var j = B.cols.indexOf('GMAPS_LINK'), hit = []; B.ids.forEach(function (id, i) { if (rec.links[id] && !rvPasted(B.vals[i][j])) { B.vals[i] = B.vals[i].slice(); B.vals[i][j] = rec.links[id]; hit.push(id); } }); if (hit.length) ghTouch(X, 'Breweries', hit); }); });
+  });
+}
+/* ---- running one ---- */
+var GO_JOBS = { check: 'Check locations', stat: 'Refresh status', find: 'Find in area' };
+function goDefaults(t) { go.set = Object.assign({ check: { days: 30, move: 100, max: 2, link: true, most: 1500 }, stat: { days: 180, vis: true, shut: true, reopen: false, most: 500 }, find: { sts: [], only: '', km: 40, most: 1500, chains: GO_CHAINS.join('\n') } }[t], store.get('goSet:' + t, {})); }
+function goRoom() { var m = goMonth(); return m < GO_FROM ? GO_TRIAL : Math.max(0, GO_LIMIT - goOthers(go.use, m) - goMine(m)); }
+function goPlan() {                                               // work out what a run would cost, without asking Google anything
+  var t = go.tab; goRead(); go.plan = null; go.rep = null; go.msg = 'Working out how many lookups this needs…'; goCard(); var mine = go.planN = (go.planN || 0) + 1, p;
+  if (t === 'find') { var S = go.set, only = S.only.split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); if (!S.sts.length) { go.msg = 'Choose at least one state or province.'; goCard(); return Promise.resolve(); } p = ghWait(30).then(function () { return goPolys(S.sts, only); }).then(function (A) { var cells = goGrid(A.P, S.km); return goGuess(cells).then(function (g) { return { P: A.P, miss: A.miss, cells: cells, n: g.n, saved: g.saved }; }); }); }
+  else { var T = goTodo(t); p = goNeed(t, T.todo).then(function (n) { return { T: T, n: n, saved: T.todo.length - n }; }); }
+  return p.then(function (x) { if (mine !== go.planN || go.run) return; go.msg = ''; go.plan = x; goCard(); }).catch(function (e) { go.msg = 'That did not work: ' + e.message; goCard(); });
+}
+function goStart() {
+  var t = go.tab, A = go.plan; if (!A || go.run || ed.busy) return; var m = goMonth(), want = Math.max(0, Math.min(go.set.most, goRoom()));
+  go.run = { t: t, m: m, paid: 0, hits: 0, max: 0, stop: false, note: 'Starting…' }; ed.busy = true; edTop(); goCard(); var t0 = 0, say = function (s) { go.run.note = s; if (Date.now() - t0 > 250) { t0 = Date.now(); var e = $('goNote'); if (e) e.textContent = s; } };
+  goUsePut(function (a) { if (m >= GO_FROM) want = Math.max(0, Math.min(want, GO_LIMIT - goOthers(go.use, m) - goMine(m))); a[goDev()] = goMine(m) + want; })     // the whole run is counted before it starts, so two computers can't pass the limit together
+    .then(function () { go.run.max = want; return t === 'find' ? goFind(A.cells, A.P, say) : t === 'check' ? goCheck(A.T.todo.slice(), A.T.all, say) : goStat(A.T.todo.slice(), say); })
+    .then(function (R) { R.t = t; R.paid = go.run.paid; R.hits = go.run.hits; go.rep = R; if (R.ch) goApply(R); }, function (e) { go.rep = { t: t, bad: e, paid: go.run.paid, hits: go.run.hits, none: [], fail: 1 }; })
+    .then(function () { return goUsePut(function (a) { a[goDev()] = goMine(m); }).catch(function () { go.err = 'The final count was not saved to GitHub, so the whole run is counted for now. It corrects itself the next time you open this.'; }); })
+    .then(function () { go.run = null; go.plan = null; ed.busy = false; edRefresh(); if (go.open) goCard(); else edCard(); toast(go.rep.fail ? go.rep.bad.message : 'Google run finished'); });
+}
+function goApply(R) { var l = [], T = go.run.t; Object.keys(R.ch).forEach(function (o) { var r = ed.by[o]; if (!r) return; Object.keys(R.ch[o]).forEach(function (f) { if (f === '_LOC' ? ed.log[o] && ed.log[o].SHAPE && !R.ch[o].SHAPE : f === 'SHAPE' && edVal(r, 'LOC_FROM') === 'Breweries visited') return; if (f === 'GMAPS_LINK' && rvPasted(edVal(r, f))) return; l.push([r, f, R.ch[o][f]]); }); }); R.edits = edDo(l, 'the Google run (' + GO_JOBS[T].toLowerCase() + ')'); }
+function goSaveFind() {
+  var R = go.rep; if (!R || !R.add || ed.busy) return; ed.busy = true; gh.err = ''; var rec = { add: goCandRecs(R), links: R.links };
+  ghCommit({ goog: rec }, ghSay, 0).then(function (P) { R.saved = P.n[0]; if (rv.src === 'gh') { rv.loaded = false; } return ghPull(ghSay).catch(function () {}); }).then(function () { ed.busy = false; $('editor').inert = false; return edReady(); }).then(function () { edRefresh(); goCard(); toast(pl(R.saved, 'candidate') + ' saved to GitHub'); }).catch(function (e) { ed.busy = false; $('editor').inert = false; edTop(); go.err = 'Not saved: ' + (e.message || e.kind) + ' The results are still here.'; goCard(); });
+}
+/* ---- the panel ---- */
+function goOk() { return ed.src === 'gh' && ed.layer === 'Breweries' && ghMaster(); }
+function goOpen() { go.open = true; ed.files = false; goDefaults(go.tab); go.plan = null; goCard(); if (go.run) return; goTidy().then(function (n) { go.kept = n; }).then(goLoadUse).then(function () { if (go.open && !go.run) { goCard(); if (goKeyG() && goReady() && go.tab !== 'find') goPlan(); } }); }
+function goReady() { var m = goMonth(); return !!go.use && (m < GO_FROM || (go.use[m] || {}).pro != null); }
+function goRead() {                                               // the settings as typed
+  var S = go.set, num = function (id, lo, hi, d) { var e = $(id); if (!e) return d; var v = parseFloat(e.value); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }, on = function (id, d) { var e = $(id); return e ? e.checked : d; };
+  S.most = Math.round(num('goMost', 1, 4900, S.most)); if (go.tab === 'find') { S.km = num('goKm', 5, 200, S.km); if ($('goOnly')) S.only = $('goOnly').value; if ($('goChains')) S.chains = $('goChains').value; if ($('goSts')) S.sts = [].filter.call($('goSts').options, function (o) { return o.selected; }).map(function (o) { return o.value; }); }
+  else { S.days = Math.round(num('goDays', 0, 3650, S.days)); if (go.tab === 'check') { S.move = num('goMove', 1, 100000, S.move); S.max = num('goMax', 0, 1000, S.max); S.link = on('goLink', S.link); } else { S.vis = on('goVis', S.vis); S.shut = on('goShut', S.shut); S.reopen = on('goRe', S.reopen); } }
+  store.set('goSet:' + go.tab, S);
+}
+function goUseHtml() {
+  var m = goMonth(), mine = goMine(m), oth = goOthers(go.use, m), pro = ((go.use || {})[m] || {}).pro, name = new Date(m + '-15T12:00:00Z').toLocaleDateString(undefined, { month: 'long' }); if (!go.use) return '<p class="sm">' + (go.err ? '' : 'Reading this month\'s count from GitHub…') + '</p>';
+  var h = '<p style="margin:6px 0">' + (m < GO_FROM ? '<b>Until January 1, lookups are charged to your Google trial credit</b>, about $0.03 each, so a run stops at ' + GO_TRIAL + ' (about $0.80). This app has made ' + pl(mine, 'lookup') + ' in ' + name + '.' : '<b>' + (mine + oth).toLocaleString() + ' of ' + GO_LIMIT.toLocaleString() + '</b> lookups used in ' + name + (pro != null ? ', ' + pro.toLocaleString() + ' of them in Pro' : '') + '. ' + goRoom().toLocaleString() + ' left.') + '</p>';
+  if (m >= GO_FROM && pro == null) h += '<div class="ed-loc" style="background:var(--panel)"><b>Did you run Google tools in Pro in ' + name + '?</b><p style="margin:6px 0">Both count toward the same free lookups. If you did, load google_usage.json from %APPDATA%\\Geocations.</p><div class="rv-line"><button class="btn" type="button" data-go="file">Load google_usage.json</button><button class="btn" type="button" data-go="nopro">No, none in Pro</button></div></div>'; return h;
+}
+function goNum(id, lab, v, w) { return '<div style="align-self:end"><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="number" class="go-n" min="0" step="any" value="' + v + '"' + (w ? ' ' + w : '') + '></div>'; }
+function goBox(id, lab, on) { return '<label class="check" style="display:block;margin-top:6px"><input id="' + id + '" type="checkbox"' + (on ? ' checked' : '') + '> ' + lab + '</label>'; }
+function goKeyHtml(k) {
+  return '<div class="form gh-form"><label for="goKey">Google Places key</label><input id="goKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"><div class="rv-line row" style="margin-top:8px"><button class="btn' + (k ? '' : ' primary') + '" type="button" data-go="key">' + (k ? 'Replace the key' : 'Keep the key in this browser') + '</button>' + (k ? '<button class="link" type="button" data-go="nokey">Remove it</button>' : '') + '</div></div>' +
+    '<p class="sm">Make a separate key for this app in the Google console. Limit it to <b>Places API (New)</b>, and to this website: <b>' + esc(location.origin === 'null' || location.protocol === 'file:' ? 'your github.io address' : location.origin + '/*') + '</b>. The key you use in Pro won\'t work here once it is limited to a website, and the other way round. It is kept only in this browser, never on GitHub or in backups.</p>';
+}
+function goCard() {
+  var el = $('edCard'), S = go.set, t = go.tab, k = goKeyG(), A = go.plan, R = go.run; el.hidden = false; go.open = true;
+  var h = '<div class="rv-line"><h3 style="flex:1">Google lookups</h3><button class="btn" type="button" data-go="close">Back to editing</button></div>' + (go.err ? '<p class="sm rv-no">' + esc(go.err) + '</p>' : '');
+  if (R) { el.innerHTML = h + '<p style="margin:10px 0"><b>' + GO_JOBS[R.t] + ' is running.</b> <span id="goNote">' + esc(R.note) + '</span></p><p class="sm">Keep this tab open. Every answer is kept as it arrives, so if it stops, running it again does not ask for those twice.</p><div class="rv-line"><button class="btn" type="button" data-go="stop"' + (R.stop ? ' disabled' : '') + '>' + (R.stop ? 'Stopping…' : 'Stop') + '</button></div>'; return; }
+  if (!k) { el.innerHTML = h + '<p style="margin:6px 0">Check locations, refresh status and find new breweries without Pro.</p>' + goKeyHtml(); return; }
+  h += goUseHtml() + '<div class="rv-tabs" role="group" aria-label="What to run" style="margin:8px 0">' + Object.keys(GO_JOBS).map(function (x) { return '<button type="button" data-go="tab" data-v="' + x + '" aria-pressed="' + (x === t) + '">' + GO_JOBS[x] + '</button>'; }).join('') + '</div>';
+  if (go.rep && go.rep.t === t) h += goReport(go.rep);
+  h += '<div class="ed-form">';
+  if (t === 'check') h += goNum('goDays', 'Skip if checked in the last (days)', S.days) + goNum('goMove', 'Move a point when it is off by (meters)', S.move) + goNum('goMax', 'List instead of moving beyond (km)', S.max) + goNum('goMost', 'Most lookups this run', S.most) + '</div>' + goBox('goLink', 'Skip rows whose Google link you pasted yourself', S.link);
+  else if (t === 'stat') h += goNum('goDays', 'Skip if checked in the last (days)', S.days) + goNum('goMost', 'Most lookups this run', S.most) + '</div>' + goBox('goVis', 'Only breweries you visited', S.vis) + goBox('goShut', 'Skip ones already permanently closed', S.shut) + goBox('goRe', 'Set back to Open when Google says open', S.reopen);
+  else { var us = Object.keys(ED_ST).map(function (x) { return ED_ST[x]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(), ca = Object.keys(GO_PROV).map(function (x) { return GO_PROV[x]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(), op = function (x) { return '<option' + (S.sts.indexOf(x) >= 0 ? ' selected' : '') + '>' + x + '</option>'; };
+    h += '<div style="grid-row:span 2"><label for="goSts">States and provinces</label><select id="goSts" multiple size="6" style="height:118px"><optgroup label="States">' + us.map(op).join('') + '</optgroup><optgroup label="Canada">' + ca.map(op).join('') + '</optgroup></select></div>' + goNum('goKm', 'Square size (km)', S.km) + goNum('goMost', 'Most lookups this run', S.most) + '<div class="wide"><label for="goOnly">Only these counties (blank = all)</label><input id="goOnly" type="text" placeholder="Anchorage, Matanuska, Kenai" value="' + esc(S.only) + '"></div></div><p class="sm">Ctrl-click picks more than one state.</p><details><summary>Chains to leave out</summary><textarea id="goChains" rows="5" style="width:100%;box-sizing:border-box">' + esc(S.chains) + '</textarea></details>'; }
+  h += '<div class="ed-loc" style="margin-top:10px">' + goPlanHtml(A) + '</div>';
+  h += '<details style="margin-top:8px"><summary>Answers saved by Pro</summary><p class="sm">' + (go.kept ? go.kept.toLocaleString() + ' answers from the last ' + GO_DAYS + ' days are kept here. ' : '') + 'Load google_answers.jsonl to reuse what Pro already asked, and google_usage.json if you use the Google tools in Pro again. Both are in %APPDATA%\\Geocations.</p><button class="btn" type="button" data-go="file">Load files from Pro</button></details><details style="margin-top:8px"><summary>Google key</summary>' + goKeyHtml(k) + '</details>';
+  el.innerHTML = h;
+}
+function goPlanHtml(A) {
+  if (go.msg) return '<p>' + esc(go.msg) + '</p><div class="rv-line" style="margin-top:6px"><button class="btn" type="button" data-go="plan">Work out the lookups</button></div>'; if (!A) return '<div class="rv-line"><button class="btn primary" type="button" data-go="plan">Work out the lookups</button><span class="sm">Free. Nothing is asked of Google yet.</span></div>';
+  var t = go.tab, room = goRoom(), cap = Math.min(go.set.most, room), T = A.T, h = '', n = A.n, cost = goMonth() < GO_FROM;
+  if (t === 'find') h = '<p><b>About ' + n.toLocaleString() + (n === 1 ? ' lookup' : ' lookups') + '</b> for ' + pl(A.cells.length, 'square') + (A.saved ? ', ' + A.saved.toLocaleString() + ' of the squares already answered' : '') + '. This is a guess from the breweries you already have; busy squares are split and cost more.</p>' + (A.miss.length ? '<p class="rv-no">No county starts with: ' + esc(A.miss.join(', ')) + '</p>' : '') + '<p class="sm">New ones go to New_Brewery_Candidates, after you save.</p>';
+  else { var skip = [[T.link, 'with a link you pasted'], [T.hand, 'placed by hand'], [T.old, 'moved'], [T.fresh, 'checked recently']].filter(function (x) { return x[0]; }).map(function (x) { return x[0].toLocaleString() + ' ' + x[1]; }).join(', '); h = '<p><b>' + (t === 'stat' && n ? n.toLocaleString() + ' to ' + (2 * n).toLocaleString() : n.toLocaleString()) + (n === 1 && t !== 'stat' ? ' lookup' : ' lookups') + '</b> for ' + (T.todo.length === 1 ? '1 brewery' : T.todo.length.toLocaleString() + ' breweries') + (t === 'check' ? (Object.keys(ed.pick).length ? ' of the ones you ticked' : ' of the ' + ed.view.length.toLocaleString() + ' in the list above') : '') + (A.saved ? '; ' + A.saved.toLocaleString() + ' already answered' : '') + '.' + (t === 'stat' && n ? ' A closed or missing one takes a second lookup.' : '') + '</p>' + (skip ? '<p class="sm">Left out: ' + skip + '.</p>' : '') + '<p class="sm">Results become edits you can look through and undo. The master changes only when you save.</p>'; }
+  var none = t === 'find' ? !A.cells.length : !T.todo.length; if (n > cap) h += '<p class="rv-no">It stops at ' + cap.toLocaleString() + ' lookups' + (room < go.set.most ? cost ? ' (the limit until January 1)' : ', all that is left this month' : '') + '. Run it again for the rest.</p>'; if (cost && n) h += '<p class="sm">At most ' + Math.min(cap, t === 'stat' ? 2 * n : t === 'find' ? cap : n) + ' lookups, about $' + (Math.min(cap, t === 'stat' ? 2 * n : t === 'find' ? cap : n) * 0.032).toFixed(2) + ' of trial credit.</p>';
+  return h + '<div class="rv-line" style="margin-top:8px"><button class="btn primary" type="button" data-go="start"' + (none || !goReady() ? ' disabled' : '') + '>Start</button><button class="btn" type="button" data-go="plan">Work it out again</button>' + (goReady() ? '' : '<span class="sm">Answer the question about Pro first.</span>') + '</div>';
+}
+function goReport(R) {
+  var li = function (lab, l) { return l && l.length ? '<details' + (l.length <= 8 ? ' open' : '') + '><summary>' + lab + ': ' + l.length.toLocaleString() + '</summary><ul class="rv-near">' + l.slice(0, 300).map(function (x) { return '<li><button class="link" type="button" data-go="row" data-v="' + x[0].o + '">' + esc(x[0].n) + '</button>' + (x[0].city ? ' (' + esc(x[0].city) + ')' : '') + (x[1] ? ': ' + (x[2] ? '<a href="' + esc(x[2]) + '" target="_blank" rel="noopener">' + esc(x[1]) + '</a>' : esc(x[1])) : '') + '</li>'; }).join('') + '</ul></details>' : ''; };
+  var h = '<div class="ed-loc" style="margin-bottom:10px">' + (R.bad ? '<p class="rv-no"><b>Stopped early.</b> ' + esc(R.bad.message) + (R.fail ? '' : ' What was finished is below.') + '</p>' : ''), used = R.paid.toLocaleString() + ' new ' + (R.paid === 1 ? 'lookup' : 'lookups') + (R.hits ? ', ' + R.hits.toLocaleString() + ' saved ' + (R.hits === 1 ? 'answer' : 'answers') + ' reused' : '') + '.'; if (R.fail) return h + '<p class="sm">' + used + '</p></div>';
+  if (R.t === 'find') return h + '<p><b>' + (R.saved != null ? pl(R.saved, 'candidate') + ' saved to GitHub.</b> Decide on them in Review new breweries.' : pl(R.add.length, 'new brewery').replace('brewerys', 'breweries') + ' found.</b>') + ' ' + used + '</p><p class="sm">Already in your list: ' + R.have + '. In Excluded_Breweries: ' + R.out + '. Already waiting as candidates: ' + R.wait + '. Permanently closed: ' + R.shut + '. Chains: ' + R.chain + '. Not breweries: ' + R.not + '.' + (R.left ? ' ' + R.left.toLocaleString() + ' squares left; run it again for the rest.' : '') + '</p>' + (R.add.length ? '<details' + (R.add.length < 12 ? ' open' : '') + '><summary>New ones</summary><ul class="rv-near">' + R.add.slice(0, 500).map(function (r) { return '<li><a href="' + esc(r.url || '#') + '" target="_blank" rel="noopener">' + esc(r.n) + '</a> (' + esc([r.city, r.st].filter(Boolean).join(', ')) + ')' + (r.typed ? '' : ' <span class="sm">not a brewery?</span>') + '</li>'; }).join('') + '</ul></details>' : '') + (R.saved == null && (R.add.length || Object.keys(R.links).length) ? '<div class="rv-line" style="margin-top:8px"><button class="btn primary" type="button" data-go="savefind">Save ' + pl(R.add.length, 'candidate') + ' to GitHub</button></div>' : '') + '</div>';
+  return h + '<p><b>Checked ' + (R.n === 1 ? '1 brewery' : R.n.toLocaleString() + ' breweries') + '.</b> ' + used + (R.edits ? ' ' + pl(R.edits, 'change') + ' to look through under Changed, then save.' : '') + '</p>' + li('Points moved', R.moved) + li('Given a point', R.placed) + li('Now permanently closed', R.shut) + li('Now temporarily closed', R.temp) + li('Set back to Open', R.open) + li('Possibly moved (status not changed)', R.went) + li('Not found on Google', R.none) + li('Duplicates', R.dups) + li('Not changed, Google\'s match is far away', R.far) + li('Left where they are', R.left) + ((R.shut && R.shut.length) || (R.dups && R.dups.length) ? '<p class="sm">Closed ones and duplicates you have not visited move to Excluded_Breweries when you save.</p>' : '') + '</div>';
+}
+function goFiles(files) {
+  var done = [], bad = [], p = Promise.resolve(); [].forEach.call(files, function (f) { p = p.then(function () { return f.text(); }).then(function (t) {
+    if (/\.jsonl$/i.test(f.name)) return goImport(t).then(function (n) { done.push(n.toLocaleString() + ' saved answers'); }); var j = JSON.parse(t), ok = j && !Array.isArray(j) && Object.keys(j).every(function (k) { return /^\d{4}-\d\d$/.test(k) && j[k] >= 0; }); if (!ok) throw new Error('it is not google_usage.json');
+    return goUsePut(function (a, m) { a.pro = Math.max(+j[m] || 0, a.pro || 0); }).then(function () { done.push('the count from Pro: ' + (+j[goMonth()] || 0).toLocaleString() + ' this month'); });
+  }).catch(function (e) { bad.push(f.name + ': ' + (e instanceof SyntaxError ? 'it could not be read' : e.message)); }); }); return p.then(goTidy).then(function (n) { go.kept = n; go.err = bad.join('. '); go.plan = null; goCard(); if (done.length) toast('Loaded ' + done.join(' and ')); });
+}
+function goWire() {
+  var i = document.createElement('input'); i.type = 'file'; i.id = 'goPick'; i.multiple = true; i.hidden = true; i.accept = '.json,.jsonl'; i.setAttribute('aria-label', 'Files from Pro'); document.body.appendChild(i); i.addEventListener('change', function () { var f = [].slice.call(i.files); i.value = ''; goFiles(f); });
+  window.addEventListener('beforeunload', function (ev) { if (go.run) { ev.preventDefault(); ev.returnValue = ''; } });
+  $('editor').addEventListener('change', function (ev) { if (!/^go/.test(ev.target.id || '') || ev.target.id === 'goKey') return; goRead(); if (go.plan) { go.plan = null; go.msg = ''; goPlanDraw(); } });
+  $('editor').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-go]'), a = b && b.getAttribute('data-go'), v = b && b.getAttribute('data-v'); if (!b) return; ev.stopPropagation();
+    if (a === 'open') goOpen(); else if (a === 'close') { go.open = false; edCard(); } else if (a === 'stop') { if (go.run) { go.run.stop = true; goCard(); } } else if (a === 'plan') goPlan(); else if (a === 'start') goStart(); else if (a === 'file') $('goPick').click(); else if (a === 'savefind') goSaveFind();
+    else if (a === 'tab') { goRead(); go.tab = v; go.msg = ''; go.plan = null; goDefaults(v); goCard(); if (v !== 'find' && goReady()) goPlan(); }
+    else if (a === 'row') { var r = ed.by[v]; if (r) { if (ed.view.indexOf(r) < 0) { ed.q = '#' + v; ed.sql = ''; ed.tab = 'all'; edRefresh(); } edShow(r); } }
+    else if (a === 'nopro') goUsePut(function (x) { if (x.pro == null) x.pro = 0; }).then(function () { go.err = ''; goCard(); }, function (e) { go.err = e.message; goCard(); });
+    else if (a === 'nokey') { store.set('gKey', ''); goCard(); }
+    else if (a === 'key') { var s = $('goKey').value.replace(/[^A-Za-z0-9_-]/g, ''); if (!/^AIza.{35}$/.test(s)) { toast('A Google key starts with AIza and has 39 characters. Copy all of it.'); return; } store.set('gKey', s); toast('Key kept in this browser'); goOpen(); }
+  });
+}
+function goPlanDraw() { var l = $('edCard').querySelectorAll('.ed-loc'), e = l[l.length - 1]; if (e) e.innerHTML = goPlanHtml(null); }
 /* ---- files ---- */
 function edLogs() {                                               // changes to every layer, loaded once
   if (!ed.logs0) ed.logs0 = Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet(edK('edit:' + k + ':log')); }).concat([idbGet(edK('edit:schema')), idbGet(edK('full:index'))])).then(function (v) { ed.whole = v.pop() || {}; ed.schema = v.pop() || null; ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k, i) { ed.logs[k] = v[i] || {}; }); }, function () { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k) { ed.logs[k] = {}; }); toast('This browser is blocking storage, so edits will not be kept.'); }).then(function () { ed.log = ed.logs[ed.layer]; });
@@ -6411,7 +6758,7 @@ function edLoad(files) {                                          // one file at
   files.forEach(function (f) {
     p = p.then(function () { return say('Reading ' + f.name + '…'); }).then(function () { return f.text(); }).then(function (t) {
       if (csv(f)) {
-        if (csv(f) === 2) { if (!ck.rows.length) throw new Error('load your manual checks list first'); return ckAnswers(t).then(function (n) { done.push("Google's location for " + pl(n, 'place')); }); }
+        if (csv(f) === 2) { if (!ck.rows.length) throw new Error('load your manual checks list first'); return ckAnswers(t).then(function (n) { return goImport(t).then(function () { return n; }); }).then(function (n) { done.push("Google's location for " + pl(n, 'place')); }); }
         var q = parseCSV(t); if (q.length && 'ID_FIELD' in q[0] && 'GEOCACHE' in q[0]) { if (ed.src !== 'gh') throw new Error('county changes go to the GitHub copy here. Open that first, or use Import County Changes in Pro'); return edTaps(q).then(function (n) { done.push(pl(n, 'county change')); }); }
         if (ckIs(q)) { if (ed.src !== 'gh') throw new Error('checks are worked through on the GitHub copy. Open that first'); return ckRead(q).then(function () { done.push('the checks'); }); } if (!q.length || !('code' in q[0]) || !('latitude' in q[0])) throw new Error('it is not an iCaching finds CSV (code, latitude and longitude columns), a manual checks list (Task and OBJECTID columns) or a county_changes file');
         return edFinds(q, f.name).then(function (s) { done.push(pl(s.add, 'new find')); });
@@ -6494,6 +6841,7 @@ function edZoom() {
 }
 function edStep(n) { var i = ed.view.indexOf(ed.cur); if (ed.view.length) edShow(ed.view[Math.max(0, Math.min(ed.view.length - 1, i < 0 ? 0 : i + n))]); }
 function edWire() {
+  goWire();
   ghWire();
   var el = $('editor'), pick = $('edPick');
   $('btnEdit').addEventListener('click', function () { if (ed.open) edClose(); else edOpen(); });
