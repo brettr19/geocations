@@ -1242,7 +1242,7 @@ table.rs { border-collapse: collapse; font-size: 13px; margin: 6px 0; } table.rs
     <button class="fab" id="btnTools" type="button" aria-label="Map tools: coordinates, measure, circle" title="Map tools">
       <svg viewBox="0 0 24 24"><path d="M4 16.5 16.5 4l3.5 3.5L7.5 20z"/><path d="m8 12.5 1.8 1.8M10.5 10l2.6 2.6M13 7.5l1.8 1.8"/></svg>
     </button>
-    <button class="fab" id="btnExport" type="button" aria-label="County changes" title="County changes">
+    <button class="fab" id="btnExport" type="button" aria-label="Changes to save" title="Changes to save">
       <svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11"/><circle cx="5" cy="18" r="1.4"/></svg>
       <span class="badge" id="badge" hidden>0</span>
     </button>
@@ -1375,8 +1375,8 @@ var visits = store.get('visits', []);          // places marked visited on this 
 function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
-function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '20.7';     // keep in step with the cache name in sw.js
+function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Keep the app open until they are on GitHub.'); drawVisits(); refreshChrome(); mkSoon(); }
+var APP_VERSION = '20.8';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -1576,10 +1576,7 @@ function buildMap() {
   var v = store.get('view', null);
   if (v && isFinite(v.lat) && isFinite(v.lng) && isFinite(v.z)) map.setView([v.lat, v.lng], v.z);
   else {
-    var pts = []; D.route.forEach(function (r) { pts = pts.concat(routePts(r)); });
-    if (!pts.length) D.caches.forEach(function (c) { pts.push([c.y, c.x]); });
-    if (!pts.length) D.hist.hfound.forEach(function (c) { pts.push([c.y, c.x]); });
-    if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [20, 20] }); else map.setView([41, -80], 6);
+    map.fitBounds([[24.5, -125], [49.4, -66.9]], { padding: [10, 10] });      // a new device opens on the lower 48
   }
   map.on('moveend', function () { var c = map.getCenter(); store.set('view', { lat: c.lat, lng: c.lng, z: map.getZoom() }); drawLabels(); });
   map.on('zoomend', sizeDots);
@@ -1672,7 +1669,7 @@ function markVisited(f) {
   visits.push({ id: Date.now(), pk: poiKey(f), stop: f.stop, name: f.name, x: f.x, y: f.y, t: nowLocal(), url: f.url, notes: f.notes, g: f.g, at: f.at, len: f.len });
   saveVisits(); toast((f.name || 'Stop') + ' marked visited');
 }
-function removeVisit(id) { var gv = visits.filter(function (v) { return String(v.id) === String(id); })[0]; if (gv) D.itin.days.forEach(function (d) { d.stops.forEach(function (p) { if (p.seen && ((gv.sid != null && String(gv.sid) === String(p.id)) || (gv.pk && p.kind === 'pois' && gv.pk === poiKey(p)))) { delete p.seen; saveItin(); } }); });
+function removeVisit(id) { var gv = visits.filter(function (v) { return String(v.id) === String(id); })[0]; if (gv) mkGone(gv); if (gv) D.itin.days.forEach(function (d) { d.stops.forEach(function (p) { if (p.seen && ((gv.sid != null && String(gv.sid) === String(p.id)) || (gv.pk && p.kind === 'pois' && gv.pk === poiKey(p)))) { delete p.seen; saveItin(); } }); });
   visits = visits.filter(function (v) { return String(v.id) !== String(id); }); saveVisits(); }
 function fixCacheStops(I) {
   var fx = function (p) { if (!p) return; if (p.kind === 'cache') { p.kind = 'caches'; if (p.stop === 6) p.stop = 8; } else if (p.kind === 'lab') { p.kind = 'labs'; if (p.stop === 6) p.stop = 9; }
@@ -1706,7 +1703,7 @@ function markStop(p, on) {
     saveItin(); return msg;
   }
   if (on) { p.seen = 1; if (!stopVisits(p).length) visits.push({ id: Date.now(), sid: p.id, pk: p.kind === 'pois' ? poiKey(p) : undefined, stop: p.stop, name: p.name, x: p.x, y: p.y, t: nowLocal(), url: p.url || null, notes: p.notes || null }); }
-  else { var gone = stopVisits(p).map(function (v) { return String(v.id); }); visits = visits.filter(function (v) { return gone.indexOf(String(v.id)) < 0; }); delete p.seen; }
+  else { stopVisits(p).forEach(mkGone); var gone = stopVisits(p).map(function (v) { return String(v.id); }); visits = visits.filter(function (v) { return gone.indexOf(String(v.id)) < 0; }); delete p.seen; }
   saveVisits(); saveItin();
 }
 function addPlaceForm(ll, name, type) {
@@ -2062,7 +2059,7 @@ function segHtml(c) {
 }
 function editNote(c) {
   var e = edits[c.id]; if (!e) return '';
-  return '<div class="note"><span>' + (e.done ? 'Changed on ' + HERE + ' and already saved to a file.' : 'Changed on ' + HERE + ' from ' + STATUS[e.was] + '. Not saved to a file yet.') + '</span><button class="link" type="button" data-act="undo" data-id="' + esc(c.id) + '">Undo</button></div>';
+  return '<div class="note"><span>' + 'Changed on ' + HERE + ' from ' + STATUS[e.was] + '. Not saved to GitHub yet.' + '</span><button class="link" type="button" data-act="undo" data-id="' + esc(c.id) + '">Undo</button></div>';
 }
 function showCounty(c) {
   openSheet(head(c.c === 'CA' ? 'Canada census division' : 'US county', fullName(c)) + segHtml(c) + editNote(c) +
@@ -2339,9 +2336,9 @@ function showLayers() {
     ['brew38', 'Rated 3.80\u20133.89', D.brewBand.brew38.length.toLocaleString() + ' \u00b7 appear at regional level', '<span class="pt" style="background:var(--brew38);width:10px;height:10px"></span>'],
     ['brewlow', 'Rated below 3.80', D.brewBand.brewlow.length.toLocaleString() + ' \u00b7 appear at city level', '<span class="pt" style="background:var(--brewlow);width:8px;height:8px"></span>'],
     ['brewnone', 'Not rated yet', D.brewBand.brewnone.length.toLocaleString() + ' \u00b7 appear at city level \u00b7 faded dots = temporarily closed', '<span class="pt" style="background:var(--brewnone);width:7px;height:7px"></span>'],
-    ['pois', 'Points of interest', D.pois.length.toLocaleString() + ' in this data', STOPS[3][1]],
+    D.pois.length ? ['pois', 'Points of interest', D.pois.length.toLocaleString() + ' on this device', STOPS[3][1]] : null,
     ['visits', 'Visited on ' + HERE + '', visits.length + ' places · press and hold the map to add one', HICONS.check]
-  ]);
+  ].filter(Boolean));
   sheet._layerKeys = items.map(function (it) { return it[0]; });
   var h = head(mode === 'hist' ? 'History map' : 'Planning map', 'Layers') +
     '<div class="row" style="margin-top:10px"><button class="btn" type="button" data-act="layersall">Show all</button><button class="btn" type="button" data-act="layersnone">Hide all</button></div><ul class="toggles">';
@@ -2358,8 +2355,9 @@ function showLayers() {
     (onPhone() && ghCfg() ? '<p class="note">Caches and lab stops are added and cleared on the computer, and show up here by themselves.</p>' : '<div class="row"><button class="btn primary" type="button" data-act="planpick">Add caches or lab stops</button></div>' +
     '<p class="note">An iCaching bookmark list CSV, a Pocket Query GPX, or a Lab2Gpx GPX. You choose which caches to keep before they are added.</p>' +
     '<div class="row tight"><button class="btn" type="button" data-act="clearcaches"' + (D.caches.length ? '' : ' disabled') + '>Clear planned caches</button><button class="btn" type="button" data-act="clearlabs"' + (D.labs.length ? '' : ' disabled') + '>Clear lab stops</button></div>') +
-    '<h3 class="sub">Files on this device</h3>';
-  if (!IN_PREVIEW) h += '<div class="row"><button class="btn" type="button" data-act="pick">Load a file</button></div><p class="note">App version ' + APP_VERSION + '. ' + (D.built ? 'Map data from ' + esc(D.built) + '. ' : '') + '' + (ghCfg() ? 'Load a file takes a backup or an itinerary file. Map data comes from GitHub.' : 'Loading a file replaces only the layers that file contains.') + '</p>' +
+    '';
+  if (!IN_PREVIEW) h += '<h3 class="sub">Backup of ' + HERE + '</h3>';
+  if (!IN_PREVIEW) h += (ghCfg() ? '' : '<div class="row"><button class="btn" type="button" data-act="pick">Load a file</button></div>') + '<p class="note">App version ' + APP_VERSION + '. ' + (D.built ? 'Map data from ' + esc(D.built) + '. ' : '') + '' + (ghCfg() ? '' : 'Loading a file replaces only the layers that file contains.') + '</p>' +
     '<div class="row"><button class="btn" type="button" data-act="backupsheet">Back up or restore</button></div>';
   if (!IN_PREVIEW) h += ghSheet();
   openSheet(h);
@@ -2368,15 +2366,7 @@ function changeList() {
   var ids = Object.keys(edits).sort(function (a, b) { return edits[a].t < edits[b].t ? 1 : -1; });
   return ids.map(function (id) { return { c: byId(id), e: edits[id], id: id }; }).filter(function (r) { return r.c; });
 }
-function csvText(rows) {
-  var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  var out = ['LAYER,ID_FIELD,ID,NAME,STATE,GEOCACHE,STATUS,PREVIOUS,EDITED'];
-  rows.forEach(function (r) {
-    var us = r.c.c === 'US';
-    out.push([us ? 'Geocache_Counties' : 'Geocache_Counties_Canada', us ? (r.c.x ? 'NAME' : 'GEOID') : 'CDUID', us && r.c.x ? r.c.n.replace(/ Planning Region$/, '') : r.id, r.c.n, r.c.s, r.e.g, STATUS[r.e.g], r.e.was, r.e.t].map(q).join(','));
-  });
-  return out.join('\r\n') + '\r\n';
-}
+var MK_CONN = '<p class="note"><b>This device is not connected to GitHub yet.</b> Everything here is kept on it. Connect under Layers, and you can save it to your data.</p>';
 function showExport() {
   sheet._export = true;
   var tail = '<h3 class="sub">Backup</h3><p class="note">Last backup of ' + HERE + ': ' + esc(ago(store.get('lastBackup', null))) + '.</p><div class="row"><button class="btn" type="button" data-act="backupsheet">Back up or restore</button></div>';
@@ -2384,13 +2374,11 @@ function showExport() {
   var h = head('Changes to save', pend.length ? pend.length + (pend.length === 1 ? ' county change' : ' county changes') : 'No new county changes') +
     (undoStack.length ? '<div class="row tight"><button class="btn" type="button" data-act="undolast">Undo last change \u00b7 ' + esc(undoStack[undoStack.length - 1].what) + '</button></div>' : '');
   if (mkOn()) h += mkHtml();
-  if (!rows.length) h += mkOn() ? '' : '<p class="note">Tap a county and pick Found, Not Found or Hidden. Each change is listed here until you save it to a file.</p>';
+  if (!rows.length) h += mkOn() ? '' : '<p class="note">Tap a county and pick Found, Not Found or Hidden. Each change is listed here until you save it.</p>';
   else {
     h += '<ul class="changes">';
     rows.forEach(function (r) { h += '<li class="' + (r.e.done ? 'done' : '') + '"><span>' + esc(fullName(r.c)) + '</span><span>' + STATUS[r.e.was] + ' → ' + STATUS[r.e.g] + '</span></li>'; });
-    if (mkOn()) h += '</ul>'; else h += '</ul><div class="row"><button class="btn primary" type="button" data-act="save"' + (pend.length ? '' : ' disabled') + '>' + (pend.length ? 'Save ' + pend.length + ' new as CSV' : 'No new changes') + '</button><button class="btn" type="button" data-act="saveall">Save all ' + rows.length + ' again as CSV</button></div>' +
-      '<div class="row"><button class="btn" type="button" data-act="copycsv">Copy as text</button></div>' +
-      '<p class="note">Every change is kept on ' + HERE + ' the moment you tap it. These buttons only write the file for Import County Changes in Pro: the first saves changes not yet in a file, the second writes all of them again (for when a file went missing). The file lists each county ID with its new GEOCACHE code (0 Hidden, 1 Found, 2 Not Found).</p>';
+    h += '</ul>' + (mkOn() ? '' : MK_CONN);
   }
   var vs = visits.slice().sort(function (a, b) { return a.t < b.t ? 1 : -1; }), vp = vs.filter(function (v) { return !v.done; });
   h += '<h3 class="sub">Places visited</h3>';
@@ -2399,8 +2387,7 @@ function showExport() {
   else {
     h += '<ul class="changes">';
     vs.forEach(function (v) { h += '<li class="' + (v.done ? 'done' : '') + '"><span>' + esc(v.name || 'Unnamed') + ' <small style="color:var(--muted)">· ' + esc(STOPS[v.stop] ? STOPS[v.stop][0] : '') + '</small></span><span>' + esc(v.t.slice(5)) + ' <button class="link" type="button" data-act="delvisit" data-id="' + v.id + '" aria-label="Remove" style="padding:0 0 0 8px">×</button></span></li>'; });
-    if (mkOn()) h += '</ul>'; else h += '</ul><div class="row"><button class="btn primary" type="button" data-act="savevisits"' + (vp.length ? '' : ' disabled') + '>' + (vp.length ? 'Save ' + vp.length + ' new as CSV' : 'No new visits') + '</button><button class="btn" type="button" data-act="savevisitsall">Save all ' + vs.length + ' again as CSV</button></div>' +
-      '<p class="note">Give this file to Close Out Trip in ArcGIS Pro along with your GPS tracks.</p>';
+    h += '</ul>' + (mkOn() || rows.length ? '' : MK_CONN);
   }
   openSheet(h + tail); sheet._export = true;
 }
@@ -2416,21 +2403,6 @@ function saveText(name, text, done) {
       document.body.appendChild(a); a.click(); a.remove(); done();
     } catch (e) { showCsvText(text); }
   }
-}
-function saveVisitsCsv(all) {
-  var vs = visits.filter(function (v) { return (all || !v.done) && !PLAN_ONLY[v.stop]; }); if (!vs.length) return;
-  var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  var out = ['STOP_TYPE,NAME,LAT,LON,VISITED,URL,NOTES,G_RATING,AT_RATING,TRAIL_LEN,SOURCE'];
-  vs.forEach(function (v) { out.push([v.stop, v.name, v.y, v.x, v.t, v.url, v.notes, v.g, v.at, v.len, v.pk ? 'Planned' : 'Added'].map(q).join(',')); });
-  saveText('visits_' + new Date().toISOString().slice(0, 10) + '.csv', out.join('\r\n') + '\r\n', function () {
-    vs.forEach(function (v) { v.done = true; }); store.set('visits', visits); refreshChrome(); showExport(); toast('Saved ' + vs.length + (vs.length === 1 ? ' visit' : ' visits'));
-  });
-}
-function saveCsv(all) {
-  var rows = changeList().filter(function (r) { return all || !r.e.done; }); if (!rows.length) return;
-  var text = csvText(rows), name = 'county_changes_' + new Date().toISOString().slice(0, 10) + '.csv';
-  var done = function () { rows.forEach(function (r) { r.e.done = true; }); store.set('edits', edits); redrawCounties(); refreshChrome(); showExport(); toast('Saved ' + rows.length + (rows.length === 1 ? ' change' : ' changes')); };
-  saveText(name, text, done);
 }
 function showCsvText(text) {
   showExport();
@@ -2459,7 +2431,7 @@ function showNotFound() {
   sheet._point = null; openSheet(h);
 }
 function refreshChrome() {
-  var n = pendingCount() + visits.filter(function (v) { return !v.done; }).length, b = $('badge'); b.hidden = !n; b.textContent = n;
+  var n = pendingCount() + visits.filter(function (v) { return !v.done; }).length, b = $('badge'); b.hidden = !n; b.textContent = n; $('btnExport').hidden = !onPhone() && !Object.keys(edits).length && !((mk.err || !mkOn()) && visits.some(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }));
   var f = 0, nf = 0; D.counties.forEach(function (c) { var g = eff(c); if (g === 1) f++; else if (g === 2) nf++; });
   var t = $('tally'); t.hidden = false;
   t.innerHTML = '<div><i class="dot" style="background:var(--found)"></i><b>' + f.toLocaleString() + '</b> <span>found</span></div><div><i class="dot" style="background:var(--notfound)"></i><b>' + nf.toLocaleString() + '</b> <span>to find</span></div>';
@@ -2491,7 +2463,6 @@ function wire() {
     else if (act === 'selstart' && c) startSelect(c);
     else if (act === 'mksave') mkSave(false);
     else if (act === 'mkall') mkSave(true);
-    else if (act === 'save') saveCsv(false);
     else if (act === 'booksave') saveBooking(b.getAttribute('data-id'));
     else if (act === 'bookdel') { if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to delete'; return; } var I0 = costs(); I0.bookings = I0.bookings.filter(function (x) { return String(x.id) !== b.getAttribute('data-id'); }); saveItin(); closeSheet(); renderItin(); toast('Booking deleted'); }
     else if (act === 'expsave') saveExpense(b.getAttribute('data-id'));
@@ -2515,9 +2486,7 @@ function wire() {
     else if (act === 'visit' && sheet._point) { markVisited(sheet._point.f); showPoint(sheet._point.kind, sheet._point.f); }
     else if (act === 'unvisit') { removeVisit(b.getAttribute('data-id')); if (sheet._point) showPoint(sheet._point.kind, sheet._point.f); toast('Visit removed'); }
     else if (act === 'delvisit') { removeVisit(b.getAttribute('data-id')); showExport(); }
-    else if (act === 'savevisits') saveVisitsCsv(false);
     else if (act === 'addhere') addPlaceForm(hereLatLng());
-    else if (act === 'savevisitsall') saveVisitsCsv(true);
     else if (act === 'vtype') { sheet.querySelectorAll('[data-act=vtype]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); }
     else if ((act === 'pinadd' || act === 'pinstart' || act === 'pinend') && sheet._ll) {
       var pp = pinPlace(); if (!pp) return;
@@ -2540,7 +2509,6 @@ function wire() {
       visits.push({ id: Date.now(), stop: tb ? +tb.getAttribute('data-t') : 6, name: nm, x: +sheet._ll.lng.toFixed(5), y: +sheet._ll.lat.toFixed(5), t: nowLocal(), notes: ($('vNotes').value || '').trim() || null });
       saveVisits(); closeSheet(); toast(nm + ' saved as visited');
     }
-    else if (act === 'saveall') saveCsv(true);
     else if (act === 'pick') $('filePick').click();
     else if (act === 'backupsheet') showBackup();
     else if (act === 'planpick') $('planPick').click();
@@ -2561,7 +2529,6 @@ function wire() {
     else if (act === 'fdaygo') { var dv = $('findD') && $('findD').value; if (dv) showDay(dv); else toast('Pick a date first'); }
     else if (act === 'ftrip') showTrip(b.getAttribute('data-t'), false);
     else if (act === 'fdayitem' && sheet._dayItems) { var it = sheet._dayItems[+b.getAttribute('data-i')], dd = findDate; showPoint(it.kind, it.f); sheetTop('<button class="link small" type="button" data-act="fday" data-d="' + dd + '">\u2039 Back to ' + esc(fmtDay(dd)) + '</button>'); showOnMap([[it.f.y, it.f.x]], 14); }
-    else if (act === 'copycsv') copyText(csvText(changeList()), 'Copied');
     else if (act === 'copy') copyText(b.getAttribute('data-text'), 'Coordinates copied');
   });
   sheet.addEventListener('change', function (ev) {
@@ -3182,7 +3149,7 @@ function clearPlan(which, b) {
   idbPut(put).then(function () { store.set('flash', which === 'caches' ? 'Planned caches cleared' : 'Lab stops cleared'); location.reload(); });
 }
 function showWelcome() {
-  openSheet(head('Geocations', 'Load your trip data') + '' + (ghCfg() ? '<p class="note">Getting your map data from GitHub…</p>' : '<p class="note">Connect to your private GitHub repository to get your map data and counties. If you have a backup or an itinerary file, load it with Choose data file.</p>' + ghForm(false, true)) + '<div class="row"><button class="btn" type="button" data-act="pick">Choose data file</button></div>');
+  openSheet(head('Geocations', 'Get your data') + '' + (ghCfg() ? '<p class="note">Getting your map data from GitHub…</p>' : '<p class="note">Connect to your private GitHub repository to get your map data and counties. If you have a backup from another device, use Restore from a backup.</p>' + ghForm(false, true)) + '<div class="row"><button class="btn" type="button" data-act="pick">Restore from a backup</button></div>');
 }
 
 /* ---------- itinerary ---------- */
@@ -3253,7 +3220,7 @@ function dayLabel(d, i) {
 }
 var HERE = onPhone() ? 'this phone' : 'this computer';
 function onPhone() { return !matchMedia('(min-width: 900px) and (min-height: 500px)').matches; }      // the same test that shows Edit data
-function devName() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android phone' : 'this computer'; }
+function devName() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android phone' : 'a computer'; }
 function newTripId() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
 function tripHasContent(I) { return !!(I && ((I.name && I.name.trim()) || (I.bookings || []).length || (I.expenses || []).length || (I.days || []).some(function (d) { return d.start || d.end || (d.stops || []).length; }))); }
 function tripSpan(I) {
@@ -3718,7 +3685,7 @@ function ago(iso) {
 function showBackup() {
   var n = backupCounts({ itinerary: D.itin, edits: edits, visits: visits }), last = store.get('lastBackup', null);
   var h = head(HERE.charAt(0).toUpperCase() + HERE.slice(1), 'Back up or restore') +
-    '<p class="note">A backup is one file with everything you have entered on ' + HERE + ': all your trips with their bookings and expenses, planned caches and lab stops, county changes, visits and settings. Save it to your shared folder. The history layers and counties are not in it; they come from your trip data file.</p>' +
+    '<p class="note">A backup is one file with everything you have entered on ' + HERE + ': all your trips with their bookings and expenses, planned caches and lab stops, county changes, visits and settings. Keep it somewhere safe, such as OneDrive or Google Drive. The map data is not in it, because it is on GitHub.</p>' +
     '<div class="bkup"><dl>' + row('Open trip', (D.itin.name ? D.itin.name + ' · ' : '') + pl(n.days, 'day') + ', ' + pl(n.stops, 'stop')) + (D.others.length ? row('Other trips', D.others.length) : '') +
     row('Bookings and expenses', pl(n.books, 'booking') + ', ' + pl(n.exps, 'expense')) + row('Planned caches and lab stops', D.caches.length.toLocaleString() + ' caches, ' + D.labs.length.toLocaleString() + ' lab stops') + row('County changes', n.edits) + row('Visits', n.visits) + row('Last backup', ago(last)) + '</dl></div>' +
     '<div class="form" style="margin-top:12px"><label class="check"><input id="bkKey" type="checkbox"' + (orsKey() ? '' : ' disabled') + '> Include my OpenRouteService key</label></div>' +
@@ -4180,10 +4147,6 @@ function renderItin() {
          (onPhone() ? '' : '<div class="row tight"><button class="btn" type="button" data-it="print">Print day sheets</button></div>') +
          '<button class="link small danger" type="button" data-it="delday">Delete this day</button>');
   }
-  h += '<details class="fold tools" data-fold="trip"' + (folds.trip ? ' open' : '') + '><summary>Save this trip <small>itinerary file</small></summary><div class="foldbody">' +
-       '<div class="row"><button class="btn primary" type="button" data-it="savefile">Save itinerary file</button></div>' +
-       '<p class="note">' + (ghCfg() ? 'Your trips already save to GitHub by themselves. A file is only for keeping a copy, or for a device that is not connected.' : 'Load the file on another device with Layers &gt; Load a file.') + '</p>';
-  h += '</div></details>';
   if (!onPhone()) h += evSetupHtml();
   h += '<details class="ors"><summary>Drive times and directions setup</summary>' +
        '<label for="navApp">Directions open in</label><select id="navApp"><option value="google"' + (navApp() === 'google' ? ' selected' : '') + '>Google Maps</option><option value="apple"' + (navApp() === 'apple' ? ' selected' : '') + '>Apple Maps (iPhone)</option></select>' +
@@ -4279,10 +4242,6 @@ function stopAction(act, i) {
     openSheet(h + '</ul>'); return;
   }
   saveItin(); drawItin(); renderItin();
-}
-function itinFile() {
-  var I = JSON.parse(JSON.stringify(D.itin)); I.days.forEach(function (d) { delete d._rt; });
-  return JSON.stringify({ itinerary: I, built: new Date().toISOString().slice(0, 10) });
 }
 function routesGeoJSON() {
   var fs = [];
@@ -4459,7 +4418,6 @@ function wireItin() {
     else if (a === 'rshow') { var r = lastResults[+b.getAttribute('data-i')]; if (r) map.setView([r.y, r.x], Math.max(map.getZoom(), 14)); }
     else if (a === 'radd') { var r2 = lastResults[+b.getAttribute('data-i')]; if (r2) { map.setView([r2.y, r2.x], Math.max(map.getZoom(), 13)); addPlaceForm(L.latLng(r2.y, r2.x), r2.name, r2.stop); sheet._src = 'search'; sheet._addr = r2.addr; } }
     else if (a === 'pincenter') addPlaceForm(map.getCenter());
-    else if (a === 'savefile') saveText((D.itin.name ? D.itin.name.replace(/[^\w-]+/g, '_') + '_' : '') + 'itinerary.json', itinFile(), function () { toast('Itinerary saved'); });
   });
   el.addEventListener('pointerdown', function (ev) { var g = ev.target.closest('[data-grip]'); if (g) startDrag(ev, g); });
   el.addEventListener('wheel', function (ev) {
@@ -5827,7 +5785,7 @@ function gpNone(st, what) { return st.none.length ? '<p class="sm rv-no">Not in 
 function gpHtml() {
   var st = gpState(), b = store.get('edBackup', null), h = '<div class="ed-loc" style="margin-top:10px"><b>Back up everything</b>';
   if (!st.all.length) return h + '<p style="margin:6px 0 0">Run Export_For_App.py in Pro once, then load every file in the folder it makes. It writes all your layers at once, with the field types and domains a full backup needs.</p></div>';
-  h += '<p style="margin:6px 0">One GeoPackage with ' + pl(st.got.length, 'layer') + ' and any edits made here. Pro opens it directly, and Restore_From_Backup.py turns it into a geodatabase.</p>';
+  h += '<p style="margin:6px 0">One GeoPackage with ' + pl(st.got.length, 'layer') + ', any edits made here, and your trips. Pro opens it directly, and Restore_From_Backup.py turns it into a geodatabase.</p>';
   if (st.short.length) h += '<p class="sm rv-no">Not in the backup until you load ' + (st.short.length === 1 ? 'it' : 'them') + ' from the export folder: ' + st.short.map(esc).join(', ') + '</p>';
   h += gpNone(st, 'backup');
   var extra = st.got.filter(function (k) { return !ED_LAYERS[k]; }); if (extra.length) h += '<p class="sm">Kept for the backup only: ' + extra.map(function (k) { return esc(k) + ' (' + ed.whole[k].n.toLocaleString() + ')'; }).join(', ') + '</p>';
@@ -6194,10 +6152,11 @@ function ghReview(X, dec, pro, P) {
   });
 }
 /* ---- earlier versions ---- */
-function ghList() { if (ed.busy) return; ed.busy = true; gh.err = ''; ghSay('Reading the list of versions…').then(function () { return ghAsk('GET', '/commits?per_page=30&sha=' + encodeURIComponent(ghCfg().branch)); }).then(function (a) { gh.list = a.filter(function (x) { return x.commit.message !== 'Start'; }); gh.sure = null; ghEnd(true); }).catch(ghFail); }
+var GH_BOXED = /^\d+ (visited )?places? (marked visited, |from the phone taken care of)/;      // saves that only touch the places waiting for After a trip
+function ghList() { if (ed.busy) return; ed.busy = true; gh.err = ''; ghSay('Reading the list of versions…').then(function () { return ghAsk('GET', '/commits?per_page=100&sha=' + encodeURIComponent(ghCfg().branch)); }).then(function (a) { var at = a.findIndex(function (x) { return gh.data && x.sha === gh.data.commit; }), keep = function (x) { return x.commit.message !== 'Start' && !GH_BOXED.test(x.commit.message); }, cur = at < 0 ? null : a.slice(at).filter(keep)[0]; gh.cur = cur ? cur.sha : null; gh.list = a.filter(keep).slice(0, 30); gh.sure = null; ghEnd(true); }).catch(ghFail); }
 function ghBack(sha) {                                            // an old version becomes the newest one; nothing is removed from the history
   if (ed.busy) return; if (edPending()) { toast('Save or undo your unsaved edits first'); return; } if (gh.sure !== sha) { gh.sure = sha; edFiles(); return; } ed.busy = true; gh.err = '';
-  ghSay('Going back…').then(function () { return ghPull(ghSay); }).then(function () { return ghAsk('GET', '/git/commits/' + sha); }).then(function (o) { return ghAsk('POST', '/git/trees', { base_tree: o.tree.sha, tree: [{ path: 'meta.json', mode: '100644', type: 'blob', sha: gh.data.tree['meta.json'] }] }).then(function (t) { return ghAsk('POST', '/git/commits', { message: 'Back to the version of ' + o.committer.date.slice(0, 16).replace('T', ' ') + ' UTC\n\nSaved on ' + (ghCfg().who || 'a computer'), tree: t.sha, parents: [gh.data.commit] }); }); })   // numbering and who is master stay as they are now, so no OBJECTID is used twice
+  ghSay('Going back…').then(function () { return ghPull(ghSay); }).then(function () { return ghAsk('GET', '/git/commits/' + sha); }).then(function (o) { return Promise.all([ghTree(o), ghAsk('GET', '/git/commits/' + gh.data.commit).then(ghTree)]).then(function (B) { var T = B[0], now = B[1], box = /^inbox\//, ch = [{ path: 'meta.json', mode: '100644', type: 'blob', sha: now['meta.json'] }]; Object.keys(now).forEach(function (p) { if (box.test(p) && T[p] !== now[p]) ch.push({ path: p, mode: '100644', type: 'blob', sha: now[p] }); }); Object.keys(T).forEach(function (p) { if (box.test(p) && !now[p]) ch.push({ path: p, mode: '100644', type: 'blob', sha: null }); }); return ghAsk('POST', '/git/trees', { base_tree: o.tree.sha, tree: ch }); }).then(function (t) { return ghAsk('POST', '/git/commits', { message: 'Back to the version of ' + o.committer.date.slice(0, 16).replace('T', ' ') + ' UTC\n\nSaved on ' + (ghCfg().who || 'a computer'), tree: t.sha, parents: [gh.data.commit] }); }); })   // numbering and who is master stay as they are now, so no OBJECTID is used twice
     .then(function (c) { return ghMove(c.sha); })
     .then(function () { gh.list = null; gh.sure = null; return ghPull(ghSay); }).then(function () { ghEnd(true); toast('That version is current again'); }).catch(ghFail);
 }
@@ -6218,7 +6177,7 @@ function ghConnect(repo, key, who) {                              // checks ever
   }).then(function () { gh.err = ''; }, function (e) { store.set('gh', old); if (e.kind === 'key') e.message = 'GitHub did not accept that key. Check that all of it was copied and that it has not expired.'; throw e; });
 }
 function ghForm(re, phone) {
-  var c = ghCfg() || {}; return '<div class="form gh-form">' + (re ? '' : '<label for="ghRepo">Repository</label><input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="yourname/geocations-data" value="' + esc(c.repo || '') + '">' + (phone ? '' : '<label for="ghWho">Name of this device</label><input id="ghWho" type="text" maxlength="40" placeholder="Office computer" value="' + esc(c.who || '') + '">')) +
+  var c = ghCfg() || {}; return '<div class="form gh-form">' + (re ? '' : '<label for="ghRepo">Repository</label><input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="yourname/geocations-data" value="' + esc(c.repo || '') + '">' + '<label for="ghWho">Name of this device</label><input id="ghWho" type="text" maxlength="40" placeholder="' + (onPhone() ? 'My phone' : 'Office PC') + '" value="' + esc(c.who || '') + '">') +
     '<label for="ghKey">Key</label><input id="ghKey" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><div class="rv-line row" style="margin-top:8px"><button class="btn primary" type="button" data-gh="' + (re ? 'rekey' : 'connect') + '">' + (re ? 'Replace the key' : 'Connect') + '</button></div></div>';
 }
 function ghVal(r, f, v) { var k = ed.layer; ed.layer = r; var t = edText(f, v); ed.layer = k; return esc(t) || '<i>blank</i>'; }
@@ -6230,11 +6189,11 @@ function ghHtml() {                                               // the GitHub 
   if (M && ed.src === 'gh') h += '<p style="margin:6px 0"><b>This is the master.</b></p>'; else if (!M) h += '<div class="rv-line"><span>Working on</span><span class="rv-tabs" role="group" aria-label="Working on"><button type="button" data-gh="src" data-v="gh" aria-pressed="' + (ed.src === 'gh') + '">GitHub copy</button><button type="button" data-gh="src" data-v="pro" aria-pressed="' + (ed.src !== 'gh') + '">Exports from Pro</button></span></div>';
   if (ed.src === 'gh') h += '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="check">Check for changes</button><button class="btn" type="button" data-gh="list">Earlier versions</button>' + (M ? '' : '<button class="btn" type="button" data-gh="src" data-v="pro">Update from Pro…</button><button class="btn" type="button" data-gh="master">Make this the master…</button>') + '</div>';
   else { var st = gpState(), ok = st.all.length && !st.short.length; h += (ok ? gpNone(st, 'copy') : '') + '<p class="sm">' + (ok ? (ghHas() ? 'Bring the GitHub copy up to date with' : 'Put') + ' the ' + st.all.length + ' layers loaded here' + (ghHas() ? '' : ' in the repository') + (ed.schema.made ? ', exported from Pro ' + esc(ago(ed.schema.made)) : '') + (edPending() ? ', including the ' + pl(edPending(), 'change') + ' not yet in Pro' : '') + '. For newer data, run Export_For_App.py and load its files first.' : 'To put your data in the repository, first load every file from the Export_For_App.py folder.') + '</p>' + (ok && gh.sureSeed ? '<p class="sm rv-no">This replaces everything in the GitHub copy. ' + (gh.sureSeed.master ? '<b>GitHub is your master, so this would undo your work there.</b> ' : '') + (gh.sureSeed.n ? pl(gh.sureSeed.n, 'save') + ' made there since the last time ' + (gh.sureSeed.n === 1 ? 'is' : 'are') + ' not in Pro and will be replaced.' : 'Nothing was saved there since the last time.') + ' The version there now stays under Earlier versions.</p>' + (gh.sureSeed.master ? '<label for="ghWord">To go ahead, type REPLACE</label><input id="ghWord" type="text" autocomplete="off" style="width:140px">' : '') : '') + (ok ? '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="seed">' + (gh.sureSeed ? 'Yes, replace the ' + (gh.sureSeed.master ? 'master' : 'GitHub copy') : M ? 'Replace the master with these…' : ghHas() ? 'Update GitHub from Pro' : 'Put my data on GitHub') + '</button></div>' : ''); }
-  if (gh.list && ed.src === 'gh') h += '<ul class="rv-near" style="margin-top:8px">' + gh.list.map(function (x, i) { var m = x.commit.message.split('\n\n'), on = gh.data && x.sha === gh.data.commit; return '<li>' + esc(ago(x.commit.committer.date)) + ': ' + esc(m[0]) + (m[1] ? ' <span class="sm">(' + esc(m[1].replace('Saved on ', '')) + ')</span>' : '') + (on ? ' <b>current</b>' : ' <button class="link" type="button" data-gh="back" data-v="' + x.sha + '">' + (gh.sure === x.sha ? 'Yes, make this version current' : 'Go back to this') + '</button>') + '</li>'; }).join('') + '</ul>';
+  if (gh.list && ed.src === 'gh') h += '<ul class="rv-near" style="margin-top:8px">' + gh.list.map(function (x, i) { var m = x.commit.message.split('\n\n'), on = gh.data && x.sha === gh.cur; return '<li>' + esc(ago(x.commit.committer.date)) + ': ' + esc(m[0]) + (m[1] ? ' <span class="sm">(' + esc(m[1].replace('Saved on ', '')) + ')</span>' : '') + (on ? ' <b>current</b>' : ' <button class="link" type="button" data-gh="back" data-v="' + x.sha + '">' + (gh.sure === x.sha ? 'Yes, make this version current' : 'Go back to this') + '</button>') + '</li>'; }).join('') + '</ul>';
   return h + '<details' + (/key/i.test(gh.err || '') ? ' open' : '') + ' style="margin-top:8px"><summary>Key and connection</summary>' + ghForm(true) + '<p class="sm">The key is kept only in this browser. <button class="link" type="button" data-gh="off">Disconnect</button> removes it from here.</p></details></div>';
 }
 function ghSheet() {                                              // the same connection on a phone, in the Layers panel
-  var c = ghCfg(); return '<h3 class="sub">Map data from GitHub</h3>' + (c ? '<p class="note">Connected to ' + esc(c.repo) + '. ' + (gh.view ? 'Showing the version of ' + esc(ago(gh.view.at)) + '.' : 'Nothing loaded yet.') + (gh.err ? ' <b>' + esc(gh.err) + '</b>' : '') + '</p><div class="row"><button class="btn" type="button" data-gh="view">Check for changes</button><button class="btn" type="button" data-gh="off">Disconnect</button></div><details><summary>Replace the key</summary>' + ghForm(true) + '</details>' : '<p class="note">Reads your layers from your private repository each time the app opens, so you don\'t have to load a data file after every change. To also save counties and visits from ' + HERE + ', its key needs Contents set to Read and write.</p><details><summary>Connect</summary>' + ghForm(false, true) + '</details>');
+  var c = ghCfg(); return '<h3 class="sub">Map data from GitHub</h3>' + (c ? '<p class="note">Connected to ' + esc(c.repo) + '. ' + (gh.view ? 'Showing the version of ' + esc(ago(gh.view.at)) + '.' : 'Nothing loaded yet.') + (gh.err ? ' <b>' + esc(gh.err) + '</b>' : '') + '</p><div class="form"><label for="ghName">Name of this device</label><input id="ghName" type="text" maxlength="40" autocomplete="off" placeholder="' + (onPhone() ? 'My phone' : 'Office PC') + '" value="' + esc(c.who || '') + '"></div>' + (c.who ? '' : '<p class="note"><b>Give this device a name</b>, so you can tell your devices apart in Earlier versions and Trips.</p>') + '<div class="row"><button class="btn" type="button" data-gh="view">Check for changes</button><button class="btn" type="button" data-gh="off">Disconnect</button></div><details><summary>Replace the key</summary>' + ghForm(true) + '</details>' : '<p class="note">Reads your layers from your private repository each time the app opens, and keeps your trips the same on every device. To save from this device, its key needs Contents set to Read and write.</p><details><summary>Connect</summary>' + ghForm(false, true) + '</details>');
 }
 function ghPick(i, mine) {                                        // settle one clash
   var x = gh.conf[i]; if (!x) return; var G = ed.logs[x.k], R = G[x.o]; if (!mine) { if (x.gone) delete G[x.o]; else if (R) { delete R[x.f]; if (x.f === '_ROW') delete R._WHY; if (!Object.keys(R).length) delete G[x.o]; } }
@@ -6252,6 +6211,7 @@ function ghStart() {                                              // at opening:
   if (IN_PREVIEW || !ghCfg()) return; var t0 = Date.now(); ghPullView().then(function (n) { gh.err = ''; if (!n) return; if (!ed.open && !rv.open && (Date.now() - t0 < 8000 || !olHere()) && (!sheet.classList.contains('open') || !D.counties.length && !D.hist.hfound.length) && $('itin').hidden) { store.set('flash', 'Your map data was updated'); location.reload(); } else toast('Newer map data is ready. It shows the next time you open the app.'); }).catch(function (e) { gh.err = e.kind === 'off' ? '' : e.message; if (gh.err) toast(gh.err); });
 }
 function ghWire() {
+  document.addEventListener('change', function (ev) { if (ev.target.id !== 'ghName') return; var c = ghCfg(); if (!c) return; c.who = ev.target.value.trim().slice(0, 40); store.set('gh', c); toast(c.who ? 'This device is now called ' + c.who : 'This device has no name now'); });
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-gh]'); if (!b) return; var a = b.getAttribute('data-gh'), v = b.getAttribute('data-v'), inEd = !!b.closest('#editor'), wrap = b.closest('.gh-form'), val = function (id) { var i = wrap && wrap.querySelector('#' + id); return i ? i.value : null; };
     if (a === 'connect' || a === 'rekey') {
@@ -6621,7 +6581,7 @@ function goSaveFind() {
 /* ---- the panel ---- */
 function goOk() { return ed.src === 'gh' && ed.layer === 'Breweries' && ghMaster(); }
 function goOpen() { tr.open = false; go.open = true; ed.files = false; goDefaults(go.tab); go.plan = null; goCard(); if (go.run) return; goTidy().then(function (n) { go.kept = n; }).then(goLoadUse).then(function () { if (go.open && !go.run) { goCard(); if (goKeyG() && goReady() && go.tab !== 'find') goPlan(); } }); }
-function goReady() { var m = goMonth(); return !!go.use && (m < GO_FROM || (go.use[m] || {}).pro != null); }
+function goReady() { return !!go.use; }
 function goRead() {                                               // the settings as typed
   var S = go.set, num = function (id, lo, hi, d) { var e = $(id); if (!e) return d; var v = parseFloat(e.value); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }, on = function (id, d) { var e = $(id); return e ? e.checked : d; };
   S.most = Math.round(num('goMost', 1, 4900, S.most)); if (go.tab === 'find') { S.km = num('goKm', 5, 200, S.km); if ($('goOnly')) S.only = $('goOnly').value; if ($('goChains')) S.chains = $('goChains').value; if ($('goSts')) S.sts = [].filter.call($('goSts').options, function (o) { return o.selected; }).map(function (o) { return o.value; }); }
@@ -6629,9 +6589,9 @@ function goRead() {                                               // the setting
   store.set('goSet:' + go.tab, S);
 }
 function goUseHtml() {
-  var m = goMonth(), mine = goMine(m), oth = goOthers(go.use, m), pro = ((go.use || {})[m] || {}).pro, name = new Date(m + '-15T12:00:00Z').toLocaleDateString(undefined, { month: 'long' }); if (!go.use) return '<p class="sm">' + (go.err ? '' : 'Reading this month\'s count from GitHub…') + '</p>';
-  var h = '<p style="margin:6px 0">' + (m < GO_FROM ? '<b>Until January 1, lookups are charged to your Google trial credit</b>, about $0.03 each, so a run stops at ' + GO_TRIAL + ' (about $0.80). This app has made ' + pl(mine, 'lookup') + ' in ' + name + '.' : '<b>' + (mine + oth).toLocaleString() + ' of ' + GO_LIMIT.toLocaleString() + '</b> lookups used in ' + name + (pro != null ? ', ' + pro.toLocaleString() + ' of them in Pro' : '') + '. ' + goRoom().toLocaleString() + ' left.') + '</p>';
-  if (m >= GO_FROM && pro == null) h += '<div class="ed-loc" style="background:var(--panel)"><b>Did you run Google tools in Pro in ' + name + '?</b><p style="margin:6px 0">Both count toward the same free lookups. If you did, load google_usage.json from %APPDATA%\\Geocations.</p><div class="rv-line"><button class="btn" type="button" data-go="file">Load google_usage.json</button><button class="btn" type="button" data-go="nopro">No, none in Pro</button></div></div>'; return h;
+  var m = goMonth(), mine = goMine(m), oth = goOthers(go.use, m), name = new Date(m + '-15T12:00:00Z').toLocaleDateString(undefined, { month: 'long' }); if (!go.use) return '<p class="sm">' + (go.err ? '' : 'Reading this month\'s count from GitHub…') + '</p>';
+  var h = '<p style="margin:6px 0">' + (m < GO_FROM ? '<b>Until January 1, lookups are charged to your Google trial credit</b>, about $0.03 each, so a run stops at ' + GO_TRIAL + ' (about $0.80). This app has made ' + pl(mine, 'lookup') + ' in ' + name + '.' : '<b>' + (mine + oth).toLocaleString() + ' of ' + GO_LIMIT.toLocaleString() + '</b> lookups used in ' + name + '. ' + goRoom().toLocaleString() + ' left.') + '</p>';
+  return h;
 }
 function goNum(id, lab, v, w) { return '<div style="align-self:end"><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="number" class="go-n" min="0" step="any" value="' + v + '"' + (w ? ' ' + w : '') + '></div>'; }
 function goBox(id, lab, on) { return '<label class="check" style="display:block;margin-top:6px"><input id="' + id + '" type="checkbox"' + (on ? ' checked' : '') + '> ' + lab + '</label>'; }
@@ -6652,7 +6612,7 @@ function goCard() {
   else { var us = Object.keys(ED_ST).map(function (x) { return ED_ST[x]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(), ca = Object.keys(GO_PROV).map(function (x) { return GO_PROV[x]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(), op = function (x) { return '<option' + (S.sts.indexOf(x) >= 0 ? ' selected' : '') + '>' + x + '</option>'; };
     h += '<div style="grid-row:span 2"><label for="goSts">States and provinces</label><select id="goSts" multiple size="6" style="height:118px"><optgroup label="States">' + us.map(op).join('') + '</optgroup><optgroup label="Canada">' + ca.map(op).join('') + '</optgroup></select></div>' + goNum('goKm', 'Square size (km)', S.km) + goNum('goMost', 'Most lookups this run', S.most) + '<div class="wide"><label for="goOnly">Only these counties (blank = all)</label><input id="goOnly" type="text" placeholder="Anchorage, Matanuska, Kenai" value="' + esc(S.only) + '"></div></div><p class="sm">Ctrl-click picks more than one state.</p><details><summary>Chains to leave out</summary><textarea id="goChains" rows="5" style="width:100%;box-sizing:border-box">' + esc(S.chains) + '</textarea></details>'; }
   h += '<div class="ed-loc" style="margin-top:10px">' + goPlanHtml(A) + '</div>';
-  h += '<details style="margin-top:8px"><summary>Answers saved by Pro</summary><p class="sm">' + (go.kept ? go.kept.toLocaleString() + ' answers from the last ' + GO_DAYS + ' days are kept here. ' : '') + 'Load google_answers.jsonl to reuse what Pro already asked, and google_usage.json if you use the Google tools in Pro again. Both are in %APPDATA%\\Geocations.</p><button class="btn" type="button" data-go="file">Load files from Pro</button></details><details style="margin-top:8px"><summary>Google key</summary>' + goKeyHtml(k) + '</details>';
+  h += '<details style="margin-top:8px"><summary>Answers saved by Pro</summary><p class="sm">' + (go.kept ? go.kept.toLocaleString() + ' answers from the last ' + GO_DAYS + ' days are kept here. ' : '') + 'Load google_answers.jsonl, from %APPDATA%\\Geocations, to reuse what Pro already asked.</p><button class="btn" type="button" data-go="file">Load google_answers.jsonl</button></details><details style="margin-top:8px"><summary>Google key</summary>' + goKeyHtml(k) + '</details>';
   el.innerHTML = h;
 }
 function goPlanHtml(A) {
@@ -6661,7 +6621,7 @@ function goPlanHtml(A) {
   if (t === 'find') h = '<p><b>About ' + n.toLocaleString() + (n === 1 ? ' lookup' : ' lookups') + '</b> for ' + pl(A.cells.length, 'square') + (A.saved ? ', ' + A.saved.toLocaleString() + ' of the squares already answered' : '') + '. This is a guess from the breweries you already have; busy squares are split and cost more.</p>' + (A.miss.length ? '<p class="rv-no">No county starts with: ' + esc(A.miss.join(', ')) + '</p>' : '') + '<p class="sm">New ones go to New_Brewery_Candidates, after you save.</p>';
   else { var skip = [[T.link, 'with a link you pasted'], [T.hand, 'placed by hand'], [T.old, 'moved'], [T.fresh, 'checked recently']].filter(function (x) { return x[0]; }).map(function (x) { return x[0].toLocaleString() + ' ' + x[1]; }).join(', '); h = '<p><b>' + (t === 'stat' && n ? n.toLocaleString() + ' to ' + (2 * n).toLocaleString() : n.toLocaleString()) + (n === 1 && t !== 'stat' ? ' lookup' : ' lookups') + '</b> for ' + (T.todo.length === 1 ? '1 brewery' : T.todo.length.toLocaleString() + ' breweries') + (t === 'check' ? (Object.keys(ed.pick).length ? ' of the ones you ticked' : ' of the ' + ed.view.length.toLocaleString() + ' in the list above') : '') + (A.saved ? '; ' + A.saved.toLocaleString() + ' already answered' : '') + '.' + (t === 'stat' && n ? ' A closed or missing one takes a second lookup.' : '') + '</p>' + (skip ? '<p class="sm">Left out: ' + skip + '.</p>' : '') + '<p class="sm">Results become edits you can look through and undo. The master changes only when you save.</p>'; }
   var none = t === 'find' ? !A.cells.length : !T.todo.length; if (n > cap) h += '<p class="rv-no">It stops at ' + cap.toLocaleString() + ' lookups' + (room < go.set.most ? cost ? ' (the limit until January 1)' : ', all that is left this month' : '') + '. Run it again for the rest.</p>'; if (cost && n) h += '<p class="sm">At most ' + Math.min(cap, t === 'stat' ? 2 * n : t === 'find' ? cap : n) + ' lookups, about $' + (Math.min(cap, t === 'stat' ? 2 * n : t === 'find' ? cap : n) * 0.032).toFixed(2) + ' of trial credit.</p>';
-  return h + '<div class="rv-line" style="margin-top:8px"><button class="btn primary" type="button" data-go="start"' + (none || !goReady() ? ' disabled' : '') + '>Start</button><button class="btn" type="button" data-go="plan">Work it out again</button>' + (goReady() ? '' : '<span class="sm">Answer the question about Pro first.</span>') + '</div>';
+  return h + '<div class="rv-line" style="margin-top:8px"><button class="btn primary" type="button" data-go="start"' + (none || !goReady() ? ' disabled' : '') + '>Start</button><button class="btn" type="button" data-go="plan">Work it out again</button>' + (goReady() ? '' : '<span class="sm">Reading this month\'s count first.</span>') + '</div>';
 }
 function goReport(R) {
   var li = function (lab, l) { return l && l.length ? '<details' + (l.length <= 8 ? ' open' : '') + '><summary>' + lab + ': ' + l.length.toLocaleString() + '</summary><ul class="rv-near">' + l.slice(0, 300).map(function (x) { return '<li><button class="link" type="button" data-go="row" data-v="' + x[0].o + '">' + esc(x[0].n) + '</button>' + (x[0].city ? ' (' + esc(x[0].city) + ')' : '') + (x[1] ? ': ' + (x[2] ? '<a href="' + esc(x[2]) + '" target="_blank" rel="noopener">' + esc(x[1]) + '</a>' : esc(x[1])) : '') + '</li>'; }).join('') + '</ul></details>' : ''; };
@@ -6671,8 +6631,7 @@ function goReport(R) {
 }
 function goFiles(files) {
   var done = [], bad = [], p = Promise.resolve(); [].forEach.call(files, function (f) { p = p.then(function () { return f.text(); }).then(function (t) {
-    if (/\.jsonl$/i.test(f.name)) return goImport(t).then(function (n) { done.push(n.toLocaleString() + ' saved answers'); }); var j = JSON.parse(t), ok = j && !Array.isArray(j) && Object.keys(j).every(function (k) { return /^\d{4}-\d\d$/.test(k) && j[k] >= 0; }); if (!ok) throw new Error('it is not google_usage.json');
-    return goUsePut(function (a, m) { a.pro = Math.max(+j[m] || 0, a.pro || 0); }).then(function () { done.push('the count from Pro: ' + (+j[goMonth()] || 0).toLocaleString() + ' this month'); });
+    if (/\.jsonl$/i.test(f.name)) return goImport(t).then(function (n) { done.push(n.toLocaleString() + ' saved answers'); }); throw new Error('only google_answers.jsonl goes here');
   }).catch(function (e) { bad.push(f.name + ': ' + (e instanceof SyntaxError ? 'it could not be read' : e.message)); }); }); return p.then(goTidy).then(function (n) { go.kept = n; go.err = bad.join('. '); go.plan = null; goCard(); if (done.length) toast('Loaded ' + done.join(' and ')); });
 }
 function goWire() {
@@ -6684,7 +6643,6 @@ function goWire() {
     if (a === 'open') goOpen(); else if (a === 'close') { go.open = false; edCard(); } else if (a === 'stop') { if (go.run) { go.run.stop = true; goCard(); } } else if (a === 'plan') goPlan(); else if (a === 'start') goStart(); else if (a === 'file') $('goPick').click(); else if (a === 'savefind') goSaveFind();
     else if (a === 'tab') { goRead(); go.tab = v; go.msg = ''; go.plan = null; goDefaults(v); goCard(); if (v !== 'find' && goReady()) goPlan(); }
     else if (a === 'row') { var r = ed.by[v]; if (r) { if (ed.view.indexOf(r) < 0) { ed.q = '#' + v; ed.sql = ''; ed.tab = 'all'; edRefresh(); } edShow(r); } }
-    else if (a === 'nopro') goUsePut(function (x) { if (x.pro == null) x.pro = 0; }).then(function () { go.err = ''; goCard(); }, function (e) { go.err = e.message; goCard(); });
     else if (a === 'nokey') { store.set('gKey', ''); goCard(); }
     else if (a === 'key') { var s = $('goKey').value.replace(/[^A-Za-z0-9_-]/g, ''); if (!/^AIza.{35}$/.test(s)) { toast('A Google key starts with AIza and has 39 characters. Copy all of it.'); return; } store.set('gKey', s); toast('Key kept in this browser'); goOpen(); }
   });
@@ -6950,7 +6908,7 @@ function mkLight(make, say, tries) {                              // read a few 
 function mkRows(a) { return ghBytes('[\n' + a.map(function (r) { return JSON.stringify(r); }).join(',\n') + '\n]\n'); }   // the same layout as a save from the editor
 function mkPlace(v) { return { id: v.id, stop: v.stop, name: v.name, x: v.x, y: v.y, t: v.t, url: v.url || null, notes: v.notes || null, g: v.g, at: v.at, len: v.len }; }
 function mkSave(all) {
-  if (mk.busy) return Promise.resolve(); var ids = Object.keys(edits).filter(function (k) { return (all || !edits[k].done) && byId(k); }), want = {}, vs = visits.filter(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }), missing = []; if (!ids.length && !vs.length) return Promise.resolve();
+  if (mk.busy) return Promise.resolve(); if (mk.auto) return mk.auto.then(function () { return mkSave(all); }); var ids = Object.keys(edits).filter(function (k) { return (all || !edits[k].done) && byId(k); }), want = {}, vs = visits.filter(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }), missing = []; if (!ids.length && !vs.length) return Promise.resolve();
   ids.forEach(function (k) { want[k] = { g: edits[k].g, t: edits[k].t }; }); mk.busy = true; mk.err = ''; mk.note = 'Connecting to GitHub…'; showExport();
   var box = 'inbox/' + goDev() + '.json'; return mkLight(function (T, get) {
     missing = []; var files = {}, what = [], p = Promise.resolve(); [['Geocache_Counties', 'US'], ['Geocache_Counties_Canada', 'CA']].forEach(function (L) {
@@ -6972,14 +6930,32 @@ function mkSave(all) {
   }).then(function () { mk.at = Object.keys(edits).length + '|' + visits.length; mk.note = ''; refreshChrome(); if (sheet._export && sheet.classList.contains('open')) showExport(); });
 }
 function mkHtml() {                                               // the top of Changes to save, on a device connected to GitHub
-  var n = pendingCount(), v = visits.filter(function (x) { return !x.done && !PLAN_ONLY[x.stop]; }).length, old = Object.keys(edits).filter(function (k) { return edits[k].done && byId(k); }).length, a = [n ? n + (n === 1 ? ' county' : ' counties') : '', v ? v + (v === 1 ? ' place' : ' places') : ''].filter(Boolean).join(' and ');
-  return '<div class="row"><button class="btn primary" type="button" data-act="mksave"' + (a && !mk.busy ? '' : ' disabled') + '>' + (mk.busy ? 'Saving…' : a ? 'Save ' + a + ' to GitHub' : 'Everything is saved') + '</button></div><p class="note" id="mkNote" role="status">' + (mk.busy ? esc(mk.note) : mk.err && mk.at === Object.keys(edits).length + '|' + visits.length ? '<b>' + esc(mk.err) + '</b>' : a ? 'Counties go straight into your master data.' + (v ? ' Places wait for After a trip, in Edit data on the computer.' : '') : 'Counties you tap and places you mark visited show up here to save.') + '</p>' + (old && !mk.busy ? '<div class="row"><button class="btn" type="button" data-act="mkall">Also save ' + old + ' earlier ' + (old === 1 ? 'change' : 'changes') + ' already put in a file</button></div>' : '');
+  var n = pendingCount(), v = visits.filter(function (x) { return !x.done && !PLAN_ONLY[x.stop]; }).length, old = Object.keys(edits).filter(function (k) { return edits[k].done && byId(k); }).length, a = n ? n + (n === 1 ? ' county' : ' counties') : '';
+  return '<div class="row"><button class="btn primary" type="button" data-act="mksave"' + (a && !mk.busy ? '' : ' disabled') + '>' + (mk.busy ? 'Saving…' : a ? 'Save ' + a + ' to GitHub' : 'No counties to save') + '</button></div><p class="note" id="mkNote" role="status">' + (mk.busy ? esc(mk.note) : mk.err && mk.at === Object.keys(edits).length + '|' + visits.length ? '<b>' + esc(mk.err) + '</b>' : (a ? 'Counties go straight into your master data.' : 'Counties you tap show up here to save.') + (v ? ' ' + pl(v, 'place') + ' marked visited will go to GitHub by ' + (v === 1 ? 'itself' : 'themselves') + '.' : ' Places you mark visited go to GitHub by themselves.') + ' They wait there for After a trip, in Edit data on the computer.') + '</p>' + (old && !mk.busy ? '<div class="row"><button class="btn" type="button" data-act="mkall">Also save ' + old + ' earlier ' + (old === 1 ? 'change' : 'changes') + ' already put in a file</button></div>' : '');
 }
 /* ---- the computer's side: places waiting from the phones ---- */
 function mkInbox() { return ghHead().then(function (c) { return c ? ghTree(c) : {}; }).then(function (T) { var ps = Object.keys(T).filter(function (p) { return /^inbox\/[\w-]+\.json$/.test(p); }); return ghFetch(ps, T).then(function (F) { var out = []; ps.forEach(function (p) { JSON.parse(ghStr(F[p])).forEach(function (v) { v.box = p; out.push(v); }); }); return out; }); }); }
 function mkFiled(done) {                                          // done: {path: {id: 1}}; places now in the layers, or turned down, leave the inbox
   var ps0 = Object.keys(done); if (!ps0.length) return Promise.resolve(); return mkLight(function (T, get) { var ps = ps0.filter(function (p) { return T[p]; }); return get(ps).then(function (F) { var files = {}, n = 0; ps.forEach(function (p) { var l = F[p].filter(function (v) { return !done[p][v.id]; }); if (l.length === F[p].length) return; n += F[p].length - l.length; files[p] = l.length ? mkRows(l) : null; }); return n ? { files: files, msg: pl(n, 'visited place') + ' from the phone taken care of' } : null; }); }, function () {}, 0);
 }
+/* ---- places go to GitHub by themselves, into this device's inbox file ---- */
+function mkSoon(ms) { clearTimeout(mk.timer); mk.timer = setTimeout(mkAuto, ms == null ? 8000 : ms); }
+function mkGone(v) { if (!v.done && !mk.auto) return; var g = store.get('visitGone', []); g.push(v.id); store.set('visitGone', g); }      // taken back after it was sent: it leaves the inbox too
+function mkAuto() {
+  clearTimeout(mk.timer); if (!mkOn() || mk.auto) return Promise.resolve(); if (mk.busy) { mkSoon(); return Promise.resolve(); }
+  var vs = visits.filter(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }), gone = store.get('visitGone', []), box = 'inbox/' + goDev() + '.json'; if (!vs.length && !gone.length) return Promise.resolve();
+  mk.auto = mkLight(function (T, get) {
+    return (T[box] ? get([box]) : Promise.resolve({})).then(function (F) {
+      var old = F[box] || [], have = {}, left = old.filter(function (v) { return gone.indexOf(v.id) < 0; }); old.forEach(function (v) { have[v.id] = 1; }); var add = vs.filter(function (v) { return !have[v.id] && gone.indexOf(v.id) < 0; }), all = left.concat(add.map(mkPlace)), files = {}; if (!add.length && left.length === old.length) return null;
+      files[box] = all.length ? mkRows(all) : null; return { files: files, msg: add.length ? pl(add.length, 'place') + ' marked visited, waiting for After a trip' : pl(old.length - left.length, 'place') + ' marked visited, taken back' };
+    });
+  }, function () {}, 0).then(function () {
+    vs.forEach(function (v) { v.done = true; }); store.set('visits', visits); var g = store.get('visitGone', []).filter(function (id) { return gone.indexOf(id) < 0; }); store.set('visitGone', g); mk.err = ''; refreshChrome();
+  }, function (e) { mk.err = e.kind === 'off' ? '' : e.kind === 'role' ? 'This device\'s key can only read, so places stay on this device. It needs Contents set to Read and write.' : (e && e.message) || ''; mk.at = Object.keys(edits).length + '|' + visits.length; })
+    .then(function () { mk.auto = null; refreshChrome(); if (!mk.err && (store.get('visitGone', []).length || visits.some(function (v) { return !v.done && vs.indexOf(v) < 0 && !PLAN_ONLY[v.stop]; }))) mkSoon(1000); if (sheet._export && sheet.classList.contains('open')) showExport(); });
+  return mk.auto;
+}
+function mkStart() { if (IN_PREVIEW) return; mkSoon(2500); document.addEventListener('visibilitychange', function () { mkSoon(document.hidden ? 0 : 500); }); window.addEventListener('online', function () { mkSoon(1000); }); setInterval(function () { if (!document.hidden) mkAuto(); }, 90000); }
 /* ================= County outlines from GitHub, so a new phone needs no counties_base.json =================
    shapes/outlines.json.gz holds both county layers, simplified for the map. A save on the computer writes it when it is missing
    or a county outline changed. Until it is there, a device works the outlines out once from the full shapes and keeps them. */
@@ -7177,7 +7153,8 @@ function tsSync() {
 }
 /* ================= Put a backup back =================
    Reads the GeoPackage that Back up everything makes and saves all its layers to GitHub as a new version.
-   The version it replaces stays under Earlier versions. Trips are not in this: they are kept on their own branch. */
+   The version it replaces stays under Earlier versions. 
+   The backup also holds the trips, planned caches and lab stops of the computer that made it. Those come back only when ticked. */
 var rs = { b: null };
 function rsOpen(buf) {                                            // just enough SQLite to read whole tables: {table name: [[rowid, values], ...]} on request
   var a = new Uint8Array(buf), d = new DataView(buf), T = {}, dec = new TextDecoder(); if (a.length < 512 || dec.decode(a.subarray(0, 15)) !== 'SQLite format 3') throw new Error('it is not a GeoPackage');
@@ -7205,19 +7182,34 @@ function rsRead(buf) {                                            // {at, S: fie
   var S = JSON.parse(info.schema), L = {}, short = JSON.parse(info.missing || '[]'), cnt = JSON.parse(info.counts || '{}'); Object.keys(S.layers).forEach(function (k) {
     if (!B.has[k]) { if (short.indexOf(k) < 0) short.push(k); return; } var cs = rsCols(B.has[k].sql), g = cs.indexOf('Shape'), use = cs.map(function (c, i) { return i; }).filter(function (i) { return i !== g && i > 0; }), F = { cols: use.map(function (i) { return cs[i]; }), ids: [], vals: [], geo: [], oid: S.layers[k].oid };
     B.rows(k).forEach(function (r) { F.ids.push(r[0]); F.vals.push(use.map(function (i) { return r[1][i] === undefined ? null : r[1][i]; })); F.geo.push(g > 0 ? r[1][g] : null); }); if (cnt[k] && cnt[k].rows !== F.ids.length) throw new Error(k + ' is not complete in it'); L[k] = F;
-  }); return { at: info.saved, S: S, L: L, short: short };
+  }); var A = null; try { A = JSON.parse(info.app_data); } catch (e) {} return { at: info.saved, S: S, L: L, short: short, A: A };
 }
 function rsPick(f) {
   if (!f || ed.busy) return; if (edPending()) { toast('Save or undo your unsaved edits first'); return; } ed.busy = true; ghSay('Reading ' + f.name + '…').then(function () { return f.arrayBuffer(); }).then(function (b) { var R = rsRead(b); R.name = f.name; rs.b = R; return ghPull(ghSay).catch(function (e) { if (e.kind !== 'none' && e.kind !== 'empty') throw e; }); }).then(function () { ghEnd(true); }, function (e) { rs.b = null; ed.busy = false; gh.note = ''; $('editor').inert = false; edFiles(['The backup could not be used: ' + ((e && e.message) || 'something went wrong')]); });
 }
 function rsHtml() {
-  if (!ghCfg()) return ''; var R = rs.b, h = '<div class="ed-loc" style="margin-top:10px"><b>Put a backup back</b>'; if (!R) return h + '<p style="margin:6px 0">Replaces the map data on GitHub with a GeoPackage from Back up everything. You see what would change first.</p><div class="rv-line"><button class="btn" type="button" data-rs="pick">Choose a backup…</button></div></div>';
+  if (!ghCfg()) return ''; var R = rs.b, h = '<div class="ed-loc" style="margin-top:10px"><b>Put a backup back</b>'; if (!R) return h + '<p style="margin:6px 0">Brings back the map data, your trips, or both, from a GeoPackage made by Back up everything. You see what would change first.</p><div class="rv-line"><button class="btn" type="button" data-rs="pick">Choose a backup…</button></div></div>';
   var ks = Object.keys(R.L), gone = Object.keys(ed.whole || {}).filter(function (k) { return ed.whole[k] && !R.L[k]; }), num = function (n) { return n == null ? 'none' : n.toLocaleString(); };
   h += '<p style="margin:6px 0">' + esc(R.name) + ', made ' + esc(ago(R.at)) + '</p><table class="rs"><tr><th>Layer</th><th>Now</th><th>In the backup</th></tr>' + ks.map(function (k) { var now = (ed.whole[k] || {}).n; return '<tr><td>' + esc(ED_LAYERS[k] ? ED_LAYERS[k].label : k) + '</td><td>' + num(now) + '</td><td>' + (now === R.L[k].ids.length ? num(now) : '<b>' + num(R.L[k].ids.length) + '</b>') + '</td></tr>'; }).join('') + '</table>';
   if (gone.length) return h + '<p class="rv-no">This backup has no ' + gone.map(function (k) { return esc(ED_LAYERS[k] ? ED_LAYERS[k].label : k); }).join(', ') + ', so it can\'t replace everything. Choose a complete backup.</p><div class="rv-line"><button class="btn" type="button" data-rs="pick">Choose another…</button><button class="btn" type="button" data-rs="no">Cancel</button></div></div>';
-  return h + '<p class="rv-no">This replaces your master on GitHub. Everything saved after the backup was made is taken out of it. Today\'s version stays under Earlier versions. Your trips are not changed.</p><div class="rv-line"><button class="btn primary" type="button" data-rs="go">Replace the master with this backup</button><button class="btn" type="button" data-rs="no">Cancel</button></div></div>';
+  var tk = function (id, on, t) { return '<p style="margin:6px 0"><label><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> ' + t + '</label></p>'; }, A = R.A || {}, ts1 = rsTrips(A), nc = (A.caches || []).length, nl = (A.labs || []).length;
+  return h + tk('rsMap', true, '<b>Map data.</b> This replaces your master on GitHub. Everything saved after the backup was made is taken out of it. Today\'s version stays under Earlier versions.') +
+    (ts1.length ? tk('rsTr', false, '<b>' + pl(ts1.length, 'trip') + ':</b> ' + ts1.map(function (t) { return esc(t.name || 'Untitled trip'); }).join(', ') + '. A trip you still have goes back to how it was then, on all your devices. Your other trips stay.') : '') +
+    (nc || nl ? tk('rsPl', false, '<b>Planned caches and lab stops:</b> ' + nc.toLocaleString() + ' and ' + nl.toLocaleString() + '. They replace the ' + D.caches.length.toLocaleString() + ' and ' + D.labs.length.toLocaleString() + ' you have now.') : '') +
+    (ts1.length || nc || nl ? '' : '<p class="sm">There are no trips in this backup.</p>') + '<div class="rv-line"><button class="btn primary" type="button" data-rs="go">Put back what is ticked</button><button class="btn" type="button" data-rs="no">Cancel</button></div></div>';
+}
+function rsTrips(A) { return [A.itinerary].concat(A.otherTrips || []).filter(function (t) { return t && t.days && tripHasContent(t); }); }
+function rsTake(A, tr, plan) {                                     // trips and planned lists from the backup into this browser; from here they go to GitHub like any change
+  var put = {}; if (tr) {
+    rsTrips(A).forEach(function (t) {
+      t = JSON.parse(JSON.stringify(t)); if (!t.id) t.id = newTripId(); fixCacheStops(t); delete ts.gone[tsPath(t.id)]; if (t.id === D.itin.id) { D.itin = t; curDay = 0; return; }
+      var i = D.others.findIndex(function (o) { return o.id === t.id; }); if (i >= 0) D.others[i] = t; else D.others.push(t);
+    }); if (!tripHasContent(D.itin) && D.others.length) { D.itin = D.others.pop(); curDay = 0; }
+  }
+  if (plan) { D.caches = put.caches = A.caches || []; D.labs = put.labs = A.labs || []; } return idbPut(Object.assign(put, tsAll())).then(function () { store.set('flash', 'Put back from the backup: ' + [tr ? pl(rsTrips(A).length, 'trip') : '', plan ? 'planned caches and lab stops' : ''].filter(Boolean).join(', ')); location.reload(); });
 }
 function rsGo() {
+  var tick = function (id) { var e = $(id); return !!(e && e.checked); }, tr = tick('rsTr'), plan = tick('rsPl'), more = tr || plan; if (!tick('rsMap')) { if (!more) toast('Tick what to put back'); else if (!ed.busy) { if (edPending()) toast('Save or undo your unsaved edits first'); else if (ts.busy) toast('Your trips are being checked with GitHub. Try again in a few seconds.'); else rsTake(rs.b.A, tr, plan); } return; }
   var R = rs.b, c = ghCfg(), S = R.S, files = {}, meta = { format: 1, next: {}, master: 'github' }, C, T; if (ed.busy) return; if (edPending()) { toast('Save or undo your unsaved edits first'); return; } ed.busy = true; gh.err = '';
   ghSay('Preparing the backup…').then(ghLoad).then(ghHead).then(function (h) { if (h) return h; return ghAsk('PUT', '/contents/README.md', { message: 'Start', content: ghB64(ghBytes('# Geocations data\n\nWritten by the Geocations app. Please do not edit these files by hand.\n')) }).then(ghHead); })
     .then(function (h) { C = h; return ghTree(h); }).then(function (t) { T = t; return t['meta.json'] ? ghGet(t['meta.json']).then(function (b) { meta = Object.assign(JSON.parse(ghStr(b)), { master: 'github' }); meta.next = meta.next || {}; }) : null; })
@@ -7225,7 +7217,7 @@ function rsGo() {
     .then(function () { return ghSay('Preparing the county outlines…'); }).then(function () { return olFile(function (k) { return Promise.resolve(R.L[k] ? ghNorm(R.L[k], S.layers[k]) : null); }); }).then(function (b) { if (b) files[OL_FILE] = b;
       files['schema.json'] = ghBytes(JSON.stringify(S, null, 1) + '\n'); files['meta.json'] = ghBytes(JSON.stringify(meta) + '\n'); Object.keys(T).forEach(function (p) { if ((GH_BIG.test(p) || /^app\//.test(p)) && !(p in files)) files[p] = null; });
       return ghPush(files, { sha: C.tree.sha, map: T }, C.sha, 'Put back the backup of ' + String(R.at || '').slice(0, 16).replace('T', ' ') + ' UTC\n\nSaved on ' + (c.who || 'a computer'), ghSay);
-    }).then(ghMove).then(function () { gh.has = true; rs.b = null; gh.list = null; gh.tidy = null; return idbPut({ 'gh/up': {} }); }).then(function () { return ed.src === 'gh' ? ghPull(ghSay) : null; }).then(function () { ghEnd(true); toast('The backup is now the master'); if (ed.src !== 'gh') return edSource('gh'); }).catch(function (e) { if (e.kind === 'moved') e = ghErr('other', 'Another device saved at the same moment. Nothing was replaced. Try again.'); ghFail(e); });
+    }).then(ghMove).then(function () { gh.has = true; rs.b = null; gh.list = null; gh.tidy = null; return idbPut({ 'gh/up': {} }); }).then(function () { return ed.src === 'gh' ? ghPull(ghSay) : null; }).then(function () { ghEnd(true); toast('The backup is now the master'); if (more) return rsTake(R.A, tr, plan); if (ed.src !== 'gh') return edSource('gh'); }).catch(function (e) { if (e.kind === 'moved') e = ghErr('other', 'Another device saved at the same moment. Nothing was replaced. Try again.'); ghFail(e); });
 }
 function rsWire() {
   var i = document.createElement('input'); i.type = 'file'; i.id = 'rsPick'; i.accept = '.gpkg'; i.hidden = true; i.setAttribute('aria-label', 'Backup file'); document.body.appendChild(i); i.addEventListener('change', function () { var f = i.files[0]; i.value = ''; rsPick(f); });
@@ -7332,8 +7324,8 @@ function edFiles(bad) {
   var el = $('edCard'), ks = Object.keys(ED_LAYERS), n = 0; ks.forEach(function (k) { n += edEntries(ed.logs[k]).length; }); el.hidden = false; ed.files = true;
   var html = function (when) {
     el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div>' + (bad || []).map(function (x) { return '<p class="sm rv-no">' + esc(x) + '</p>'; }).join('') + (ed.layer === 'Geocaches_Found' ? edImpHtml() : '') + liHtml() + tyHtml() +
-      '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('')+ '</ul>' + gpHtml() + rsHtml() + ghHtml() + (ed.src === 'gh' ? '<p class="sm" style="margin-top:8px">' + (ghMaster() ? 'Everything you save here goes to the master on GitHub. A monthly Back up everything keeps a copy on your computer.' : 'You are working on the GitHub copy. Your layers in Pro are not changed by anything you save here.') + '</p>' :
-      ghCfg() || !Object.keys(ed.whole).length ? '<p class="sm" style="margin-top:8px">Connect to GitHub above to open your data. Nothing you do here is saved until then.</p>' : '<p class="sm" style="margin-top:8px">In Pro, run Export_For_App.py, then load all the files in the folder it makes. Files from Features To JSON (Output to GeoJSON, Project to WGS_1984) work for editing too, but have no field types for a backup. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p>') + '<p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p>' + (ed.src === 'gh' ? '<p class="sm"><b>County taps from a phone:</b> load its county_changes CSV here.</p><p class="sm"><b>Manual checks:</b> load your Manual_Checks CSV here. Breweries then has a To check tab. If you load google_answers.jsonl after it (type %APPDATA%\\Geocations in the file window), Use Google\'s place can also move the point. Your place in it stays in this browser.' + (ck.rows.length ? ' <button class="link" type="button" data-ed="cktab">Open the list</button>' : '') + '</p>' : '') + '<p class="sm" id="edBusy">' + esc(gh.note) + '</p>' +
+      (function (l) { return l ? '<ul class="rv-near">' + l + '</ul>' : ''; })(ks.map(function (k, i) { var m = edPending(k); return ed.src === 'gh' && !m ? '' : '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (ed.src === 'gh' ? '' : (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · ' : '')) + (m ? '<b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('')) + gpHtml() + rsHtml() + ghHtml() + (ed.src === 'gh' ? '<p class="sm" style="margin-top:8px">' + (ghMaster() ? 'Everything you save here goes to the master on GitHub. A monthly Back up everything keeps a copy on your computer.' : 'You are working on the GitHub copy. Your layers in Pro are not changed by anything you save here.') + '</p>' :
+      ghCfg() || !Object.keys(ed.whole).length ? '<p class="sm" style="margin-top:8px">Connect to GitHub above to open your data. Nothing you do here is saved until then.</p>' : '<p class="sm" style="margin-top:8px">In Pro, run Export_For_App.py, then load all the files in the folder it makes. Files from Features To JSON (Output to GeoJSON, Project to WGS_1984) work for editing too, but have no field types for a backup. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p>') + '<p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p>' + (ed.src === 'gh' ? '<p class="sm"><b>Manual checks:</b> load your Manual_Checks CSV here. Breweries then has a To check tab. If you load google_answers.jsonl after it (type %APPDATA%\\Geocations in the file window), Use Google\'s place can also move the point. Your place in it stays in this browser.' + (ck.rows.length ? ' <button class="link" type="button" data-ed="cktab">Open the list</button>' : '') + '</p>' : '') + '<p class="sm" id="edBusy">' + esc(gh.note) + '</p>' +
       '<div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">' + (ed.src === 'gh' ? 'Load a CSV' : 'Load files') + '</button>' + (n && ed.src !== 'gh' ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
   };
   Promise.all(ks.map(function (k) { return ed.src === 'gh' ? (ed.whole[k] || {}).when : k === ed.layer ? ed.when : idbGet('edit:' + k + ':when'); })).then(function (w) { if (ed.files) html(w); }, function () { html([]); });
@@ -7480,7 +7472,7 @@ function edWire() {
     if (t.id === 'edQ') { ed.q = t.value; ed.pick = {}; $('edBody').scrollTop = 0; edFilter(); edHead(); edDots(); edShow(ed.view[0] || null, true); }
     else if (t.id === 'edBv' || t.id === 'edBa') { ed.bulk[t.id === 'edBv' ? 'v' : 'a'] = t.value; edBulkShow(); }
   });
-  window.addEventListener('resize', function () { if (ed.open) edBody(); });
+  window.addEventListener('resize', function () { refreshChrome(); if (ed.open) edBody(); });
   document.addEventListener('keydown', function (ev) {
     if (!ed.open || !el.offsetWidth || ed.busy) return;
     var t = ev.target, k = ev.key, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox');
@@ -7515,11 +7507,24 @@ function start2(data) {
   if (nOld) { store.set('edits', edits); store.set('editsOld', Object.assign(store.get('editsOld', {}), old)); setTimeout(function () { toast(nOld + (nOld === 1 ? ' county' : ' counties') + ' marked earlier on this device now ' + (nOld === 1 ? 'shows' : 'show') + ' as Found, as in your data'); }, 3500); }
   setMode(mode); buildMap(); scInit(); if (location.hostname === 'localhost') window.__tpm = { map: map, D: D, scCompact: scCompact, scDraw: scDraw, evPlan: evPlan, evAutoPlan: evAutoPlan }; refreshChrome(); $('loading').hidden = true;
   var flash = store.get('flash', null); if (flash) { store.set('flash', null); toast(flash); }
-  ghStart(); tsStart();
+  ghStart(); tsStart(); mkStart();
   if (!IN_PREVIEW && !D.counties.length && !D.caches.length && !D.route.length && !D.hist.hfound.length) showWelcome();
 }
+/* ---- Android's Back button closes the open panel instead of leaving the app ----
+   The browser's history always holds one step for each open panel, so Back takes the top one away. */
+var bk = { n: 0, wait: false };
+function bkOpen() { return [$('itin').hidden ? 0 : closeItin, !$('selbar').hidden ? endSelect : 0, !$('toolbar').hidden ? endTool : 0, sheet.classList.contains('open') ? closeSheet : 0].filter(Boolean); }
+function bkSync() {
+  if (bk.wait) return; var want = bkOpen().length; if (want > bk.n) { while (bk.n < want) history.pushState({ gp: ++bk.n }, ''); }
+  else if (want < bk.n) { bk.wait = true; history.go(want - bk.n); setTimeout(function () { if (bk.wait) { bk.wait = false; bk.n = (history.state && history.state.gp) || 0; } }, 1500); }
+}
+function bkWire() {
+  if (IN_PREVIEW || !/Android/.test(navigator.userAgent)) return; bk.n = (history.state && history.state.gp) || 0;
+  window.addEventListener('popstate', function (ev) { bk.n = (ev.state && ev.state.gp) || 0; if (bk.wait) bk.wait = false; else { var o = bkOpen(); while (o.length > bk.n) o.pop()(); } bkSync(); });
+  var w = new MutationObserver(bkSync); [sheet, $('itin'), $('selbar'), $('toolbar')].forEach(function (e) { w.observe(e, { attributes: true, attributeFilter: ['class', 'hidden'] }); }); bkSync();
+}
 function boot() {
-  wire(); rvWire(); edWire();
+  wire(); rvWire(); edWire(); bkWire();
   $('filePick').addEventListener('change', function (ev) { var f = ev.target.files && ev.target.files[0]; ev.target.value = ''; importFile(f); });
   $('planPick').addEventListener('change', function (ev) { var f = ev.target.files && ev.target.files[0]; ev.target.value = ''; importPlanFile(f); });
   if (!window.L) { $('loadingMsg').textContent = 'The map library did not load. Check your connection and reload.'; return; }
