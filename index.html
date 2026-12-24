@@ -1191,13 +1191,18 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
 .ed-form .wide { grid-column: span 2; }
 .ed-form label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 .ed-form input, .ed-form select, .ed-bv input, .ed-bv select { width: 100%; }
-.review .ed-form input[type=date], .review .ed-bv input[type=date] { font: inherit; box-sizing: border-box; height: 34px; color: var(--fg); background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.review .ed-form input[type=date], .review .ed-bv input[type=date], .review .ed-form input[type=datetime-local], .review .ed-bv input[type=datetime-local] { font: inherit; box-sizing: border-box; height: 34px; color: var(--fg); background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 0 8px; }
 .ed-bv { flex: 1; min-width: 160px; }
 .review .ed-form .mod input, .review .ed-form .mod select { border-color: var(--itin); }
 .review .ed-form input.ed-bad { border-color: var(--warn); }
 .ed-was { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; } .review .ed-was .link { font-size: 12px; }
 .ed-pin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: #d32f2f; box-shadow: 0 0 0 2px #d32f2f, 0 2px 8px rgba(0,0,0,.5); cursor: move; }
 .review p.sm { color: var(--muted); font-size: 13px; margin: 4px 0 0; } .review p.sm.rv-no { color: var(--warn); }
+.ed-gone span { text-decoration: line-through; color: var(--muted); }
+.ed-form .full { grid-column: 1 / -1; }
+.review .ed-form textarea { margin: 0; min-height: 52px; font: inherit; box-sizing: border-box; border: 1.5px solid var(--line); background: var(--panel); }
+.review .ed-form .mod textarea { border-color: var(--itin); }
+.rv-top h2 select { font-size: 17px; font-weight: 700; max-width: 100%; }
 </style>
 
 <div id="app">
@@ -1248,7 +1253,7 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
   <section class="review" id="review" hidden aria-label="Review new breweries"></section>
   <section class="sheet" id="sheet" aria-live="polite"></section>
   <input type="file" id="filePick" hidden aria-label="Data file">
-  <input type="file" id="edPick" accept=".geojson,.json" hidden aria-label="Layer export">
+  <input type="file" id="edPick" multiple accept=".geojson,.json" hidden aria-label="Layer export">
   <input type="file" id="rvPick" multiple accept=".geojson,.json,.csv" hidden aria-label="Candidate files">
   <input type="file" id="planPick" hidden aria-label="Caches or lab stops file">
   <div class="toast" id="toast" hidden></div>
@@ -1364,7 +1369,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '19.5 trial 3';     // keep in step with the cache name in sw.js
+var APP_VERSION = '19.5 trial 4';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -4944,7 +4949,7 @@ function rvLoadFiles(files) {
         var by = {}; g.rows.forEach(function (r) { by[r.k] = r; });
         Object.keys(rv.dec).forEach(function (k) { var d = rv.dec[k], r = by[k]; if (d.done && (!r || r.a === d.a || (d.a === 2 && r.a === 0 && /^Used to update Breweries #/.test(r.no || '')))) delete rv.dec[k]; });
         put.reviewDec = rv.dec; msg.push(g.rows.length.toLocaleString() + ' candidates');
-      } else { rv.brews = g.rows; put.reviewBrews = g.rows; edTake(j); msg.push(g.rows.length.toLocaleString() + ' breweries'); }
+      } else { rv.brews = g.rows; put.reviewBrews = g.rows; edTake(j, 'Breweries').catch(function () {}); msg.push(g.rows.length.toLocaleString() + ' breweries'); }
     });
     if (tri.length) {
       if (!rv.rows.length) throw new Error('Load New_Brewery_Candidates before the triage CSV');
@@ -5043,11 +5048,16 @@ function rvWire() {
   }, true);
 }
 /* ======== data editor (computers only) ========
-   Works on a layer exported from Pro. Every change is kept as one field of one row, and goes back to Pro as a CSV that
-   Apply_Data_Edits.py applies. To make another layer editable, add it to ED_LAYERS; the rest is shared. */
+   Works on layers exported from Pro. Every change is kept as one field of one row, and goes back to Pro as a CSV that
+   Apply_Data_Edits.py applies. Each layer's fields, filters and rules are in ED_LAYERS; everything else is shared. */
+var ED_ST = { '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', 10: 'DE', 11: 'DC', 12: 'FL', 13: 'GA', 15: 'HI', 16: 'ID', 17: 'IL', 18: 'IN', 19: 'IA', 20: 'KS', 21: 'KY', 22: 'LA', 23: 'ME', 24: 'MD', 25: 'MA', 26: 'MI', 27: 'MN', 28: 'MS', 29: 'MO', 30: 'MT', 31: 'NE', 32: 'NV', 33: 'NH', 34: 'NJ', 35: 'NM', 36: 'NY', 37: 'NC', 38: 'ND', 39: 'OH', 40: 'OK', 41: 'OR', 42: 'PA', 44: 'RI', 45: 'SC', 46: 'SD', 47: 'TN', 48: 'TX', 49: 'UT', 50: 'VT', 51: 'VA', 53: 'WA', 54: 'WV', 55: 'WI', 56: 'WY', 60: 'AS', 66: 'GU', 69: 'MP', 72: 'PR', 78: 'VI' };
+var ED_PR = { 10: 'NL', 11: 'PE', 12: 'NS', 13: 'NB', 24: 'QC', 35: 'ON', 46: 'MB', 47: 'SK', 48: 'AB', 59: 'BC', 60: 'YT', 61: 'NT', 62: 'NU' };
+var ED_WEB = { f: 'URL', l: 'Web page', t: 'link', n: 500, wide: 1 };
+var ED_COUNTY = { f: 'GEOCACHE', l: 'Geocache status', t: 'code', of: { 0: 'Hidden', 1: 'Found', 2: 'Not Found' }, wide: 1, lock: function (r) { return r.p.GEOCACHE == null ? 'Left blank on purpose: Connecticut\'s planning regions replaced this county' : ''; } };
+function edCountyColor(v) { var g = v('GEOCACHE'); return g === 1 ? '#3f9b2f' : g === 2 ? '#d9534f' : '#8a938d'; }
 var ED_LAYERS = {
   Breweries: {
-    name: 'Name', cols: ['City', 'State', 'Brewery_Type', 'UT_RATING', 'Status'], place: ['City', 'State'],
+    label: 'Breweries', one: 'brewery', geom: 'point', move: 1, add: 1, name: 'Name', cols: ['City', 'State', 'Brewery_Type', 'UT_RATING', 'Status'], w: [1.1, 44, 0.8, 48, 1], extra: 'NOTES', find: ['City', 'State', 'Address'],
     is: function (P) { return 'Name' in P && 'Brewery_Type' in P && 'VISITED' in P && !('FOUND_BY' in P) && !('ADD_' in P); },
     fields: [
       { f: 'Name', t: 'text', n: 255, req: 1, wide: 1, tidy: 1 },
@@ -5060,44 +5070,116 @@ var ED_LAYERS = {
       { f: 'GMAPS_LINK', l: 'Google link', t: 'link', n: 500, wide: 1, ok: rvGmOk, bad: 'That is not a Google Maps link' },
       { f: 'UT_LINK', l: 'Untappd link', t: 'link', n: 500, wide: 1, ok: rvUtOk, bad: 'That is not an untappd.com link' },
       { f: 'Website', t: 'link', n: 255, wide: 1 }, { f: 'NOTES', l: 'Notes', t: 'text', n: 500, wide: 1 }],
+    fresh: { VISITED: 0, WANT: 0, Status: 0, Country: 'United States' }, stay: 'To take a brewery out for good, use Exclude Breweries in Pro, so no tool offers it again.',
     // what Pro should record along with a change, so the tools treat it as yours
-    also: { SHAPE: function () { return { LOC_FROM: 'Breweries visited' }; }, Status: function () { return { STATUS_DATE: isoToday() }; }, UT_RATING: function (v) { return { UT_CHECKED: v == null ? '' : isoToday() }; }, Brewery_Type: function () { return { TYPE_FROM: 'By hand' }; } },
+    also: { _ROW: function () { return { SOURCE: 'Added by hand' }; }, SHAPE: function () { return { LOC_FROM: 'Breweries visited' }; }, Status: function () { return { STATUS_DATE: isoToday() }; }, UT_RATING: function (v) { return { UT_CHECKED: v == null ? '' : isoToday() }; }, Brewery_Type: function () { return { TYPE_FROM: 'By hand' }; } },
     links: { G: ['Google', 'GMAPS_LINK'], U: ['Untappd', 'UT_LINK'], W: ['Website', 'Website'] },
     color: function (v) { return v('VISITED') === 1 ? '#1f8a3a' : v('Status') === 0 ? '#b85a0a' : v('Status') === 2 ? '#e0a43a' : '#8a8a8a'; },
+    eg: "State = 'OH' AND Status = 4",
     presets: [['Not found on Google', 'Status = 4'], ['Temporarily closed', 'Status = 2'], ['Permanently closed', 'Status = 1'], ['Want to Go', 'WANT = 1'], ['Visited', 'VISITED = 1'], ['Not rated, still to visit', 'UT_RATING IS NULL AND VISITED = 0 AND Status = 0'], ['Type guessed from the name', "TYPE_FROM = 'name guess'"], ['Google link not checked by hand', "GMAPS_LINK NOT LIKE '%goo.gl%'"], ['Name breaks a naming rule', "Name LIKE '%.%' OR Name LIKE '%Company%' OR Name LIKE '% LLC%' OR Name LIKE '% Inc%' OR Name LIKE '% Ltd%'"], ['No state', 'State IS NULL']]
+  },
+  Guster_Venues: {
+    label: 'Guster venues', one: 'venue', geom: 'point', move: 1, add: 1, del: 1, name: 'Name', cols: ['City', 'State', 'Concert_Date'], w: [1.2, 48, 88], extra: 'Comment', find: ['City', 'State', 'Address', 'Comment'],
+    is: function (P) { return 'Concert_Date' in P; },
+    fields: [{ f: 'Name', t: 'text', n: 255, req: 1, wide: 1 }, { f: 'Concert_Date', l: 'Concert date', t: 'date' }, { f: 'ZipCode', l: 'Zip code', t: 'text', n: 20 }, { f: 'Address', t: 'text', n: 255, wide: 1 }, { f: 'City', t: 'text', n: 100 }, { f: 'State', t: 'text', n: 50 }, { f: 'Country', t: 'text', n: 50 },
+      { f: 'google_maps_url', l: 'Google link', t: 'link', n: 500, wide: 1, ok: rvGmOk, bad: 'That is not a Google Maps link' }, { f: 'Comment', t: 'text', n: 255, wide: 1 }],
+    fresh: { Country: 'United States' }, also: {}, links: { G: ['Google', 'google_maps_url'] }, color: function () { return '#d32f2f'; }, eg: "Concert_Date >= DATE '2020-01-01'",
+    presets: [['More than one concert', "Comment LIKE '%Additional%'"], ['Since 2020', "Concert_Date >= DATE '2020-01-01'"]]
+  },
+  Hikes_Completed: {
+    label: 'Hikes completed', one: 'hike', geom: 'point', move: 1, add: 1, del: 1, name: 'NAME', cols: ['TRAIL_LEN', 'TRAIL_TYP', 'AT_RATING'], w: [64, 1, 64], extra: 'URL', find: ['URL'],
+    is: function (P) { return 'TRAIL_LEN' in P && 'AT_RATING' in P && !('STOP_TYPE' in P); },
+    fields: [{ f: 'NAME', l: 'Name', t: 'text', n: 255, req: 1, wide: 1 }, { f: 'TRAIL_LEN', l: 'Miles', t: 'num', min: 0, max: 500 }, { f: 'TRAIL_TYP', l: 'Trail type', t: 'code', of: { 0: 'Loop', 1: 'Out and back', 2: 'Point to point' } }, { f: 'AT_RATING', l: 'AllTrails', t: 'num', min: 0, max: 5 }, { f: 'VISIT_DATE', l: 'Hiked', t: 'date' }, ED_WEB],
+    fresh: {}, also: {}, links: { W: ['Web page', 'URL'] }, color: function () { return '#23913a'; }, eg: 'TRAIL_LEN > 5 AND AT_RATING >= 4.7',
+    presets: [['No name', 'NAME IS NULL'], ['5 miles or more', 'TRAIL_LEN >= 5'], ['Rated 4.8 and up', 'AT_RATING >= 4.8'], ['No web page', 'URL IS NULL']]
+  },
+  Parks_Gardens: {
+    label: 'Parks and gardens', one: 'park', geom: 'point', move: 1, add: 1, del: 1, name: 'NAME', cols: ['G_RATING'], w: [64], extra: 'URL', find: ['URL'],
+    is: function (P) { return 'G_RATING' in P && 'NAME' in P && !('STOP_TYPE' in P) && !('AT_RATING' in P); },
+    fields: [{ f: 'NAME', l: 'Name', t: 'text', n: 255, req: 1, wide: 1 }, { f: 'G_RATING', l: 'Google rating', t: 'num', min: 0, max: 5 }, { f: 'VISIT_DATE', l: 'Visited', t: 'date' }, ED_WEB],
+    fresh: {}, also: {}, links: { G: ['Google', 'URL'] }, color: function () { return '#1f8a3a'; }, eg: 'G_RATING >= 4.8', presets: [['Rated 4.8 and up', 'G_RATING >= 4.8'], ['Not rated', 'G_RATING IS NULL']]
+  },
+  Geocaches_Found: {
+    label: 'Geocaches found', one: 'geocache', geom: 'point', move: 1, name: 'name', cols: ['code', 'type', 'state', 'myFoundDate2'], w: [70, 1.1, 0.9, 118], extra: 'myNote', find: ['code', 'state', 'owner', 'myNote'],
+    is: function (P) { return 'code' in P && 'myFoundDate2' in P; },
+    fields: [{ f: 'name', l: 'Name', t: 'text', n: 255, req: 1, wide: 1 }, { f: 'myFoundDate2', l: 'Found', t: 'time' }, { f: 'isFavoritedByUser', l: 'My favorite', t: 'yes' }, { f: 'type', l: 'Type', t: 'text', n: 50, list: 1 }, { f: 'container', l: 'Size', t: 'text', n: 50, list: 1 }, { f: 'difficulty', l: 'Difficulty', t: 'num', min: 1, max: 5 }, { f: 'terrain', l: 'Terrain', t: 'num', min: 1, max: 5 },
+      { f: 'state', l: 'State', t: 'text', n: 100, list: 1 }, { f: 'country', l: 'Country', t: 'text', n: 100, list: 1 }, { f: 'archived', l: 'Archived', t: 'yes' }, { f: 'favoritePoints', l: 'Favorite points', t: 'num', min: 0, max: 100000, whole: 1 }, { f: 'myNote', l: 'My note', t: 'text', wide: 2 }, { f: 'encodedHints', l: 'Hint', t: 'text', wide: 2 }],
+    stay: 'New finds come in with Close Out Trip in Pro.',
+    // the layer keeps the found time and the coordinates twice, so both copies stay in step
+    also: { SHAPE: function (v) { return { latitude: v[1].toFixed(6), longitude: v[0].toFixed(6) }; }, myFoundDate2: function (v) { return { myFoundDate: v ? edOldTime(v) : '' }; } },
+    links: { W: ['Cache page', 'url'] }, color: function (v) { return v('archived') === 1 ? '#8a938d' : '#d99a00'; }, eg: "type = 'Virtual Cache' AND state = 'Ohio'",
+    presets: [['My favorites', 'isFavoritedByUser = 1'], ['Archived', 'archived = 1'], ['Corrected coordinates', 'correctedLatitude IS NOT NULL'], ['No state', "state IS NULL OR state = 'None'"], ['Difficulty 5 or terrain 5', 'difficulty = 5 OR terrain = 5'], ['Found this year', "myFoundDate2 >= DATE '" + new Date().getFullYear() + "-01-01'"], ['Virtual, Earth and Webcam', "type IN ('Virtual Cache', 'Earthcache', 'Webcam Cache')"]]
+  },
+  Routes: {
+    label: 'Routes', one: 'route', geom: 'line', tol: 0.0003, del: 1, name: 'TRIP', cols: ['DATE', 'DISTANCE'], w: [88, 64], extra: 'NOTES', find: ['NOTES'],
+    is: function (P) { return 'TRIP' in P && 'RT_TYPE' in P; },
+    fields: [{ f: 'TRIP', l: 'Trip', t: 'text', n: 100, req: 1, wide: 1, list: 1 }, { f: 'DATE', l: 'Date', t: 'date' }, { f: 'DISTANCE', l: 'Miles', t: 'num', min: 0, max: 20000 }, { f: 'NOTES', l: 'Notes', t: 'text', n: 255, wide: 2 }],
+    stay: 'Lines are not reshaped here. New ones come from GPS tracks with Close Out Trip in Pro.', also: {}, links: {}, color: function (v) { return edTripColor(v('TRIP')); }, eg: "TRIP = 'Montana' AND DATE IS NULL",
+    presets: [['No date', 'DATE IS NULL'], ['Made from GPS tracks', "NOTES LIKE 'GPS track%'"], ['500 miles or more', 'DISTANCE >= 500']]
+  },
+  Geocache_Counties: {
+    label: 'US counties', one: 'county', geom: 'area', tol: 0.004, name: 'NAME', title: function (r) { return r.p.NAMELSAD || r.p.NAME; }, cols: ['State', 'GEOCACHE'], w: [48, 1], extra: 'GEOID', find: ['State', 'GEOID', 'NAMELSAD'],
+    is: function (P) { return 'STATEFP' in P && 'GEOCACHE' in P; }, plus: function (p) { p.State = ED_ST[p.STATEFP] || null; },
+    fields: [ED_COUNTY], stay: 'Only the geocache status is edited here; the outlines are the Census Bureau\'s.', also: {}, links: {}, color: edCountyColor, eg: "State = 'MO' AND GEOCACHE = 0",
+    presets: [['Found', 'GEOCACHE = 1'], ['Not Found', 'GEOCACHE = 2'], ['Hidden', 'GEOCACHE = 0']]
+  },
+  Geocache_Counties_Canada: {
+    label: 'Canadian counties', one: 'county', geom: 'area', tol: 0.006, name: 'CDNAME', cols: ['Province', 'GEOCACHE'], w: [64, 1], extra: 'CDUID', find: ['Province', 'CDUID'],
+    is: function (P) { return 'CDUID' in P && 'GEOCACHE' in P; }, plus: function (p) { p.Province = ED_PR[p.PRUID] || null; },
+    fields: [ED_COUNTY], stay: 'Only the geocache status is edited here; the outlines are Statistics Canada\'s.', also: {}, links: {}, color: edCountyColor, eg: "Province = 'ON' AND GEOCACHE = 0",
+    presets: [['Found', 'GEOCACHE = 1'], ['Not Found', 'GEOCACHE = 2'], ['Hidden', 'GEOCACHE = 0']]
   }
 };
-var ed = { open: false, loaded: null, layer: 'Breweries', rows: [], by: {}, when: null, log: {}, sql: '', q: '', tab: 'all', sort: null, dir: 1, extra: 'NOTES', view: [], cur: null, pick: {}, undo: [], mv: null, files: false, last: null, g: null, bulk: null };
+function edOldTime(v) { var h = +v.slice(11, 13), z = v.slice(14, 16); return +v.slice(5, 7) + '/' + +v.slice(8, 10) + '/' + v.slice(2, 4) + ', ' + (h % 12 || 12) + ':' + z + '\u202f' + (h < 12 ? 'AM' : 'PM'); }   // as iCaching writes it
+var edTrips = {};
+function edTripColor(t) { if (!edTrips[t]) edTrips[t] = TRIP_COLORS[Object.keys(edTrips).length % TRIP_COLORS.length]; return edTrips[t]; }
+function edFresh() { return { rows: [], by: {}, when: null, loaded: null, sql: '', q: '', tab: 'all', sort: null, dir: 1, extra: null, view: [], cur: null, pick: {}, undo: [], last: null, bulk: null, err: '' }; }
+var ed = edFresh(), edShelf = {};                                 // edShelf: the layers not on screen just now
+ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.g = null; ed.logs = null; ed.log = {};
+function edSwitch(k) {                                            // bring another layer on screen; each keeps its own filter, selection and undo
+  if (k === ed.layer) return; edMoveEnd(); var keep = {}, f = edFresh(); Object.keys(f).forEach(function (x) { keep[x] = ed[x]; });
+  edShelf[ed.layer] = keep; Object.assign(ed, edShelf[k] || f); delete edShelf[k]; ed.layer = k; ed.log = ed.logs ? ed.logs[k] : {}; store.set('edLayer', k);
+}
 function edL() { return ED_LAYERS[ed.layer]; }
 function edF(f) { return edL().fields.filter(function (x) { return x.f === f; })[0]; }
+function edTitle(r) { var L = edL(), t = L.title ? L.title(r) : edVal(r, L.name); return t || (r.o < 0 ? 'New ' + L.one : '(no name)'); }
+function edId(r) { return r.o < 0 ? 'new' : '#' + r.o; }
+function edGone(r) { return edVal(r, '_ROW') === 'DELETE'; }
 function edHas(f) { return ed.rows.length && f in ed.rows[0].p; }
 function edNil(v) { return v == null || v === ''; }
 function edSame(a, b) {
   if (edNil(a) || edNil(b)) return edNil(a) && edNil(b);
   if (Array.isArray(a)) return Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
-  if (typeof a !== typeof b && /^\d{4}-\d\d-\d\d$/.test(typeof a === 'string' ? a : b)) return edDay(a) === edDay(b);
+  if (typeof a !== typeof b) { var ds = typeof a === 'string' ? a : b, dn = ds === a ? b : a; if (typeof dn === 'number' && /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(ds)) return new Date(dn).toISOString().slice(0, ds.length) === ds; }
   return typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
 }
 function edRaw(r, f) { return f === 'SHAPE' ? (r.x == null ? null : [r.x, r.y]) : r.p[f] === undefined ? null : r.p[f]; }
 function edVal(r, f) { var e = ed.log[r.o] && ed.log[r.o][f]; return e ? e.v : edRaw(r, f); }
-function edDay(v) { return typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : v || ''; }           // Pro exports dates as milliseconds
-function edIsDate(f) { return /_DATE$|_CHECKED$|^EXCLUDED$|_ON$/.test(f); }
+function edDay(v) { return typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : (v || '').slice(0, 10); }           // Pro exports dates as milliseconds
+function edTime(v) { return typeof v === 'number' ? new Date(v).toISOString().slice(0, 16) : v || ''; }
+function edIsDate(f) { var F = edF(f); return F ? F.t === 'date' || F.t === 'time' : /(_DATE|_CHECKED|_ON)$/.test(f); }
 function edText(f, v) {
   if (edNil(v)) return '';
   var F = edF(f);
   if (f === 'SHAPE') return v[1].toFixed(6) + ', ' + v[0].toFixed(6);
   if (F && F.t === 'code') return F.of[v] || String(v);
   if (F && F.t === 'yes') return v === 1 ? 'Yes' : 'No';
+  if (F && F.t === 'time') return edTime(v).replace('T', ' ');
+  if (F && F.t === 'num') return String(Math.round(v * 100) / 100);
   return edIsDate(f) ? edDay(v) : String(v);
 }
-function edLabel(f) { var F = edF(f); return f === 'SHAPE' ? 'Location' : (F && F.l) || f; }
-function edPending() { var n = 0; Object.keys(ed.log).forEach(function (o) { for (var f in ed.log[o]) if (!ed.log[o][f].done) n++; }); return n; }
+function edLabel(f) { var F = edF(f); return f === '_ROW' ? 'Row' : f === 'SHAPE' ? 'Location' : (F && F.l) || f; }
+/* every change worth sending: [row id, field, entry]. A new row that was taken back only sends that it was taken back. */
+function edEntries(log) {
+  var out = []; Object.keys(log).forEach(function (o) { var G = log[o], off = o < 0 && !(G._ROW && G._ROW.v === 'NEW'); Object.keys(G).forEach(function (f) { if ((off || (G._ROW && G._ROW.v === 'DELETE')) && f !== '_ROW') return; out.push([o, f, G[f]]); }); }); return out;
+}
+function edPending(k) { var n = 0; (k ? [k] : Object.keys(ED_LAYERS)).forEach(function (l) { if (ed.logs) edEntries(ed.logs[l]).forEach(function (x) { if (!x[2].done) n++; }); }); return n; }
 function edKeep() { var k = {}; k['edit:' + ed.layer + ':log'] = ed.log; idbPut(k).catch(function () { toast('This browser is not keeping your edits. Save the CSV before closing.'); }); }
 function edPut(r, f, v) {                                         // h = values already saved in a file for Pro, oldest first
   var L = ed.log[r.o] || {}, old = L[f], h = old ? old.h : [], w = edRaw(r, f), last = h.length ? h[h.length - 1] : w;
   if (edNil(v)) v = null;
   if (edSame(v, last) && !h.length) delete L[f];
-  else L[f] = { w: w, v: v, h: h, t: new Date().toISOString(), done: edSame(v, last), nm: r.p[edL().name] };
+  else L[f] = { w: w, v: v, h: h, t: new Date().toISOString(), done: edSame(v, last), nm: r.p[edL().name] || '' };
   if (Object.keys(L).length) ed.log[r.o] = L; else delete ed.log[r.o];
 }
 function edDo(list, what) {                                       // list of [row, field, value]; one undo step
@@ -5108,7 +5190,7 @@ function edDo(list, what) {                                       // list of [ro
 function edUndo() {
   var u = ed.undo.pop(); if (!u) { toast('Nothing to undo'); return; }
   u.b.forEach(function (x) { if (ed.by[x[0]]) edPut(ed.by[x[0]], x[1], x[2]); }); edKeep();
-  edMoveEnd(); edRefresh(); edShow(u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur, true); toast('Undone: ' + u.what);
+  edMoveEnd(); edRefresh(); var r = u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur; edShow(r && r.o < 0 && edVal(r, '_ROW') !== 'NEW' ? ed.view[0] || null : r, true); toast('Undone: ' + u.what);
 }
 /* ---- the filter: the SQL you would type in Select By Attributes ---- */
 function edSql(src) {
@@ -5153,8 +5235,9 @@ function edFilter() {
   try { run = edSql(ed.sql); } catch (e) { ed.err = e.message; }
   try {
     ed.view = ed.err ? [] : ed.rows.filter(function (r) {
+      if (r.o < 0 && edVal(r, '_ROW') !== 'NEW') return false;
       if (ed.tab === 'mod' && !ed.log[r.o]) return false;
-      if (q && ('#' + r.o + ' ' + [L.name].concat(L.place, ['Address']).map(function (f) { return edVal(r, f) || ''; }).join(' ')).toLowerCase().indexOf(q) < 0) return false;
+      if (q && ('#' + r.o + ' ' + [L.name].concat(L.find).map(function (f) { return edVal(r, f) || ''; }).join(' ')).toLowerCase().indexOf(q) < 0) return false;
       return !run || run(r) === true;
     });
   } catch (e) { ed.err = e.message; ed.view = []; }
@@ -5162,20 +5245,20 @@ function edFilter() {
   ed.view.forEach(function (r) { var v = edVal(r, s); r._s = edNil(v) ? null : typeof v === 'number' ? v : String(v).toLowerCase(); });
   ed.view.sort(function (a, b) { return a._s === b._s ? a.o - b.o : a._s == null ? 1 : b._s == null ? -1 : (a._s < b._s ? -1 : 1) * ed.dir; });     // blanks last
 }
-function edCols() { return [edL().name].concat(edL().cols, [ed.extra]); }
-function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) minmax(0,1.1fr) 44px minmax(0,.8fr) 48px minmax(0,1fr) minmax(0,1.2fr)'; }
+function edCols() { return [edL().name].concat(edL().cols, [ed.extra || edL().extra]); }
+function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + ' minmax(0,1.2fr)'; }
 function edTop() {
-  var n = edPending(), mod = Object.keys(ed.log).filter(function (o) { return ed.by[o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
-  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + (ls.length > 1 ? '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { return '<option' + (k === ed.layer ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' : ed.layer) + '</h2><button class="btn" type="button" data-ed="files">Files</button><button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' +
-    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + ed.rows.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button></div>' +
-    '<input type="search" id="edQ" placeholder="Name, city, street or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
-    '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. State = \'OH\' AND Status = 4" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '</div><p class="sm rv-no" id="edErr"></p>';
+  var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
+  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button><button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' +
+    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button></div>' +
+    '<input type="search" id="edQ" placeholder="Search, or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
+    '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '</div><p class="sm rv-no" id="edErr"></p>';
   edNote();
 }
 function edNote() { var e = $('edErr'); if (e) { e.textContent = ed.err || ''; e.hidden = !ed.err; } }
 function edHead() {
   var n = ed.view.length, on = n && ed.view.every(function (r) { return ed.pick[r.o]; }), s = ed.sort || edL().name;
-  var all = ed.rows[0] ? Object.keys(ed.rows[0].p).filter(function (f) { return f !== 'OBJECTID' && f !== edL().name && edL().cols.indexOf(f) < 0; }) : [ed.extra];
+  var all = ed.rows[0] ? Object.keys(ed.rows[0].p).filter(function (f) { return f !== 'OBJECTID' && f !== edL().name && edL().cols.indexOf(f) < 0; }) : [ed.extra || edL().extra];
   $('edHd').setAttribute('style', edGrid());
   $('edHd').innerHTML = '<input type="checkbox" id="edAll" aria-label="Select all ' + n + ' rows shown"' + (on ? ' checked' : '') + '>' + edCols().map(function (f, i) {
     if (i === edCols().length - 1) return '<select id="edX" aria-label="Column to show">' + all.map(function (k) { return '<option value="' + k + '"' + (k === f ? ' selected' : '') + '>' + esc(edLabel(k)) + '</option>'; }).join('') + '</select>';
@@ -5187,27 +5270,29 @@ function edBody() {
   if (!ed.view.length) { el.innerHTML = '<div class="rv-empty">' + (!ed.rows.length ? '' : ed.err ? 'Fix the filter above to see rows.' : 'Nothing matches.') + '</div>'; return; }
   var a = Math.max(0, Math.floor(el.scrollTop / RV_H) - 6), z = Math.min(ed.view.length, a + Math.ceil(el.clientHeight / RV_H) + 12), h = '<div style="height:' + ed.view.length * RV_H + 'px"></div>', cols = edCols(), g = edGrid();
   for (var i = a; i < z; i++) {
-    var r = ed.view[i], L = ed.log[r.o] || {};
-    h += '<div class="rv-row' + (r === ed.cur ? ' cur' : '') + '" data-ro="' + r.o + '" style="' + g + ';top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select row ' + r.o + '"' + (ed.pick[r.o] ? ' checked' : '') + '>' + cols.map(function (f, j) { var t = edText(f, edVal(r, f)); return '<span title="' + esc(t) + '"' + (L[f] ? ' class="ed-mod"' : '') + '>' + (!j && L.SHAPE ? '<b class="ed-mod" title="Moved">⌖ </b>' : '') + esc(t) + '</span>'; }).join('') + '</div>';
+    var r = ed.view[i], L = ed.log[r.o] || {}, gone = edGone(r);
+    h += '<div class="rv-row' + (r === ed.cur ? ' cur' : '') + (gone ? ' ed-gone' : '') + '" data-ro="' + r.o + '" style="' + g + ';top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select row ' + r.o + '"' + (ed.pick[r.o] ? ' checked' : '') + '>' + cols.map(function (f, j) { var t = j ? edText(f, edVal(r, f)) : edTitle(r); return '<span title="' + esc(t) + '"' + (L[f] ? ' class="ed-mod"' : '') + '>' + (!j && r.o < 0 ? '<b class="ed-mod">New </b>' : '') + (!j && L.SHAPE && r.o > 0 ? '<b class="ed-mod" title="Moved">⌖ </b>' : '') + esc(t) + '</span>'; }).join('') + '</div>';
   }
   el.innerHTML = h;
 }
-function edCtl(F, v, id) {                                        // the input for one field
-  var a = 'id="' + id + '" data-f="' + F.f + '"', o = function (x, t) { return '<option value="' + esc(x) + '"' + (String(v == null ? '' : v) === String(x) ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+function edCtl(F, v, id, off) {                                   // the input for one field
+  var a = 'id="' + id + '" data-f="' + F.f + '"' + (off ? ' disabled' : '') + (F.list ? ' list="' + id + 'L"' : ''), o = function (x, t) { return '<option value="' + esc(x) + '"' + (String(v == null ? '' : v) === String(x) ? ' selected' : '') + '>' + esc(t) + '</option>'; };
   if (F.t === 'pick') return '<select ' + a + '>' + o('', 'Blank') + F.of.concat(v && F.of.indexOf(v) < 0 ? [v] : []).map(function (x) { return o(x, x); }).join('') + '</select>';
   if (F.t === 'code') return '<select ' + a + '>' + (v == null ? o('', 'Blank') : '') + Object.keys(F.of).map(function (x) { return o(x, F.of[x]); }).join('') + '</select>';
   if (F.t === 'yes') return '<select ' + a + '>' + (v == null ? o('', 'Blank') : '') + o(0, 'No') + o(1, 'Yes') + '</select>';
-  return '<input type="' + (F.t === 'date' ? 'date' : 'text') + '" ' + a + (F.n ? ' maxlength="' + F.n + '"' : '') + ' value="' + esc(F.t === 'date' ? edDay(v) : v) + '">';
+  return '<input type="' + (F.t === 'date' ? 'date' : F.t === 'time' ? 'datetime-local' : 'text') + '" ' + a + (F.n ? ' maxlength="' + F.n + '"' : '') + ' value="' + esc(F.t === 'date' ? edDay(v) : F.t === 'time' ? edTime(v) : F.t === 'num' ? edText(F.f, v) : v) + '">' + (F.list ? '<datalist id="' + id + 'L">' + edSeen(F.f).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' : '');
 }
+function edSeen(f) { var m = {}; ed.rows.forEach(function (r) { var v = edVal(r, f); if (!edNil(v)) m[v] = 1; }); return Object.keys(m).sort().slice(0, 200); }
 function edParse(F, s, r) {                                       // typed text to a value; throws with a plain message
-  s = String(s).replace(/[\r\n]+/g, ' ').trim();
+  s = String(s).replace(F.wide === 2 ? /\r\n?/g : /[\r\n]+/g, F.wide === 2 ? '\n' : ' ').trim();
   if (!s) { if (F.req) throw new Error(edLabel(F.f) + ' cannot be blank'); return null; }
   if (F.n && s.length > F.n) throw new Error(edLabel(F.f) + ' is longer than ' + F.n + ' characters');
   if (F.t === 'code' || F.t === 'yes') return +s;
-  if (F.t === 'num') { var x = Number(s); if (!isFinite(x) || x < F.min || x > F.max) throw new Error(edLabel(F.f) + ' must be a number from ' + F.min + ' to ' + F.max); return x; }
+  if (F.t === 'num') { var x = Number(s); if (!isFinite(x) || x < F.min || x > F.max) throw new Error(edLabel(F.f) + ' must be a number from ' + F.min + ' to ' + F.max); if (F.whole && x % 1) throw new Error(edLabel(F.f) + ' must be a whole number'); return x; }
   if (F.t === 'oid') { var k = Number(s.replace(/^#/, '')); if (!ed.by[k]) throw new Error('There is no row #' + s.replace(/^#/, '')); if (r && k === r.o) throw new Error('A row cannot be a duplicate of itself'); return k; }
   if (F.t === 'link' && !(F.ok ? F.ok(s) : /^https?:\/\/[^\s]+$/i.test(s))) throw new Error(F.bad || 'A link starts with http:// or https://');
   if (F.t === 'date' && !/^(1[89]|20)\d\d-\d\d-\d\d$/.test(s)) throw new Error('That is not a date');
+  if (F.t === 'time') { s = s.slice(0, 16).replace(' ', 'T'); if (!/^(1[89]|20)\d\d-\d\d-\d\dT\d\d:\d\d$/.test(s)) throw new Error('That is not a date and time'); }
   return s;
 }
 function edCard() {
@@ -5217,20 +5302,22 @@ function edCard() {
   el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
   var log = ed.log[r.o] || {}, ll = edVal(r, 'SHAPE');
   var was = function (f) { var e = log[f]; return e ? '<small class="ed-was">was ' + (esc(edText(f, e.w)) || 'blank') + ' <button class="link" type="button" data-ed="back" data-v="' + f + '">Put back</button></small>' : ''; };
-  var h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(edVal(r, L.name)) + '</h3><p class="sm">#' + r.o + (Object.keys(log).length ? ' · ' + pl(Object.keys(log).length, 'change') + (Object.keys(log).every(function (f) { return log[f].done; }) ? ', saved for Pro' : '') : '') + '</p></div>' +
+  var h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(edTitle(r)) + '</h3><p class="sm">' + (r.o < 0 ? 'New, not in Pro yet' : '#' + r.o) + (r.o > 0 && Object.keys(log).length ? ' · ' + pl(Object.keys(log).length, 'change') + (Object.keys(log).every(function (f) { return log[f].done; }) ? ', saved for Pro' : '') : '') + '</p></div>' +
     Object.keys(L.links).map(function (k) { var u = edVal(r, L.links[k][1]); return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="edL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + L.links[k][0] + '<kbd>' + k + '</kbd></a>' : ''; }).join('') + '</div>';
-  h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>'
-    : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + was('SHAPE') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
+  if (edGone(r)) { el.innerHTML = h + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be deleted from ' + esc(ed.layer) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
+  if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>'
+    : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + (r.o > 0 ? was('SHAPE') : '') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
   h += '<div class="ed-form">' + L.fields.filter(function (F) { return edHas(F.f); }).map(function (F) {
-    var v = edVal(r, F.f), t = F.tidy && v ? rvTidy(v) : v;
-    return '<div class="' + (F.wide ? 'wide' : '') + (log[F.f] ? ' mod' : '') + '"><label for="edf' + F.f + '">' + esc(edLabel(F.f)) + '</label>' + edCtl(F, v, 'edf' + F.f) + was(F.f) + (F.tidy && t !== v ? '<small class="ed-was">By your naming rules: <button class="link" type="button" data-ed="tidy" data-v="' + F.f + '">' + esc(t) + '</button></small>' : '') + '</div>';
+    var why = F.lock ? F.lock(r) : '', v = edVal(r, F.f), t = F.tidy && v ? rvTidy(v) : v;
+    return '<div class="' + (F.wide === 2 ? 'wide full' : F.wide ? 'wide' : '') + (log[F.f] && r.o > 0 ? ' mod' : '') + '"><label for="edf' + F.f + '">' + esc(edLabel(F.f)) + '</label>' + (F.wide === 2 ? '<textarea id="edf' + F.f + '" data-f="' + F.f + '" rows="2">' + esc(v) + '</textarea>' : edCtl(F, v, 'edf' + F.f, why)) + (why ? '<small class="ed-was">' + esc(why) + '</small>' : '') + (r.o > 0 ? was(F.f) : '') + (F.tidy && t !== v ? '<small class="ed-was">By your naming rules: <button class="link" type="button" data-ed="tidy" data-v="' + F.f + '">' + esc(t) + '</button></small>' : '') + '</div>';
   }).join('') + '</div>';
-  var ro = Object.keys(r.p).filter(function (f) { return f !== 'OBJECTID' && !edF(f) && !edNil(r.p[f]); });
-  if (ro.length) h += '<p class="sm" style="margin-top:8px">Kept by the tools: ' + ro.map(function (f) { return f + ' ' + esc(edText(f, r.p[f])); }).join(' · ') + '</p>';
+  var ro = Object.keys(r.p).filter(function (f) { return f !== 'OBJECTID' && !edF(f) && !edNil(r.p[f]) && String(r.p[f]).trim() && !/^shape_/i.test(f); });
+  if (ro.length) h += '<p class="sm" style="margin-top:8px">Not edited here: ' + ro.map(function (f) { return f + ' ' + esc(edText(f, r.p[f])); }).join(' · ') + '</p>';
+  if (L.stay || L.del || r.o < 0) h += '<div class="rv-line" style="margin-top:10px"><span class="sm" style="flex:1;color:var(--muted)">' + esc(L.stay || '') + '</span>' + (r.o < 0 ? '<button class="btn" type="button" data-ed="unnew">Discard this new ' + L.one + '</button>' : L.del ? '<button class="btn" type="button" data-ed="del">Delete this ' + L.one + '</button>' : '') + '</div>';
   el.innerHTML = h;
 }
 /* ---- one change to many rows: the everyday uses of Calculate Field ---- */
-function edBulkRows() { return ed.rows.filter(function (r) { return ed.pick[r.o]; }); }
+function edBulkRows() { return ed.rows.filter(function (r) { return ed.pick[r.o] && !edGone(r); }); }
 function edBulkPlan() {                                           // {list, skip, err} for what is on the card now
   var b = ed.bulk, F = edF(b.f), out = [], skip = 0;
   try {
@@ -5240,7 +5327,7 @@ function edBulkPlan() {                                           // {list, skip
     if (b.how === 'swap' && !b.a) throw new Error('Type the text to find');
     if ((b.how === 'pre' || b.how === 'post') && !b.v) throw new Error('Type the text to add');
     edBulkRows().forEach(function (r) {
-      var o = edVal(r, b.f), x;
+      var o = edVal(r, b.f), x; if (F.lock && F.lock(r)) { skip++; return; }
       if (b.how === 'set') { if (F.t === 'oid' && v === r.o) { skip++; return; } x = v; }
       else if (b.how === 'blank') x = null;
       else if (b.how === 'tidy') x = o ? rvTidy(o) : o;
@@ -5253,35 +5340,54 @@ function edBulkPlan() {                                           // {list, skip
   return { list: out, skip: skip };
 }
 function edBulkCard(el, n) {
-  if (!ed.bulk) ed.bulk = { f: 'Status', how: 'set', v: '', a: '' };
+  if (!ed.bulk) ed.bulk = { f: (edL().fields.filter(function (x) { return edHas(x.f) && (x.t === 'code' || x.list); })[0] || edL().fields[0]).f, how: 'set', v: '', a: '' };
   var b = ed.bulk, F = edF(b.f), txt = F.t === 'text' || F.t === 'link', hows = [['set', 'Set to']].concat(F.req ? [] : [['blank', 'Make blank']], txt ? [['swap', 'Find and replace'], ['pre', 'Add in front'], ['post', 'Add at the end']] : [], F.tidy ? [['tidy', 'Apply naming rules']] : []);
   if (!hows.some(function (x) { return x[0] === b.how; })) b.how = 'set';
   if (b.how === 'set' && (F.t === 'code' || F.t === 'yes') && b.v === '') b.v = F.t === 'yes' ? '1' : Object.keys(F.of)[0];
   el.hidden = false;
-  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">' + n.toLocaleString() + (n === 1 ? ' row' : ' rows') + ' selected</h3><button class="link" type="button" data-ed="none">Clear selection</button></div><div class="rv-line" style="margin-top:10px"><select id="edBf" aria-label="Field">' + edL().fields.filter(function (x) { return edHas(x.f); }).map(function (x) { return '<option value="' + x.f + '"' + (x.f === b.f ? ' selected' : '') + '>' + esc(edLabel(x.f)) + '</option>'; }).join('') + '</select><select id="edBh" aria-label="Change">' + hows.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === b.how ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">' + n.toLocaleString() + (n === 1 ? ' row' : ' rows') + ' selected</h3>' + (edL().del ? '<button class="btn" type="button" data-ed="mdel">Delete</button>' : '') + '<button class="link" type="button" data-ed="none">Clear selection</button></div><div class="rv-line" style="margin-top:10px"><select id="edBf" aria-label="Field">' + edL().fields.filter(function (x) { return edHas(x.f); }).map(function (x) { return '<option value="' + x.f + '"' + (x.f === b.f ? ' selected' : '') + '>' + esc(edLabel(x.f)) + '</option>'; }).join('') + '</select><select id="edBh" aria-label="Change">' + hows.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === b.how ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
     (b.how === 'swap' ? '<input type="text" id="edBa" aria-label="Find" placeholder="Find" value="' + esc(b.a) + '" style="flex:1"><input type="text" id="edBv" aria-label="Replace with" placeholder="Replace with" value="' + esc(b.v) + '" style="flex:1">' : b.how === 'set' ? '<span class="ed-bv">' + edCtl(F, b.v, 'edBv') + '</span>' : b.how === 'pre' || b.how === 'post' ? '<input type="text" id="edBv" aria-label="Text to add" value="' + esc(b.v) + '" style="flex:1">' : '') + '</div><div id="edBp"></div>';
   edBulkShow();
 }
 function edBulkShow() {
   var p = edBulkPlan(), b = ed.bulk, n = p.list.length;
-  $('edBp').innerHTML = (p.err ? '<p class="sm" style="margin-top:8px">' + esc(p.err) + '</p>' : '<ul class="rv-near">' + p.list.slice(0, 5).map(function (x) { return '<li>' + esc(edVal(x[0], edL().name)) + ' #' + x[0].o + ': ' + (esc(edText(b.f, edVal(x[0], b.f))) || '<i>blank</i>') + ' → <b>' + (esc(edText(b.f, x[2])) || '<i>blank</i>') + '</b></li>'; }).join('') + (n > 5 ? '<li>and ' + (n - 5).toLocaleString() + ' more</li>' : n ? '' : '<li>Nothing would change.</li>') + (p.skip ? '<li>' + pl(p.skip, 'row') + ' skipped: the result would not be valid</li>' : '') + '</ul>') +
+  $('edBp').innerHTML = (p.err ? '<p class="sm" style="margin-top:8px">' + esc(p.err) + '</p>' : '<ul class="rv-near">' + p.list.slice(0, 5).map(function (x) { return '<li>' + esc(edTitle(x[0])) + ' ' + edId(x[0]) + ': ' + (esc(edText(b.f, edVal(x[0], b.f))) || '<i>blank</i>') + ' → <b>' + (esc(edText(b.f, x[2])) || '<i>blank</i>') + '</b></li>'; }).join('') + (n > 5 ? '<li>and ' + (n - 5).toLocaleString() + ' more</li>' : n ? '' : '<li>Nothing would change.</li>') + (p.skip ? '<li>' + pl(p.skip, 'row') + ' skipped: the field is locked or the result would not be valid</li>' : '') + '</ul>') +
     '<div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-ed="bulk"' + (n ? '' : ' disabled') + '>Change ' + pl(n, 'row') + '</button></div>';
 }
 /* ---- map ---- */
+function edShape(r) {                                             // a route or county outline, thinned for drawing; made once per row
+  if (r._m) return r._m; if (!r.g) return null;
+  if (!map.getPane('edshape')) { map.createPane('edshape').style.zIndex = 380; map.getPane('edshape').style.pointerEvents = 'none'; ed.cv = L.canvas({ pane: 'edshape', padding: 0.2 }); }
+  var area = edL().geom === 'area', o = { renderer: ed.cv, pane: 'edshape', interactive: false, smoothFactor: 1.5 };
+  return r._m = area ? L.polygon(r.g.a, o) : L.polyline(r.g.a, o);
+}
 function edDots() {
   if (!ed.g) ed.g = L.layerGroup(); ed.g.clearLayers(); if (!ed.open) { map.removeLayer(ed.g); return; }
-  var col = edL().color, many = ed.view.length > 1500;
-  ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) ed.g.addLayer(L.circleMarker([ll[1], ll[0]], { renderer: visitCanvas, radius: many ? 4 : 6, color: ed.log[r.o] ? '#0b6bcb' : '#ffffff', weight: ed.log[r.o] ? 2.5 : 1, fillColor: col(function (f) { return edVal(r, f); }), fillOpacity: 1, interactive: false })); });
+  var L0 = edL(), col = L0.color, many = ed.view.length > 1500;
+  if (L0.geom !== 'point') ed.view.forEach(function (r) {
+    var m = edShape(r); if (!m) return; var c = edGone(r) ? '#8a8a8a' : col(function (f) { return edVal(r, f); }), mod = !!ed.log[r.o], on = !!ed.pick[r.o];
+    m.setStyle(L0.geom === 'area' ? { color: on || mod ? '#0b6bcb' : '#6b746e', weight: on ? 3 : mod ? 2 : 0.6, fillColor: c, fillOpacity: on ? 0.65 : 0.38 } : { color: c, weight: on ? 6 : 3, opacity: 0.9, dashArray: edGone(r) ? '4 6' : null }); ed.g.addLayer(m);
+  });
+  else ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'), on = ed.pick[r.o]; if (ll) ed.g.addLayer(L.circleMarker([ll[1], ll[0]], { renderer: visitCanvas, radius: many ? 4 : 6, color: on || ed.log[r.o] ? '#0b6bcb' : '#ffffff', weight: on ? 4 : ed.log[r.o] ? 2.5 : 1, fillColor: edGone(r) ? '#ffffff' : col(function (f) { return edVal(r, f); }), fillOpacity: 1, interactive: false })); });
   if (!map.hasLayer(ed.g)) ed.g.addTo(map);
 }
-function edHi() { clearHi(); var ll = ed.cur && edVal(ed.cur, 'SHAPE'); if (ll) hiPoint({ x: ll[0], y: ll[1] }); }
+function edHi() {
+  clearHi(); var r = ed.cur; if (!r || !hiInit()) return; var ll = edVal(r, 'SHAPE');
+  if (ll) hiPoint({ x: ll[0], y: ll[1] });
+  else if (r.g) hiLayer.addLayer((edL().geom === 'area' ? L.polygon : L.polyline)(r.g.a, { renderer: hiRend, pane: 'hilite', color: HI, weight: edL().geom === 'area' ? 5 : 11, opacity: 0.85, fill: edL().geom === 'area', fillColor: HI, fillOpacity: 0.15, interactive: false }));
+}
+function edGoTo(r) {
+  var ll = edVal(r, 'SHAPE'), b = r.g && r.g.b;
+  if (ll) map.setView([ll[1], ll[0]], Math.max(map.getZoom(), 13), { animate: false });
+  else if (b) map.fitBounds([[b[1], b[0]], [b[3], b[2]]], { padding: [60, 60], maxZoom: 13, animate: false });
+}
 function edRefresh() { edFilter(); edTop(); edHead(); edBody(); edDots(); }
 function edShow(r, still) {
   edMoveEnd(); ed.cur = r || null; ed.files = false; edCard(); closeSheet();
   var el = $('edBody'), i = ed.view.indexOf(r);
   if (i >= 0) { var t = i * RV_H; if (t < el.scrollTop) el.scrollTop = t; else if (t + RV_H > el.scrollTop + el.clientHeight) el.scrollTop = t + RV_H - el.clientHeight; }
   edBody(); edHi(); $('edCard').scrollTop = 0;
-  var ll = r && edVal(r, 'SHAPE'); if (ll && !still) map.setView([ll[1], ll[0]], Math.max(map.getZoom(), 13), { animate: false });
+  if (r && !still) edGoTo(r);
 }
 function edAfter() { var c = $('edCard'), s = c.scrollTop; edTop(); edBody(); edDots(); edCard(); edHi(); c.scrollTop = s; }   // after a change, rows stay put until the filter is applied again
 function edMoveAt(ll) { ed.mv.ll = ll; if (ed.mv.pin) ed.mv.pin.setLatLng(ll); else { ed.mv.pin = L.marker(ll, { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: '<div class="ed-pin"></div>' }) }).addTo(map); ed.mv.pin.on('drag', function () { ed.mv.ll = ed.mv.pin.getLatLng(); edMoveText(); }); } edMoveText(); }
@@ -5290,77 +5396,162 @@ function edMoveStart() { var ll = edVal(ed.cur, 'SHAPE'); ed.mv = { ll: null, pi
 function edMoveEnd() { if (!ed.mv) return; if (ed.mv.pin) map.removeLayer(ed.mv.pin); ed.mv = null; }
 function edMoveOk() {
   var ll = ed.mv.ll, r = ed.cur; edMoveEnd();
-  edDo([[r, 'SHAPE', [+ll.lng.toFixed(7), +ll.lat.toFixed(7)]]], 'moving ' + edVal(r, edL().name)); edAfter();
+  edDo([[r, 'SHAPE', [+ll.lng.toFixed(7), +ll.lat.toFixed(7)]]], 'moving ' + edTitle(r)); edAfter();
+}
+function edDist(p, a, b) { var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0; dx = a.x + t * dx - p.x; dy = a.y + t * dy - p.y; return dx * dx + dy * dy; }
+function edRing(R, y, x) { var c = false; for (var i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][0] > y) !== (R[j][0] > y) && x < (R[j][1] - R[i][1]) * (y - R[i][0]) / (R[j][0] - R[i][0]) + R[i][1]) c = !c; return c; }
+function edAt(ev) {                                               // the row under a click
+  var best = null, c = ev.containerPoint, x = ev.latlng.lng, y = ev.latlng.lat, kind = edL().geom, bd = kind === 'line' ? 100 : 196, bb = map.getBounds().pad(0.05);
+  ed.view.forEach(function (r) {
+    var b = r.g && r.g.b, ll = kind === 'point' && edVal(r, 'SHAPE'), d = 1e9;
+    if (ll) { if (!bb.contains([ll[1], ll[0]])) return; var p = map.latLngToContainerPoint([ll[1], ll[0]]); d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y); }
+    else if (kind === 'area' && b) { if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return; var hit = false; r.g.a.forEach(function (P) { var n = false; P.forEach(function (R) { if (edRing(R, y, x)) n = !n; }); if (n) hit = true; }); if (hit) d = (b[2] - b[0]) * (b[3] - b[1]) / 1e6; }
+    else if (kind === 'line' && b) {
+      var k = 12 * 360 / (256 * Math.pow(2, map.getZoom())); if (x < b[0] - k || x > b[2] + k || y < b[1] - k || y > b[3] + k) return;
+      r.g.a.forEach(function (P) { var u = null; P.forEach(function (q) { var v = map.latLngToContainerPoint(q); if (u) d = Math.min(d, edDist(c, u, v)); u = v; }); });
+    }
+    if (d < bd) { bd = d; best = r; }
+  }); return best;
 }
 function edTap(ev) {                                              // true when the editor used the click
   if (ed.mv) { edMoveAt(ev.latlng); return true; }
-  var best = null, bd = 14 * 14, c = ev.containerPoint, bb = map.getBounds().pad(0.05);
-  ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (!ll || !bb.contains([ll[1], ll[0]])) return; var p = map.latLngToContainerPoint([ll[1], ll[0]]), d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y); if (d < bd) { bd = d; best = r; } });
-  if (best) { ed.pick = {}; edHead(); edShow(best, true); } return !!best;
+  var r = edAt(ev), o = ev.originalEvent || {}; if (!r) return edL().geom !== 'point';
+  if (o.ctrlKey || o.metaKey || o.shiftKey) { ed.files = false; if (ed.pick[r.o]) delete ed.pick[r.o]; else ed.pick[r.o] = 1; edHead(); edBody(); edDots(); edCard(); return true; }
+  var had = Object.keys(ed.pick).length; ed.pick = {}; if (had) edDots(); edHead(); edShow(r, true); return true;
 }
 /* ---- files ---- */
-function edReady() {
-  if (!ed.loaded) { var k = 'edit:' + ed.layer + ':'; ed.loaded = Promise.all([k + 'rows', k + 'log', k + 'when'].map(idbGet)).then(function (v) { edRows(v[0] || []); ed.log = v[1] || {}; ed.when = v[2] || null; }, function () { toast('This browser is blocking storage, so edits will not be kept.'); }); }
-  return ed.loaded;
+function edLogs() {                                               // changes to every layer, loaded once
+  if (!ed.logs0) ed.logs0 = Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet('edit:' + k + ':log'); })).then(function (v) { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k, i) { ed.logs[k] = v[i] || {}; }); }, function () { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k) { ed.logs[k] = {}; }); toast('This browser is blocking storage, so edits will not be kept.'); }).then(function () { ed.log = ed.logs[ed.layer]; });
+  return ed.logs0;
 }
-function edRows(rows) { ed.rows = rows; ed.by = {}; rows.forEach(function (r) { ed.by[r.o] = r; }); }
-function edTake(gj) {                                             // a fresh export: the changes it already has are finished; the rest are kept. Returns a promise.
-  var fs = (gj && gj.features) || [], P = fs[0] && fs[0].properties; if (!P || P.OBJECTID == null || !edL().is(P)) return null;
-  return edReady().then(function () {
-    edRows(fs.map(function (f) { var c = f.geometry && f.geometry.coordinates; return { o: f.properties.OBJECTID, p: f.properties, x: c ? +c[0] : null, y: c ? +c[1] : null }; }));
-    Object.keys(ed.log).forEach(function (o) {
-      var r = ed.by[o], G = ed.log[o];
-      Object.keys(G).forEach(function (f) { var e = G[f], now = r && edRaw(r, f); if (r ? edSame(now, e.v) || (e.done && !edSame(now, e.w) && !e.h.some(function (x) { return edSame(now, x); })) : e.done) delete G[f]; });
-      if (!Object.keys(G).length) delete ed.log[o];
-    });
-    ed.when = new Date().toISOString(); ed.undo = []; ed.pick = {}; ed.cur = null; edMoveEnd();
-    var put = {}, k = 'edit:' + ed.layer + ':'; put[k + 'rows'] = ed.rows; put[k + 'log'] = ed.log; put[k + 'when'] = ed.when;
-    return idbPut(put).catch(function () { toast('Loaded, but this browser could not keep the file for next time.'); });
+function edReady() {                                              // the layer on screen, as last loaded
+  var k = ed.layer;
+  return edLogs().then(function () {
+    if (ed.loaded) return; return Promise.all([idbGet('edit:' + k + ':rows'), idbGet('edit:' + k + ':when')]).then(function (v) { if (ed.layer !== k || ed.loaded) return; edRows(v[0] || []); ed.when = v[1] || null; ed.loaded = true; }, function () { ed.loaded = true; });
   });
 }
-function edLoad(file) {
-  if (!file) return; toast('Reading…');
-  file.text().then(function (t) {
-    var j; try { j = JSON.parse(t.replace(/^\ufeff/, '')); } catch (e) { throw new Error(file.name + ' is not valid GeoJSON'); }
-    var b = edL().is((j.features && j.features[0] && j.features[0].properties) || {}) && rvFromGeo(j);        // also checks the coordinates
-    var p = b && edTake(j); if (!p) throw new Error(file.name + ' is not a GeoJSON export of ' + ed.layer);
-    rv.brews = b.rows; return Promise.all([p, idbPut({ reviewBrews: b.rows }).catch(function () {})]);
-  }).then(function () { ed.files = false; edRefresh(); edShow(ed.view[0] || null, true); toast('Loaded ' + ed.rows.length.toLocaleString() + ' rows'); }).catch(function (e) { toast((e && e.message) || 'The file could not be read'); });
+function edRows(rows) {
+  ed.rows = rows; ed.by = {}; rows.forEach(function (r) { ed.by[r.o] = r; });
+  Object.keys(ed.log).forEach(function (o) { if (o < 0) { if (ed.log[o]._ROW) edBlank(+o); else delete ed.log[o]; } });      // new rows live only in the list of changes
 }
-function edFiles() {
-  var el = $('edCard'), n = 0; Object.keys(ed.log).forEach(function (o) { n += Object.keys(ed.log[o]).length; }); el.hidden = false; ed.files = true;
-  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div><ul class="rv-near"><li><b>' + ed.layer + ':</b> ' + (ed.rows.length ? ed.rows.length.toLocaleString() + ' rows, loaded ' + esc(ago(ed.when)) : 'not loaded') + '</li></ul><p class="sm" style="margin-top:8px">In Pro, run Features To JSON on ' + ed.layer + ' with Output to GeoJSON and Project to WGS_1984 checked, then load that file here. Your edits stay in this browser and go back to Pro as a CSV for Apply_Data_Edits.py. Load a fresh export after each time you apply them.</p><div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">Load ' + ed.layer + '</button>' + (n ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
+function edBlank(o) {
+  var r = { o: o, p: {}, x: null, y: null }, like = ed.rows[0] ? ed.rows[0].p : {}; Object.keys(like).forEach(function (f) { r.p[f] = null; });
+  if (r.p.OBJECTID !== undefined) r.p.OBJECTID = o; ed.rows.push(r); ed.by[o] = r; return r;
 }
-function edCsvVal(f, v) { return edNil(v) ? '' : f === 'SHAPE' ? v[0].toFixed(8) + ',' + v[1].toFixed(8) : edIsDate(f) ? edDay(v) : String(v); }
+function edThin(P, tol) {                                         // Douglas-Peucker on [lon, lat] pairs; returns [lat, lon] pairs
+  var n = P.length, keep = new Uint8Array(n), st = [0, n - 1], t2 = tol * tol, k = Math.cos((P[0][1] || 0) * Math.PI / 180), out = []; keep[0] = keep[n - 1] = 1;
+  if (P[0][0] === P[n - 1][0] && P[0][1] === P[n - 1][1] && n > 4) { var far = 0, fd = -1; for (var q = 1; q < n - 1; q++) { var ax = (P[q][0] - P[0][0]) * k, ay = P[q][1] - P[0][1]; if (ax * ax + ay * ay > fd) { fd = ax * ax + ay * ay; far = q; } } keep[far] = 1; st = [0, far, far, n - 1]; }
+  while (st.length) {
+    var b = st.pop(), a = st.pop(), x0 = P[a][0] * k, y0 = P[a][1], dx = P[b][0] * k - x0, dy = P[b][1] - y0, l = dx * dx + dy * dy, m = 0, mi = -1;
+    for (var i = a + 1; i < b; i++) { var px = P[i][0] * k - x0, py = P[i][1] - y0, t = l ? Math.max(0, Math.min(1, (px * dx + py * dy) / l)) : 0, ex = px - t * dx, ey = py - t * dy, d = ex * ex + ey * ey; if (d > m) { m = d; mi = i; } }
+    if (m > t2) { keep[mi] = 1; st.push(a, mi, mi, b); }
+  }
+  for (var j = 0; j < n; j++) if (keep[j]) out.push([+P[j][1].toFixed(5), +P[j][0].toFixed(5)]); return out;
+}
+function edGeom(g, tol) {                                         // {a: parts for Leaflet, b: [west, south, east, north]}
+  if (!g || !g.coordinates || !g.coordinates.length) return null;
+  var b = [180, 90, -180, -90], see = function (P) { P.forEach(function (c) { if (c[0] < b[0]) b[0] = c[0]; if (c[1] < b[1]) b[1] = c[1]; if (c[0] > b[2]) b[2] = c[0]; if (c[1] > b[3]) b[3] = c[1]; }); }, C = g.coordinates, a;
+  if (/Polygon/.test(g.type)) a = (g.type === 'Polygon' ? [C] : C).map(function (P) { P.forEach(see); return P.map(function (R) { return edThin(R, tol); }).filter(function (R, i) { return R.length > 3 || !i; }); });
+  else a = (g.type === 'LineString' ? [C] : C).filter(function (P) { return P.length > 1; }).map(function (P) { see(P); return edThin(P, tol); });
+  if (Math.abs(b[0]) > 180.001 || Math.abs(b[3]) > 90.001 || Math.abs(b[2]) > 180.001) throw new Error('Coordinates are not latitude and longitude. Export with "Project to WGS_1984" checked.');
+  return { a: a, b: b };
+}
+function edKind(gj) { var f = gj && gj.features && gj.features[0], P = f && f.properties; return P ? Object.keys(ED_LAYERS).filter(function (k) { return ED_LAYERS[k].is(P); })[0] || null : null; }
+function edTake(gj, k) {                                          // a fresh export: the changes it already has are finished; the rest are kept. Returns a promise.
+  return edLogs().then(function () {
+    var L0 = ED_LAYERS[k], seen = {}, rows = gj.features.map(function (f) {
+      var c = f.geometry && f.geometry.coordinates, p = f.properties, o = p.OBJECTID != null ? p.OBJECTID : p.OID != null ? p.OID : f.id; if (o == null || seen[o]) throw new Error('That export of ' + L0.label + ' has no OBJECTID'); seen[o] = 1; if (L0.plus) L0.plus(p);
+      if (L0.geom !== 'point') return { o: o, p: p, x: null, y: null, g: edGeom(f.geometry, L0.tol) };
+      if (c && (Math.abs(c[0]) > 180 || Math.abs(c[1]) > 90)) throw new Error('Coordinates are not latitude and longitude. Export with "Project to WGS_1984" checked.');
+      return { o: o, p: p, x: c ? +c[0] : null, y: c ? +c[1] : null };
+    });
+    edSwitch(k); var plain = rows.slice(); edRows(rows); ed.loaded = true;
+    Object.keys(ed.log).forEach(function (o) {
+      var r = ed.by[o], G = ed.log[o];
+      if (o < 0) {                                                // a new row is finished once the export has it
+        var nm = edVal(r, L0.name), ll = edVal(r, 'SHAPE'), same = G._ROW.h.length && plain.some(function (x) { return x.p[L0.name] === nm && x.x != null && ll && gdist({ lat: x.y, lng: x.x }, { lat: ll[1], lng: ll[0] }) < 20; });
+        if ((G._ROW.v === 'NEW' && same) || (G._ROW.v !== 'NEW' && G._ROW.done)) { delete ed.log[o]; delete ed.by[o]; ed.rows = ed.rows.filter(function (x) { return x !== r; }); } return;
+      }
+      if (!r) { var left = Object.keys(G).some(function (f) { return !G[f].done; }) && !G._ROW; if (!left) delete ed.log[o]; return; }
+      Object.keys(G).forEach(function (f) { var e = G[f], now = edRaw(r, f); if (edSame(now, e.v) || (e.done && f !== '_ROW' && !edSame(now, e.w) && !e.h.some(function (x) { return edSame(now, x); }))) delete G[f]; });
+      if (!Object.keys(G).length) delete ed.log[o];
+    });
+    ed.when = new Date().toISOString(); ed.undo = []; ed.pick = {}; ed.cur = null; ed.view = []; edMoveEnd();
+    var put = {}, q = 'edit:' + k + ':'; put[q + 'rows'] = plain; put[q + 'log'] = ed.log; put[q + 'when'] = ed.when;
+    return idbPut(put).catch(function () { toast('Loaded, but this browser could not keep ' + L0.label + ' for next time.'); }).then(function () { return plain.length; });
+  });
+}
+function edLoad(files) {                                          // one file at a time: the county and route files are large
+  if (!files.length) return; var done = [], bad = [], p = edLogs();
+  var say = function (t) { var e = $('edBusy'); if (e) e.textContent = t; toast(t); return new Promise(function (r) { setTimeout(r, 40); }); };
+  files.forEach(function (f) {
+    p = p.then(function () { return say('Reading ' + f.name + '…'); }).then(function () { return f.text(); }).then(function (t) {
+      var j, k; try { j = JSON.parse(t.replace(/^\ufeff/, '')); } catch (e) { throw new Error('it is not valid GeoJSON'); }
+      k = edKind(j); if (!k) throw new Error('it is not an export of a layer this editor knows');
+      if (k === 'Breweries') { rv.brews = rvFromGeo(j).rows; idbPut({ reviewBrews: rv.brews }).catch(function () {}); }
+      return edTake(j, k).then(function (n) { done.push(ED_LAYERS[k].label + ' (' + n.toLocaleString() + ')'); });
+    }).catch(function (e) { bad.push(f.name + ' was not loaded: ' + ((e && e.message) || 'it could not be read')); });
+  });
+  p.then(function () { ed.files = files.length > 1 || !!bad.length; edRefresh(); if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
+}
+function edFiles(bad) {
+  var el = $('edCard'), ks = Object.keys(ED_LAYERS), n = 0; ks.forEach(function (k) { n += edEntries(ed.logs[k]).length; }); el.hidden = false; ed.files = true;
+  var html = function (when) {
+    el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div>' + (bad || []).map(function (x) { return '<p class="sm rv-no">' + esc(x) + '</p>'; }).join('') +
+      '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('') + '</ul>' +
+      '<p class="sm" style="margin-top:8px">In Pro, run Features To JSON on a layer with Output to GeoJSON and Project to WGS_1984 checked. You can choose several files at once; the app works out which layer each one is. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p><p class="sm" id="edBusy"></p>' +
+      '<div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">Load files</button>' + (n ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
+  };
+  Promise.all(ks.map(function (k) { return k === ed.layer ? ed.when : idbGet('edit:' + k + ':when'); })).then(function (w) { if (ed.files) html(w); }, function () { html([]); });
+}
+function edCsvVal(f, v) { return edNil(v) ? '' : f === 'SHAPE' ? v[0].toFixed(8) + ',' + v[1].toFixed(8) : edF(f) && edF(f).t === 'time' ? edTime(v) : edIsDate(f) ? edDay(v) : String(v); }
 function edSave(all) {
-  var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, out = ['LAYER,OBJECTID,ROW_NAME,FIELD,WAS,SAVED_BEFORE,NEW,ALSO,EDITED'], es = [], L = edL();
-  Object.keys(ed.log).forEach(function (o) { Object.keys(ed.log[o]).forEach(function (f) {
-    var e = ed.log[o][f]; if (e.done && !all) return; es.push(e);
-    var also = L.also[f] && !edSame(e.v, e.w) ? L.also[f](e.v) : {};
-    out.push([ed.layer, o, e.nm, f, edCsvVal(f, e.w), JSON.stringify(e.h.map(function (x) { return edCsvVal(f, x); })), edCsvVal(f, e.v), JSON.stringify(also), e.t].map(q).join(','));
-  }); });
+  var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, out = ['LAYER,OBJECTID,ROW_NAME,FIELD,WAS,SAVED_BEFORE,NEW,ALSO,EDITED'], es = [], here = ed.layer, short = null;
+  Object.keys(ED_LAYERS).forEach(function (k) {
+    ed.layer = k; var L0 = ED_LAYERS[k], G = ed.logs[k];            // the helpers below look at ed.layer
+    Object.keys(G).forEach(function (o) { var R = G[o]; if (o < 0 && R._ROW && R._ROW.v === 'NEW' && !(R.SHAPE && R.SHAPE.v && R[L0.name] && R[L0.name].v)) short = short || [k, +o]; });
+    edEntries(G).forEach(function (x) {
+      var o = x[0], f = x[1], e = x[2]; if (e.done && !all) return; es.push(e);
+      var also = L0.also[f] && !edNil(e.v) && !edSame(e.v, e.w) ? L0.also[f](e.v) : {}, w = o < 0 && f !== '_ROW' ? null : e.w;
+      out.push([k, o, o < 0 ? '' : e.nm, f, edCsvVal(f, w), JSON.stringify(e.h.map(function (y) { return edCsvVal(f, y); })), f === '_ROW' && e.v == null ? 'KEEP' : edCsvVal(f, e.v), JSON.stringify(also), e.t].map(q).join(','));
+    });
+  });
+  ed.layer = here;
+  if (short) { edGo(short[0]).then(function () { ed.tab = 'mod'; edRefresh(); edShow(ed.by[short[1]]); toast('Give this new ' + edL().one + ' a name and a location before saving'); }); return; }
   if (!es.length) return;
   var t = new Date(), z = function (n) { return ('0' + n).slice(-2); };
   saveText('data_edits_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + z(t.getSeconds()) + '.csv', '\ufeff' + out.join('\r\n') + '\r\n', function () {
     es.forEach(function (e) { e.done = true; if (!e.h.length || !edSame(e.h[e.h.length - 1], e.v)) e.h.push(e.v); });
-    edKeep(); edTop(); edCard(); toast('Saved ' + pl(es.length, 'change') + '. Run Apply_Data_Edits.py in Pro.');
+    var put = {}; Object.keys(ED_LAYERS).forEach(function (k) { put['edit:' + k + ':log'] = ed.logs[k]; }); idbPut(put).catch(function () {});
+    edTop(); if (ed.files) edFiles(); else edCard(); toast('Saved ' + pl(es.length, 'change') + '. Run Apply_Data_Edits.py in Pro.');
   });
+}
+function edGo(k) {                                                // show a layer
+  edSwitch(k); ed.files = false;
+  return edReady().then(function () { if (!ed.open || ed.layer !== k) return; edRefresh(); if (ed.rows.length) { edShow(ed.cur || ed.view[0] || null, true); if (ed.cur) edGoTo(ed.cur); } else { clearHi(); edFiles(); } });
+}
+function edNew() {
+  edMoveEnd(); var L0 = edL(), r = edBlank(-Date.now()), c = map.getCenter(), l = [[r, '_ROW', 'NEW']]; Object.keys(L0.fresh).forEach(function (f) { if (edHas(f)) l.push([r, f, L0.fresh[f]]); });
+  edDo(l, 'adding a ' + L0.one); ed.sql = ''; ed.q = ''; ed.tab = 'mod'; ed.pick = {}; edRefresh(); edShow(r, true); edMoveStart(); toast('Put the pin in the right spot, click Keep this spot, then fill in the rest');
 }
 /* ---- opening, closing and wiring ---- */
 function edOpen() {
   rvClose(); closeItin(); closeSheet(); if (tool) endTool(); if (selMode) endSelect(); if (mode !== 'plan') setMode('plan');
   ed.open = true; document.body.classList.add('rv-open'); $('editor').hidden = false; map.invalidateSize(); applyLayers();
   if (!$('edTop')) { $('editor').innerHTML = '<div class="rv-top" id="edTop"></div><div class="rv-row rv-hd" id="edHd"></div><div class="rv-body" id="edBody"></div><div class="rv-card" id="edCard" hidden></div>'; $('edBody').addEventListener('scroll', edBody); }
-  edReady().then(function () { if (!ed.open) return; edRefresh(); if (ed.rows.length) edShow(ed.cur || ed.view[0] || null, !ed.cur); else edFiles(); });
+  var k = store.get('edLayer', 'Breweries'); edLogs().then(function () { if (ED_LAYERS[k] && !ed.loaded) edSwitch(k); return edGo(ed.layer); });
 }
 function edClose() { if (!ed.open) return; edMoveEnd(); ed.open = false; document.body.classList.remove('rv-open'); $('editor').hidden = true; clearHi(); edDots(); applyLayers(); map.invalidateSize(); }
 function edApplySql() { ed.sql = $('edSql').value; ed.pick = {}; $('edBody').scrollTop = 0; edRefresh(); if (ed.err) { $('edSql').focus(); return; } edShow(ed.view[0] || null, true); edZoom(); }
-function edZoom() { var pts = []; ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) pts.push([ll[1], ll[0]]); }); if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 13, animate: false }); }
+function edZoom() {
+  var b = L.latLngBounds([]); ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) b.extend([ll[1], ll[0]]); else if (r.g && !(r.g.b[0] < -175 && r.g.b[2] > 170)) { b.extend([r.g.b[1], r.g.b[0]]); b.extend([r.g.b[3], r.g.b[2]]); } });
+  if (b.isValid()) map.fitBounds(b, { padding: [40, 40], maxZoom: 13, animate: false });
+}
 function edStep(n) { var i = ed.view.indexOf(ed.cur); if (ed.view.length) edShow(ed.view[Math.max(0, Math.min(ed.view.length - 1, i < 0 ? 0 : i + n))]); }
 function edWire() {
   var el = $('editor'), pick = $('edPick');
   $('btnEdit').addEventListener('click', function () { if (ed.open) edClose(); else edOpen(); });
-  pick.addEventListener('change', function () { var f = pick.files && pick.files[0]; pick.value = ''; edLoad(f); });
+  pick.addEventListener('change', function () { var f = [].slice.call(pick.files || []); pick.value = ''; edLoad(f); });
   el.addEventListener('click', function (ev) {
     var row = ev.target.closest('[data-ro]'), b = ev.target.closest('[data-ed]');
     if (row) {
@@ -5368,11 +5559,11 @@ function edWire() {
       if (ev.target.type === 'checkbox') {
         edMoveEnd(); var on = ev.target.checked, i = ed.view.indexOf(r), j = ev.shiftKey && ed.last ? ed.view.indexOf(ed.last) : -1; if (j < 0) j = i;
         for (var m = Math.min(i, j); m <= Math.max(i, j); m++) { if (on) ed.pick[ed.view[m].o] = 1; else delete ed.pick[ed.view[m].o]; }
-        ed.last = r; edHead(); edBody(); edCard();
-      } else { ed.pick = {}; edHead(); edShow(r); }
+        ed.last = r; edHead(); edBody(); edDots(); edCard();
+      } else { var had = Object.keys(ed.pick).length; ed.pick = {}; if (had) edDots(); edHead(); edShow(r); }
       return;
     }
-    if (ev.target.id === 'edAll') { edMoveEnd(); ed.files = false; ed.pick = {}; if (ev.target.checked) ed.view.forEach(function (r) { ed.pick[r.o] = 1; }); edBody(); edCard(); return; }
+    if (ev.target.id === 'edAll') { edMoveEnd(); ed.files = false; ed.pick = {}; if (ev.target.checked) ed.view.forEach(function (r) { ed.pick[r.o] = 1; }); edBody(); edDots(); edCard(); return; }
     if (!b) return;
     var act = b.getAttribute('data-ed'), v = b.getAttribute('data-v'), c = ed.cur;
     if (act === 'close') edClose();
@@ -5386,7 +5577,12 @@ function edWire() {
     else if (act === 'sqlx') { $('edSql').value = ''; edApplySql(); }
     else if (act === 'tab') { ed.tab = v; ed.pick = {}; $('edBody').scrollTop = 0; edRefresh(); edShow(ed.view[0] || null, true); }
     else if (act === 'sort') { if ((ed.sort || edL().name) === v) ed.dir = -ed.dir; else ed.dir = 1; ed.sort = v; $('edBody').scrollTop = 0; edFilter(); edHead(); edBody(); }
-    else if (act === 'none') { ed.pick = {}; edHead(); edBody(); edCard(); }
+    else if (act === 'none') { ed.pick = {}; edHead(); edBody(); edDots(); edCard(); }
+    else if (act === 'layer') edGo(v);
+    else if (act === 'new') edNew();
+    else if (act === 'unnew' && c) { edMoveEnd(); edDo([[c, '_ROW', null]], 'discarding a new ' + edL().one); edRefresh(); edShow(ed.view[0] || null, true); }
+    else if (act === 'del' && c) { edMoveEnd(); edDo([[c, '_ROW', 'DELETE']], 'deleting ' + edTitle(c)); edAfter(); }
+    else if (act === 'mdel') { var dl = edBulkRows(), dn = edDo(dl.map(function (r) { return [r, '_ROW', r.o < 0 ? null : 'DELETE']; }), 'deleting ' + pl(dl.length, 'row')); ed.pick = {}; edRefresh(); edShow(ed.view.indexOf(ed.cur) >= 0 ? ed.cur : ed.view[0] || null, true); toast(pl(dn, 'row') + ' marked for deletion. Z undoes it.'); }
     else if (act === 'back' && c) { edDo([[c, v, edRaw(c, v)]], 'putting back ' + edLabel(v)); edAfter(); }
     else if (act === 'tidy' && c) { edDo([[c, v, rvTidy(edVal(c, v))]], edLabel(v)); edAfter(); }
     else if (act === 'mv') edMoveStart();
@@ -5403,6 +5599,7 @@ function edWire() {
   el.addEventListener('change', function (ev) {
     var t = ev.target, f = t.getAttribute('data-f');
     if (t.id === 'edPre') { if (t.value !== '') { $('edSql').value = edL().presets[+t.value][1]; edApplySql(); } return; }
+    if (t.id === 'edLayer') { edGo(t.value); return; }
     if (t.id === 'edX') { ed.extra = t.value; edBody(); return; }
     if (t.id === 'edLL') { edTyped(); return; }
     if (t.id === 'edBf') { ed.bulk = { f: t.value, how: 'set', v: '', a: '' }; edCard(); return; }
@@ -5411,8 +5608,8 @@ function edWire() {
     if (!f || !ed.cur || t.id !== 'edf' + f) return;
     var val; try { val = edParse(edF(f), t.value, ed.cur); } catch (e) { toast(e.message); t.classList.add('ed-bad'); return; }
     var nf = document.activeElement && document.activeElement.id;
-    if (edDo([[ed.cur, f, val]], edLabel(f) + ' of ' + edVal(ed.cur, edL().name))) edSoon(function () { if (!ed.open) return; var a = document.activeElement, id = a && a !== document.body ? a.id : nf; edAfter(); if (id && $(id)) $(id).focus(); });
-    else { t.classList.remove('ed-bad'); if (edF(f).t !== 'date') t.value = edNil(val) ? '' : val; }
+    if (edDo([[ed.cur, f, val]], edLabel(f) + ' of ' + edTitle(ed.cur))) edSoon(function () { if (!ed.open) return; var a = document.activeElement, id = a && a !== document.body ? a.id : nf; edAfter(); if (id && $(id)) $(id).focus(); });
+    else { t.classList.remove('ed-bad'); if (edF(f).t !== 'date' && edF(f).t !== 'time') t.value = edNil(val) ? '' : val; }
   });
   el.addEventListener('input', function (ev) {
     var t = ev.target;
