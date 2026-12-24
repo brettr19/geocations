@@ -1373,7 +1373,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '20.1';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.2';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -3010,6 +3010,7 @@ function finishImport(imp, asNew) {
     }
   }
   if (!put.built) put.built = new Date().toISOString().slice(0, 10);
+  if (ghCfg() && gh.view && got.some(function (k) { return k === 'status' || k === 'brews' || HKEYS.indexOf(k) >= 0; })) put['gh/view'] = Object.assign({}, gh.view, { v: 0 });   // GitHub's data goes back in at the next opening
   closeSheet();
   {
     return idbPut(put).then(function () {
@@ -5027,7 +5028,7 @@ function rvSaveGh() {
       toast(n ? 'Saved to GitHub: ' + [[n[0], 'added'], [n[2], 'updated'], [n[1], 'excluded'], [n[3], 'back to undecided']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') : left.length ? 'Nothing was saved' : 'Nothing new to save');
     }).catch(function (e) { rvEnd(); var m = e.kind === 'off' ? e.message + 'Your decisions are kept in this browser. Save again when you are back online.' : (e.kind ? '' : 'Not saved: ') + ((e && e.message) || 'Something went wrong'); rv.files = true; $('rvCard').hidden = false; $('rvCard').innerHTML = '<div class="rv-line"><h3 style="flex:1">Not saved</h3><button class="btn" type="button" data-rv="nofiles">Back to review</button></div><p class="rv-no">' + esc(m) + '</p>'; toast(m); });
 }
-function rvClose() { if (!rv.open) return; rv.open = false; document.body.classList.remove('rv-open'); $('review').hidden = true; clearHi(); rvMap(); map.invalidateSize(); }
+function rvClose() { if (!rv.open) return; rv.open = false; document.body.classList.remove('rv-open'); $('review').hidden = true; clearHi(); rvMap(); map.invalidateSize(); ghNewMap(); }
 function rvTap(ev) {                                              // a tap on a candidate's dot opens it
   var best = null, bd = 14 * 14, c = ev.containerPoint;
   rv.view.forEach(function (r) { if (r.x == null) return; var p = map.latLngToContainerPoint([r.y, r.x]), d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y); if (d < bd) { bd = d; best = r; } });
@@ -5954,7 +5955,7 @@ function ghView(k, F) {
   if (k === 'Guster_Venues') return { hguster: pts(null, function (a) { return { name: S(a('name')), city: S(a('city')), st: S(a('state')), date: day(a('concert_date')), note: S(a('comment')), url: S(a('google_maps_url')) }; }) };
   if (k === 'Hikes_Completed') return { hhikes: pts(null, function (a) { return { name: S(a('name')), mi: a('trail_len'), kind: ['Loop', 'Out and back', 'Point to point'][a('trail_typ')], rt: R(a('at_rating')), url: S(a('url')), vd: day(a('visit_date')) }; }) };
   if (k === 'Parks_Gardens') return { hparks: pts(null, function (a) { return { name: S(a('name')), rt: R(a('g_rating')), url: S(a('url')), vd: day(a('visit_date')) }; }) };
-  var st = {}; F.ids.forEach(function (id, i) { var a = get(i), v = a('geocache'), c = k === 'Geocache_Counties' ? a('geoid') || (a('statefp') && a('countyfp') ? a('statefp') + a('countyfp') : GH_CT[a('name')]) : a('cduid'); if (v != null && c) st[c] = v; }); return { status: st };
+  var st = {}; F.ids.forEach(function (id, i) { var a = get(i), v = a('geocache'), c = k === 'Geocache_Counties' ? ghCountyId({ geoid: a('geoid'), statefp: a('statefp'), countyfp: a('countyfp'), name: a('name') }) : a('cduid'); if (v != null && c) st[c] = v; }); return { status: st };
 }
 /* ---- reading ---- */
 function ghHead() {                                               // the newest version: {commit, tree: {path: sha}, date, msg}, or null while the repository is empty
@@ -5967,14 +5968,21 @@ function ghFetch(paths, tree, say) { var n = 0; return ghMany(paths, 6, function
 function ghLoad() { if (!gh.ready) gh.ready = Promise.all(['gh/data', 'gh/view', 'gh/conf', 'gh/pend'].map(idbGet)).then(function (v) { gh.data = v[0] || null; gh.view = v[1] || null; gh.conf = v[2] || []; gh.pend = v[3] || null; }); return gh.ready; }
 var GH_BIG = /^(layers|shapes|schema\.json|meta\.json)/;
 /* The map screens: at opening, fetch the small files that changed. True when something new was stored. */
+function ghCounty(put, tree) {                                    // the small county file can lack the US counties (versions before 20.1 wrote it by GEOID). Then their status is read from the county layer itself.
+  var st = put.status, ps = Object.keys(tree).filter(function (p) { return /^layers\/Geocache_Counties\//.test(p); }); if (!st || !ps.length || Object.keys(st).filter(function (x) { return /^\d{5}$/.test(x); }).length > 3000) return Promise.resolve();
+  return ghFetch(ps, tree).then(function (F) { ps.forEach(function (p) { JSON.parse(ghStr(F[p])).forEach(function (r) { var a = {}; Object.keys(r).forEach(function (k) { a[k.toLowerCase()] = r[k]; }); var id = ghCountyId(a); if (id && a.geocache != null) st[id] = a.geocache; }); }); });
+}
+function ghCountyId(a) { return a.geoid || (a.statefp && a.countyfp ? a.statefp + a.countyfp : GH_CT[a.name]); }
 function ghPullView(C, T) {
   return ghLoad().then(function () { return C || ghHead(); }).then(function (c) {
-    if (!c || (gh.view && gh.view.commit === c.sha)) return false;
+    var cur = gh.view && gh.view.v === 2; if (!c || (cur && gh.view.commit === c.sha)) return false;     // v: 2 since 20.2. Before that, or after loading a data file by hand, every file is read again
     return (T ? Promise.resolve(T) : ghTree(c)).then(function (tree) {
-      var ch = ghDiff(gh.view ? gh.view.tree : {}, tree, /^app\//), want = ch.filter(function (p) { return tree[p]; }); if (want.some(function (p) { return /counties/.test(p); })) ['app/counties_us.json', 'app/counties_ca.json'].forEach(function (p) { if (tree[p] && want.indexOf(p) < 0) want.push(p); });
+      var ch = ghDiff(cur ? gh.view.tree : {}, tree, /^app\//), want = ch.filter(function (p) { return tree[p]; }); if (want.some(function (p) { return /counties/.test(p); })) ['app/counties_us.json', 'app/counties_ca.json'].forEach(function (p) { if (tree[p] && want.indexOf(p) < 0) want.push(p); });
       return ghFetch(want, tree).then(function (F) {
         var put = {}, keep = {}; want.forEach(function (p) { var j = JSON.parse(ghStr(F[p])); Object.keys(j).forEach(function (k) { put[k] = k === 'status' ? Object.assign(put.status || {}, j.status) : j[k]; }); }); Object.keys(tree).forEach(function (p) { if (/^app\//.test(p)) keep[p] = tree[p]; });
-        if (want.length) put.built = c.committer.date.slice(0, 10); gh.view = put['gh/view'] = { commit: c.sha, tree: keep, at: c.committer.date }; return idbPut(put).then(function () { return want.length > 0; });
+        return ghCounty(put, tree).then(function () {
+        if (want.length) put.built = c.committer.date.slice(0, 10); gh.view = put['gh/view'] = { commit: c.sha, tree: keep, at: c.committer.date, v: 2 }; return idbPut(put).then(function () { if (want.length) gh.newMap = true; return want.length > 0; });
+        });
       });
     });
   });
@@ -6223,6 +6231,9 @@ function edSource(src) {                                          // switch betw
   edMoveEnd(); if (ed.src !== src) { ed.src = src; store.set('edSrc', src); var k = ed.layer; Object.assign(ed, edFresh()); ed.layer = k; edShelf = {}; ed.logs0 = ed.logs = null; ed.log = {}; ed.schema = null; ed.whole = {}; ed.full = null; ed.imp = null; clearHi(); }
   ed.files = false; gh.sureSeed = gh.sureMaster = null; if (src !== 'gh') return edGo(ed.layer).then(function () { edFiles(); });
   ed.busy = true; $('editor').inert = true; return ghLoad().then(ckLoad).then(edLogs).then(function () { return ghSay('Checking GitHub…'); }).then(function () { return ghPull(ghSay); }).then(function () { gh.err = ''; }, function (e) { gh.err = e.kind === 'off' ? e.message + 'Using the copy saved here.' : e.message; toast(gh.err); }).then(function () { return ghEnd(!!gh.err); }).then(function () { if (!ed.open) return; if (!ed.rows.length) edFiles(); else if (!gh.err && !gh.conf.length) edZoom(); });
+}
+function ghNewMap() {                                             // back on the map after its data changed: open it again with the new data
+  if (gh.newMap) setTimeout(function () { if (ed.open || rv.open) return; if (!$('itin').hidden) { toast('Newer map data is ready. It shows the next time you open the app.'); return; } store.set('flash', 'Your map data was updated'); location.reload(); }, 200);
 }
 function ghStart() {                                              // at opening: look for newer map data in the background
   if (IN_PREVIEW || !ghCfg()) return; var t0 = Date.now(); ghPullView().then(function (n) { gh.err = ''; if (!n) return; if (!ed.open && !rv.open && Date.now() - t0 < 8000 && !sheet.classList.contains('open') && $('itin').hidden) { store.set('flash', 'Your map data was updated'); location.reload(); } else toast('Newer map data is ready. It shows the next time you open the app.'); }).catch(function (e) { gh.err = e.kind === 'off' ? '' : e.message; if (gh.err) toast(gh.err); });
@@ -6475,7 +6486,7 @@ function edOne() {                                                // two tabs wo
   if (ed.mine || !navigator.locks) return Promise.resolve(true);
   return new Promise(function (res) { navigator.locks.request('geocations-editor', { signal: AbortSignal.timeout(1500) }, function () { ed.mine = true; res(true); return new Promise(function () {}); }).catch(function () { res(false); }); });
 }
-function edClose() { if (!ed.open) return; edMoveEnd(); ed.open = false; document.body.classList.remove('rv-open'); $('editor').hidden = true; clearHi(); edDots(); applyLayers(); map.invalidateSize(); }
+function edClose() { if (!ed.open) return; edMoveEnd(); ed.open = false; document.body.classList.remove('rv-open'); $('editor').hidden = true; clearHi(); edDots(); applyLayers(); map.invalidateSize(); ghNewMap(); }
 function edApplySql() { ed.sql = $('edSql').value; ed.pick = {}; $('edBody').scrollTop = 0; edRefresh(); if (ed.err) { $('edSql').focus(); return; } edShow(ed.view[0] || null, true); edZoom(); }
 function edZoom() {
   var b = L.latLngBounds([]); ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) b.extend([ll[1], ll[0]]); else { var g = edG(r); if (g && !(g.b[0] < -175 && g.b[2] > 170)) { b.extend([g.b[1], g.b[0]]); b.extend([g.b[3], g.b[2]]); } } });
@@ -6599,7 +6610,9 @@ function start2(data) {
   curDay = Math.min(D.itin.curDay != null ? D.itin.curDay : store.get('curDay', 0), Math.max(0, D.itin.days.length - 1));
   var st = data.status || null;
   D.counties.forEach(function (c) { prepCounty(c); if (st && st[c.id] != null) c.g = +st[c.id]; });
-  for (var k in edits) { var c = byId(k); if (c && edits[k].g === c.g) delete edits[k]; }
+  var old = {}, nOld = 0;                                         // taps from before the data had these counties as Found: the data wins. A county changed from Found on purpose keeps its tap.
+  for (var k in edits) { var c = byId(k); if (!c) continue; if (edits[k].g === c.g) delete edits[k]; else if (c.g === 1 && edits[k].was !== 1) { old[k] = edits[k]; nOld++; delete edits[k]; } }
+  if (nOld) { store.set('edits', edits); store.set('editsOld', Object.assign(store.get('editsOld', {}), old)); setTimeout(function () { toast(nOld + (nOld === 1 ? ' county' : ' counties') + ' marked earlier on this device now ' + (nOld === 1 ? 'shows' : 'show') + ' as Found, as in your data'); }, 3500); }
   setMode(mode); buildMap(); scInit(); if (location.hostname === 'localhost') window.__tpm = { map: map, D: D, scCompact: scCompact, scDraw: scDraw, evPlan: evPlan, evAutoPlan: evAutoPlan }; refreshChrome(); $('loading').hidden = true;
   var flash = store.get('flash', null); if (flash) { store.set('flash', null); toast(flash); }
   ghStart();
