@@ -1218,6 +1218,11 @@ table.rs { border-collapse: collapse; font-size: 13px; margin: 6px 0; } table.rs
 .dc-row .btn { min-width: 62px; justify-content: center; text-align: center; flex: none; } .dc-row .dc-0 { opacity: .55; } .dc-row small { display: block; color: var(--muted); font-size: 12.5px; } .dc-row small .link { font-size: 12.5px; }
 .dc-n { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: var(--itin); color: #fff; font-size: 12px; line-height: 18px; } .dc-n[hidden] { display: none; } .ed-chk.dc .rv-line { flex-wrap: wrap; }
 #edTop > .rv-line:first-child { gap: 6px; } #edTop > .rv-line:first-child .btn { padding-left: 11px; padding-right: 11px; }
+
+/* the brewery form: twelve parts to a row; three to a half row need room, so they get thirds of a row in a narrow panel */
+#edCard { container-type: inline-size; } .ed-f12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.ed-f12 .s2 { grid-column: span 2; } .ed-f12 .s4 { grid-column: span 4; } .ed-f12 .s6 { grid-column: span 6; } .ed-f12 .s12 { grid-column: 1 / -1; }
+@container (max-width: 560px) { .ed-f12 .s2 { grid-column: span 4; } .ed-f12 .s6 { grid-column: 1 / -1; } .ed-f12 .s2 + .s4:nth-last-child(2) { grid-column: span 8; } }
 </style>
 
 <div id="app">
@@ -1387,7 +1392,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Keep the app open until they are on GitHub.'); drawVisits(); refreshChrome(); mkSoon(); }
-var APP_VERSION = '20.10';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.11';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -2105,6 +2110,8 @@ function showPoint(kind, f) {
     h = head(f.want ? 'Brewery \u00b7 on your Want to Go list' : f.rt != null && f.rt >= 3.8 ? 'Brewery \u00b7 rated ' + f.rt.toFixed(2) : 'Brewery \u00b7 not visited yet', f.name) + '<dl>' +
       row('Untappd rating', f.rt != null ? f.rt.toFixed(2) : 'Not rated yet') + row('Type', bt) + row('Where', place(f)) + row('Address', f.addr) +
       (f.tmp ? row('Google says', 'Temporarily closed') : '') + '</dl>';
+    if (ghCfg()) { var bv = visitOf(f); h += bv ? '<div class="incounty"><div><div class="kicker">Visited</div><b>' + esc(bv.t) + '</b>' + (bv.notes ? '<br>' + esc(bv.notes) : '') + '</div><button class="link" type="button" data-act="unvisit" data-id="' + bv.id + '">Undo</button></div>'
+      : '<div class="form" style="margin-top:10px"><label for="vNote">Visit notes (optional)</label><input id="vNote" type="text" maxlength="400" autocomplete="off"></div><div class="row"><button class="btn primary" type="button" data-act="visit">Mark visited</button></div>'; }
     urlLabel = 'Google Maps';
     var utl = f.ut && /^https?:\/\//i.test(f.ut) ? f.ut : 'https://untappd.com/search?q=' + encodeURIComponent(f.name || '') + '&type=brewery';
     extra = '<a class="btn" href="' + esc(utl) + '" target="_blank" rel="noopener">Untappd</a>' + (f.web && /^https?:\/\//i.test(f.web) ? '<a class="btn" href="' + esc(f.web) + '" target="_blank" rel="noopener">Website</a>' : '');
@@ -2398,7 +2405,7 @@ function showExport() {
   if (!vs.length) h += '<p class="note">Open a planned place and tap Mark visited. For a place that was not planned, tap Add a place here (your GPS position, or the middle of the map), or press and hold the map.</p>';
   else {
     h += '<ul class="changes">';
-    vs.forEach(function (v) { h += '<li class="' + (v.done ? 'done' : '') + '"><span>' + esc(v.name || 'Unnamed') + ' <small style="color:var(--muted)">· ' + esc(STOPS[v.stop] ? STOPS[v.stop][0] : '') + '</small></span><span>' + esc(v.t.slice(5)) + ' <button class="link" type="button" data-act="delvisit" data-id="' + v.id + '" aria-label="Remove" style="padding:0 0 0 8px">×</button></span></li>'; });
+    vs.forEach(function (v) { h += '<li class="' + (v.done ? 'done' : '') + '"><span>' + esc(v.name || 'Unnamed') + ' <small style="color:var(--muted)">· ' + esc(STOPS[v.stop] ? STOPS[v.stop][0] : '') + (!v.done ? '' : v.was ? ', in your data' : ', sent for After a trip') + '</small></span><span>' + esc(v.t.slice(5)) + ' <button class="link" type="button" data-act="delvisit" data-id="' + v.id + '" aria-label="Remove" style="padding:0 0 0 8px">×</button></span></li>'; });
     h += '</ul>' + (mkOn() || rows.length ? '' : MK_CONN);
   }
   openSheet(h + tail); sheet._export = true;
@@ -2495,7 +2502,7 @@ function wire() {
     else if (act === 'impnew' || act === 'imprep') finishImport(sheet._imp, act === 'impnew');
     else if (act === 'selto') { var sj = b.getAttribute('data-j'); moveSelected(sj === 'new' ? 'new' : +sj); }
     else if (act === 'stopto') { moveToDay(curDay, +b.getAttribute('data-i'), +b.getAttribute('data-j')); closeSheet(); }
-    else if (act === 'visit' && sheet._point) { markVisited(sheet._point.f); showPoint(sheet._point.kind, sheet._point.f); }
+    else if (act === 'visit' && sheet._point) { markVisited(sheet._point.kind === 'brew' ? Object.assign({}, sheet._point.f, { stop: 1, notes: ($('vNote') || {}).value || null }) : sheet._point.f); showPoint(sheet._point.kind, sheet._point.f); }
     else if (act === 'unvisit') { removeVisit(b.getAttribute('data-id')); if (sheet._point) showPoint(sheet._point.kind, sheet._point.f); toast('Visit removed'); }
     else if (act === 'delvisit') { removeVisit(b.getAttribute('data-id')); showExport(); }
     else if (act === 'addhere') addPlaceForm(hereLatLng());
@@ -2646,8 +2653,8 @@ function idb() {
 function idbGetAll() {
   return idb().then(function (db) {
     return new Promise(function (res, rej) {
-      var out = {}, tx = db.transaction('kv'), st = tx.objectStore('kv'), left = LAYERS.length;
-      LAYERS.forEach(function (k) { var q = st.get(k); q.onsuccess = function () { if (q.result !== undefined) out[k] = q.result; if (!--left) res(out); }; q.onerror = function () { rej(q.error); }; });
+      var out = {}, tx = db.transaction('kv'), st = tx.objectStore('kv'), all = LAYERS.concat(VS_LATER.map(vsKey)), left = all.length;
+      all.forEach(function (k) { var q = st.get(k); q.onsuccess = function () { if (q.result !== undefined) out[k] = q.result; if (!--left) res(out); }; q.onerror = function () { rej(q.error); }; });
     });
   });
 }
@@ -5095,17 +5102,16 @@ var ED_LAYERS = {
   Breweries: {
     label: 'Breweries', one: 'brewery', geom: 'point', move: 1, add: 1, name: 'Name', cols: ['City', 'State', 'Brewery_Type', 'UT_RATING', 'Status'], w: [1.1, 44, 0.8, 48, 1], extra: 'NOTES', find: ['City', 'State', 'Address'],
     is: function (P) { return 'Name' in P && 'Brewery_Type' in P && 'VISITED' in P && !('FOUND_BY' in P) && !('ADD_' in P); },
-    fields: [
-      { f: 'Name', t: 'text', n: 255, req: 1, wide: 1, tidy: 1 },
-      { f: 'Brewery_Type', l: 'Type', t: 'pick', of: ['nano', 'micro', 'brewpub', 'regional', 'macro', 'contract'] },
-      { f: 'Status', on: 'STATUS_DATE', t: 'code', of: { 0: 'Open', 1: 'Permanently closed', 2: 'Temporarily closed', 3: 'Moved', 4: 'Not found on Google' } },
-      { f: 'WANT', l: 'Want to Go', t: 'yes' }, { f: 'UT_RATING', on: 'UT_CHECKED', l: 'Untappd rating', t: 'num', min: 0, max: 5 },
-      { f: 'VISITED', l: 'Visited', t: 'yes' }, { f: 'VISIT_DATE', l: 'Visit date', t: 'date' }, { f: 'VISIT_NOTES', l: 'Visit notes', t: 'text', n: 500, wide: 1 },
-      { f: 'Address', t: 'text', n: 255, wide: 1, copy: 1 }, { f: 'City', t: 'text', n: 100 }, { f: 'State', t: 'text', n: 50 }, { f: 'Country', t: 'text', n: 50 }, { f: 'DUP_OF', l: 'Duplicate of #', t: 'oid' },
-      { f: 'MOVED_TO', l: 'Moved to', t: 'text', n: 255, wide: 1 },
-      { f: 'GMAPS_LINK', l: 'Google link', t: 'link', n: 500, wide: 1, ok: rvGmOk, bad: 'That is not a Google Maps link' },
-      { f: 'UT_LINK', l: 'Untappd link', t: 'link', n: 500, wide: 1, ok: rvUtOk, bad: 'That is not an untappd.com link' },
-      { f: 'Website', t: 'link', n: 255, wide: 1 }, { f: 'NOTES', l: 'Notes', t: 'text', n: 500, wide: 1, full: 1 }],
+    fields: [                                                     // s: width out of 12; Brett's six rows
+      { f: 'Name', t: 'text', n: 255, req: 1, tidy: 1, s: 6 }, { f: 'UT_RATING', on: 'UT_CHECKED', l: 'Untappd rating', t: 'num', min: 0, max: 5, s: 2 },
+      { f: 'Brewery_Type', l: 'Type', t: 'pick', of: ['nano', 'micro', 'brewpub', 'regional', 'macro', 'contract'], s: 2 },
+      { f: 'Status', on: 'STATUS_DATE', t: 'code', of: { 0: 'Open', 1: 'Permanently closed', 2: 'Temporarily closed', 3: 'Moved', 4: 'Not found on Google' }, s: 2 },
+      { f: 'WANT', l: 'Want to Go', t: 'yes', s: 4 }, { f: 'VISITED', l: 'Visited', t: 'yes', s: 4 }, { f: 'VISIT_DATE', l: 'Visit date', t: 'date', s: 4 },
+      { f: 'Address', t: 'text', n: 255, copy: 1, s: 6 }, { f: 'City', t: 'text', n: 100, s: 2 }, { f: 'State', t: 'text', n: 50, s: 2 }, { f: 'Country', t: 'text', n: 50, s: 2 },
+      { f: 'GMAPS_LINK', l: 'Google link', t: 'link', n: 500, ok: rvGmOk, bad: 'That is not a Google Maps link', s: 4 },
+      { f: 'UT_LINK', l: 'Untappd link', t: 'link', n: 500, ok: rvUtOk, bad: 'That is not an untappd.com link', s: 4 }, { f: 'Website', t: 'link', n: 255, s: 4 },
+      { f: 'VISIT_NOTES', l: 'Visit notes', t: 'text', n: 500, s: 6 }, { f: 'DUP_OF', l: 'Duplicate of #', t: 'oid', s: 2 }, { f: 'MOVED_TO', l: 'Moved to', t: 'text', n: 255, s: 4 },
+      { f: 'NOTES', l: 'Notes', t: 'text', n: 500, s: 12 }],
     fresh: { VISITED: 0, WANT: 0, Status: 0, Country: 'United States' }, stay: 'To take a brewery out for good, use Exclude Breweries in Pro, so no tool offers it again.',
     // what Pro should record along with a change, so the tools treat it as yours
     also: { _ROW: function () { return { SOURCE: 'Added by hand' }; }, SHAPE: function () { return { LOC_FROM: 'Breweries visited' }; }, Status: function () { return { STATUS_DATE: isoToday() }; }, UT_RATING: function (v) { return { UT_CHECKED: v == null ? '' : isoToday() }; }, Brewery_Type: function () { return { TYPE_FROM: 'By hand' }; } },
@@ -5381,12 +5387,12 @@ function edCard() {
     Object.keys(L.links).map(function (k) { var u = edVal(r, L.links[k][1]); return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="edL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + L.links[k][0] + '<kbd>' + k + '</kbd></a>' : ''; }).join('') + '</div>';
   if (edGone(r)) { el.innerHTML = h + dcHtml(r) + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be ' + (log._WHY ? 'moved to Excluded_Breweries: ' + esc(log._WHY.v) : 'deleted from ' + esc(ed.layer)) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
   h += ckHtml(r) + dcHtml(r);
-  if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>'
+  if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates or a street address.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates or a street address" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>' + (edF('Address') && edHas('Address') ? '<div class="rv-line" style="margin-top:6px"><button class="btn" type="button" data-ed="mvad">Go to the address below</button></div>' : '') + '<p class="sm' + (ed.mv.say && ed.mv.say[1] ? ' rv-no' : '') + '" id="edAd" role="status">' + esc(ed.mv.say ? ed.mv.say[0] : '') + '</p>'
     : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + (r.o > 0 ? was('SHAPE') : '') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
   if (L.geom === 'line') h += ed.ln ? edLnCard() : '<div class="ed-loc"><div class="rv-line"><span style="flex:1">' + (edVal(r, 'LINE') ? edText('LINE', edVal(r, 'LINE')) + ' line' : r.g ? 'Load your Routes export again (Files) to edit this line' : 'No line yet') + (r.o > 0 ? was('LINE') : '') + '</span><button class="btn" type="button" data-ed="ln">' + (edVal(r, 'LINE') || r.g ? 'Edit the line' : 'Draw the line') + '</button></div></div>';
-  h += '<div class="ed-form">' + L.fields.filter(function (F) { return edHas(F.f); }).map(function (F) {
+  h += '<div class="' + (L.fields[0].s ? 'ed-form ed-f12' : 'ed-form') + '">' + L.fields.filter(function (F) { return edHas(F.f); }).map(function (F) {
     var why = F.lock ? F.lock(r) : '', v = edVal(r, F.f), t = F.tidy && v ? rvTidy(v) : v;
-    return '<div class="' + (F.wide === 2 || F.full ? 'wide full' : F.wide ? 'wide' : '') + (log[F.f] && r.o > 0 ? ' mod' : '') + '"><label for="edf' + F.f + '">' + esc(edLabel(F.f)) + '</label>' + (F.wide === 2 ? '<textarea id="edf' + F.f + '" data-f="' + F.f + '" rows="2">' + esc(v) + '</textarea>' : F.copy ? '<span class="ed-cp">' + edCtl(F, v, 'edf' + F.f, why) + '<button type="button" data-ed="copy" data-v="' + F.f + '" aria-label="Copy the address" title="Copy the address with its city and state">' + ED_COPY + '</button></span>' : edCtl(F, v, 'edf' + F.f, why)) + (F.on ? edOn(r, F) : '') + (why ? '<small class="ed-was">' + esc(why) + '</small>' : '') + (r.o > 0 ? was(F.f) : '') + (F.tidy && t !== v ? '<small class="ed-was">By your naming rules: <button class="link" type="button" data-ed="tidy" data-v="' + F.f + '">' + esc(t) + '</button></small>' : '') + '</div>';
+    return '<div class="' + (F.s ? 's' + F.s : F.wide === 2 || F.full ? 'wide full' : F.wide ? 'wide' : '') + (log[F.f] && r.o > 0 ? ' mod' : '') + '"><label for="edf' + F.f + '">' + esc(edLabel(F.f)) + '</label>' + (F.wide === 2 ? '<textarea id="edf' + F.f + '" data-f="' + F.f + '" rows="2">' + esc(v) + '</textarea>' : F.copy ? '<span class="ed-cp">' + edCtl(F, v, 'edf' + F.f, why) + '<button type="button" data-ed="copy" data-v="' + F.f + '" aria-label="Copy the address" title="Copy the address with its city and state">' + ED_COPY + '</button></span>' : edCtl(F, v, 'edf' + F.f, why)) + (F.on ? edOn(r, F) : '') + (why ? '<small class="ed-was">' + esc(why) + '</small>' : '') + (r.o > 0 ? was(F.f) : '') + (F.tidy && t !== v ? '<small class="ed-was">By your naming rules: <button class="link" type="button" data-ed="tidy" data-v="' + F.f + '">' + esc(t) + '</button></small>' : '') + '</div>';
   }).join('') + '</div>';
   var ro = Object.keys(r.p).filter(function (f) { return f !== 'OBJECTID' && !edF(f) && !edNil(r.p[f]) && String(r.p[f]).trim() && !/^shape_/i.test(f); });
   if (ro.length && !L.bare) h += '<p class="sm" style="margin-top:8px">Not edited here: ' + ro.map(function (f) { return f + ' ' + esc(edText(f, r.p[f])); }).join(' · ') + '</p>';
@@ -5471,6 +5477,27 @@ function edShow(r, still) {
 function edAfter() { var c = $('edCard'), s = c.scrollTop; edTop(); edBody(); edDots(); edCard(); edHi(); c.scrollTop = s; }   // after a change, rows stay put until the filter is applied again
 function edMoveAt(ll) { ed.mv.ll = ll; if (ed.mv.pin) ed.mv.pin.setLatLng(ll); else { ed.mv.pin = L.marker(ll, { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: '<div class="ed-pin"></div>' }) }).addTo(map); ed.mv.pin.on('drag', function () { ed.mv.ll = ed.mv.pin.getLatLng(); edMoveText(); }); } edMoveText(); }
 function edMoveText() { var i = $('edLL'); if (i) i.value = ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6); }
+/* ---- moving a point to a street address (OpenRouteService, with your key) ---- */
+function adText() {                                              // the address on the form, with its city and state
+  var val = function (f) { var i = $('edf' + f); return i ? i.value.trim() : ''; }, a = val('Address'); if (!a) return '';
+  return [a].concat(['City', 'State'].map(val).filter(function (x) { return x && !new RegExp('(^|[\\s,])' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[\\s,])', 'i').test(a.split(',').slice(1).join(',')); })).join(', ');
+}
+function adSay(t, bad) { var e = $('edAd'); if (e) { e.textContent = t; e.classList.toggle('rv-no', !!bad); } if (ed.mv) ed.mv.say = [t, bad]; }
+function adGo(t) {                                                // put the pin on an address; the point itself moves only with Keep this spot
+  var mv = ed.mv, r = ed.cur; if (!mv || mv.busy) return; t = String(t || '').trim();
+  if (!t) { adSay('Type an address first.', true); return; } if (!/[a-z]{2}/i.test(t)) { adSay('That could not be read as coordinates or an address.', true); return; }
+  if (!orsKey()) { adSay('Finding an address needs your OpenRouteService key on this computer. Add it under Drive times setup, at the bottom of the itinerary.', true); return; }
+  var land = $('edfCountry') ? $('edfCountry').value.trim() : '', c = mv.ll, home = !land || /^(united states|usa?|canada)$/i.test(land); mv.busy = true; adSay('Looking for ' + t + '…');
+  fetch('https://api.openrouteservice.org/geocode/search?api_key=' + encodeURIComponent(orsKey()) + '&size=1' + (home ? '&boundary.country=US,CA' : '') + (c ? '&focus.point.lon=' + c.lng.toFixed(3) + '&focus.point.lat=' + c.lat.toFixed(3) : '') + '&text=' + encodeURIComponent(t)).then(function (q) {
+    if (q.status === 401 || q.status === 403) throw new Error('OpenRouteService did not accept your key.'); if (q.status === 429) throw new Error('OpenRouteService has had enough searches for now. Try again in a few minutes.'); if (!q.ok) throw new Error('OpenRouteService did not answer. Try again.'); return q.json();
+  }, function () { throw new Error(navigator.onLine === false ? 'No connection just now.' : 'OpenRouteService could not be reached. Try again.'); }).then(function (j) {
+    if (ed.mv !== mv || ed.cur !== r) return; mv.busy = false; var f = j && j.features && j.features[0], p = f && f.properties, no = /^\s*(\d+)/.exec(t), at = f && f.geometry.coordinates;
+    if (!f || !/^(address|venue|street)$/.test(p.layer)) { adSay('That address was not found' + (p && p.label ? ', only ' + p.label : '') + '. The pin has not moved.', true); return; }
+    edMoveAt(L.latLng(+at[1], +at[0])); map.setView([+at[1], +at[0]], Math.max(map.getZoom(), p.layer === 'street' ? 16 : 18), { animate: false });
+    var rough = p.layer === 'street' ? 'Only the street was found' : no && p.housenumber && String(p.housenumber) !== no[1] ? 'The nearest number found is ' + p.housenumber : '';
+    adSay((rough ? rough + ': ' : 'Found ') + (p.label || t) + '. This can be off by a building or more, so check the imagery and drag the pin if needed.', !!rough);
+  }).catch(function (e) { if (ed.mv !== mv) return; mv.busy = false; adSay(e.message, true); });
+}
 function edMoveStart() { var ll = edVal(ed.cur, 'SHAPE'); ed.mv = { ll: null, pin: null }; edCard(); edMoveAt(ll ? L.latLng(ll[1], ll[0]) : map.getCenter()); $('edCard').scrollTop = 0; }
 function edMoveEnd() { edLnKeep(); if (!ed.mv) return; if (ed.mv.pin) map.removeLayer(ed.mv.pin); ed.mv = null; }
 function edMoveOk() {
@@ -5959,7 +5986,7 @@ function ghEnc(P) {                                               // [lon, lat] 
 function ghView(k, F) {
   var at = {}, S = function (v) { return v == null ? null : String(v).trim() || null; }, R = function (v, n) { if (v == null || v === '') return null; var m = Math.pow(10, n == null ? 1 : n); return Math.round(v * m) / m; }, day = function (v) { return v == null ? null : typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : String(v).slice(0, 10); }; F.cols.forEach(function (c, i) { at[c.toLowerCase()] = i; });
   var get = function (i) { return function (f) { return at[f] == null ? null : F.vals[i][at[f]]; }; }, slim = function (o) { var r = {}; Object.keys(o).forEach(function (x) { if (o[x] != null && o[x] !== false && o[x] !== '') r[x] = o[x]; }); return r; };
-  var pts = function (ok, fn) { var out = []; F.ids.forEach(function (id, i) { var a = get(i), g; if (!F.geo[i] || (ok && !ok(a))) return; g = gpRead(F.geo[i]).coordinates; var d = fn(a); d.x = R(g[0], 5); d.y = R(g[1], 5); out.push(slim(d)); }); return out; };
+  var pts = function (ok, fn) { var out = []; F.ids.forEach(function (id, i) { var a = get(i), g; if (!F.geo[i] || (ok && !ok(a))) return; g = gpRead(F.geo[i]).coordinates; var d = fn(a); if (VS_LATER.indexOf(k) >= 0) d.oid = id; d.x = R(g[0], 5); d.y = R(g[1], 5); out.push(slim(d)); }); return out; };
   if (k === 'Breweries') return {
     brews: pts(function (a) { return a('visited') !== 1 && a('dup_of') == null && a('status') !== 1 && a('status') !== 3; }, function (a) { var rt = R(a('ut_rating'), 2), ut = S(a('ut_link')); return { name: S(a('name')) || 'Brewery', kind: S(a('brewery_type')), city: S(a('city')), st: S(a('state')), addr: S(a('address')), rt: rt, want: a('want') === 1 ? 1 : null, top: a('want') === 1 || (rt != null && rt >= 3.9) ? 1 : null, tmp: a('status') === 2 ? 1 : null, ut: ut && ut.indexOf('untappd.com/search') < 0 ? ut : null, url: S(a('gmaps_link')), web: S(a('website')) }; }),
     hbrew: pts(function (a) { return a('visited') === 1 && a('dup_of') == null; }, function (a) { return { name: S(a('name')), city: S(a('city')), st: S(a('state')), ctry: S(a('country')), addr: S(a('address')), note: S(a('visit_notes') || a('comment')), closed: a('status') === 1, moved: a('status') === 3, mto: S(a('moved_to')), url: S(a('gmaps_link')), vd: day(a('visit_date')) }; }) };
@@ -5992,7 +6019,7 @@ function ghPullView(C, T) {
     return (T ? Promise.resolve(T) : ghTree(c)).then(function (tree) {
       var ch = ghDiff(cur ? gh.view.tree : {}, tree, /^app\//), want = ch.filter(function (p) { return tree[p]; }); if (want.some(function (p) { return /counties/.test(p); })) ['app/counties_us.json', 'app/counties_ca.json'].forEach(function (p) { if (tree[p] && want.indexOf(p) < 0) want.push(p); });
       return ghFetch(want, tree).then(function (F) {
-        var put = {}, keep = {}; want.forEach(function (p) { var j = JSON.parse(ghStr(F[p])); Object.keys(j).forEach(function (k) { put[k] = k === 'status' ? Object.assign(put.status || {}, j.status) : j[k]; }); }); Object.keys(tree).forEach(function (p) { if (/^app\//.test(p)) keep[p] = tree[p]; });
+        var put = {}, keep = {}; want.forEach(function (p) { var j = JSON.parse(ghStr(F[p])); Object.keys(j).forEach(function (k) { put[k] = k === 'status' ? Object.assign(put.status || {}, j.status) : j[k]; }); }); ch.forEach(function (p) { var m = /^app\/(later_\w+)\.json$/.exec(p); if (m && !tree[p]) put[m[1]] = []; }); Object.keys(tree).forEach(function (p) { if (/^app\//.test(p)) keep[p] = tree[p]; });
         return ghCounty(put, tree).then(function () { var s = olWant(tree); return s ? olPull(tree).then(function (L) { put.counties = L; return s; }) : (gh.view || {}).ol || ''; }).then(function (ol) { var some = want.length > 0 || !!put.counties;
         if (want.length) put.built = c.committer.date.slice(0, 10); gh.view = put['gh/view'] = { commit: c.sha, tree: keep, at: c.committer.date, v: 2, ol: ol }; return idbPut(put).then(function () { if (some) gh.newMap = true; return some; });
         });
@@ -6088,7 +6115,7 @@ function ghCommit(rvw, say, tries) {                               // rvw: null 
     p = p.then(function () { return ghExcl(X, out); }); if (rvw) p = p.then(function () { return rvw.tidy ? tyRun(X, P) : rvw.goog ? goAddCands(X, rvw.goog, P) : ghReview(X, rvw.dec, rvw.pro, P); });
     return p.then(function () { if (rvw && !P.n) throw Object.assign(ghErr('left', ''), { left: P.left }); return ghMany(Object.keys(touch), 1, function (k) {
       var only = {}; touch[k].r.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[0]] = 1; }); if (GH_SHAPES[S.layers[k].shape]) touch[k].s.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[1]] = 1; });
-      return ghFiles(k, full[k], S.layers[k], Object.keys(only)).then(function (m) { Object.assign(files, m); if (GH_VIEW[k]) files['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, full[k]))); });
+      return ghFiles(k, full[k], S.layers[k], Object.keys(only)).then(function (m) { Object.assign(files, m, ghViews(k, full[k])); });
     }); }).then(function () {
       if (!OL_LAYERS.some(function (k) { return S.layers[k]; }) || (gh.data.tree[OL_FILE] && !OL_LAYERS.some(function (k) { return touch[k] && touch[k].s.length; }))) return; return say('Preparing the county outlines…').then(function () { return olFile(function (k) { return full[k] ? Promise.resolve(full[k]) : idbGet('gh/full:' + k); }); }).then(function (b) { if (b) files[OL_FILE] = b; });
     }).then(function () {
@@ -6122,7 +6149,7 @@ function ghSeed() {
   ed.busy = true; gh.err = ''; var c = ghCfg(), S = ed.schema, files = {}, meta = { format: 1, next: {} }, C, T = {};
   ghSay('Preparing your data…').then(ghLoad).then(ghHead).then(function (h) { if (h) return h; return ghAsk('PUT', '/contents/README.md', { message: 'Start', content: ghB64(ghBytes('# Geocations data\n\nWritten by the Geocations app. Please do not edit these files by hand.\n')) }).then(ghHead); })
     .then(function (h) { C = h; return ghTree(h); }).then(function (t) { T = t; return t['meta.json'] ? ghGet(t['meta.json']).then(function (b) { var o = JSON.parse(ghStr(b)); meta.next = o.next || {}; if (o.master) meta.master = o.master; }) : null; })
-    .then(function () { return ghMany(st.all, 1, function (k) { return ghSay('Preparing ' + k + '…').then(function () { return idbGet('full:' + k); }).then(function (F) { F = ghNorm(F, S.layers[k]); var R = ED_LAYERS[k] ? ghApply(k, F, S.layers[k], ed.logs[k] || {}, meta.next[k] || 1) : { F: F, next: F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, meta.next[k] || 1) }; meta.next[k] = R.next; return ghFiles(k, R.F, S.layers[k]).then(function (m) { Object.assign(files, m); if (GH_VIEW[k]) files['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, R.F))); }); }); }); })
+    .then(function () { return ghMany(st.all, 1, function (k) { return ghSay('Preparing ' + k + '…').then(function () { return idbGet('full:' + k); }).then(function (F) { F = ghNorm(F, S.layers[k]); var R = ED_LAYERS[k] ? ghApply(k, F, S.layers[k], ed.logs[k] || {}, meta.next[k] || 1) : { F: F, next: F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, meta.next[k] || 1) }; meta.next[k] = R.next; return ghFiles(k, R.F, S.layers[k]).then(function (m) { Object.assign(files, m, ghViews(k, R.F)); }); }); }); })
     .then(function () {
       files['schema.json'] = ghBytes(JSON.stringify(S, null, 1) + '\n'); files['meta.json'] = ghBytes(JSON.stringify(meta) + '\n'); Object.keys(T).forEach(function (p) { if ((GH_BIG.test(p) || /^app\//.test(p)) && !(p in files)) files[p] = null; });
       return ghPush(files, { sha: C.tree.sha, map: T }, C.sha, 'All layers from Pro, exported ' + String(S.made || '').slice(0, 10) + '\n\nSaved on ' + (c.who || 'a computer'), ghSay);
@@ -6936,8 +6963,8 @@ function liWire() { $('editor').addEventListener('click', function (ev) {
   edReady().then(function () { if (a === 'prog') { li.prog = li.prog ? false : liProg(); edSwitch(on); return edReady().then(function () { edFiles(); }); } if (a === 'look') { ed.files = false; ed.tab = 'mod'; edRefresh(); edShow(ed.view[0] || null); return; } var u = ed.undo[ed.undo.length - 1]; if (u && li.rep && u.what === li.rep.did) { ed.undo.pop(); u.b.forEach(function (x) { if (ed.by[x[0]]) edPut(ed.by[x[0]], x[1], x[2]); }); edKeep(); li.rep = null; toast('Taken back'); } else toast('Undo your later edits first'); edSwitch(on); return edReady().then(function () { edRefresh(); edFiles(); }); });
 }); }
 /* ================= What you tap on the map, saved to GitHub from any device =================
-   County taps go straight into the county layer. Places marked visited go to inbox/<device>.json, which After a trip
-   picks up on the computer. Only the few small files needed are read, so it works on a phone without the full copy. */
+   County taps go straight into the county layer, and visits into the row of the place (visit.js). New places go to
+   inbox/<device>.json, which After a trip picks up on the computer. Only the few small files needed are read, so it works on a phone without the full copy. */
 var mk = { busy: false, err: '', note: '' };
 function mkOn() { return !IN_PREVIEW && !!ghCfg() && !mk.pro && !(gh.data && gh.data.meta && gh.data.meta.master !== 'github'); }
 function mkSay(t) { mk.note = t; var e = $('mkNote'); if (e) e.textContent = t; return ghWait(0); }
@@ -6951,9 +6978,9 @@ function mkLight(make, say, tries) {                              // read a few 
 function mkRows(a) { return ghBytes('[\n' + a.map(function (r) { return JSON.stringify(r); }).join(',\n') + '\n]\n'); }   // the same layout as a save from the editor
 function mkPlace(v) { return { id: v.id, stop: v.stop, name: v.name, x: v.x, y: v.y, t: v.t, url: v.url || null, notes: v.notes || null, g: v.g, at: v.at, len: v.len }; }
 function mkSave(all) {
-  if (mk.busy) return Promise.resolve(); if (mk.auto) return mk.auto.then(function () { return mkSave(all); }); var ids = Object.keys(edits).filter(function (k) { return (all || !edits[k].done) && byId(k); }), want = {}, vs = visits.filter(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }), missing = []; if (!ids.length && !vs.length) return Promise.resolve();
-  ids.forEach(function (k) { want[k] = { g: edits[k].g, t: edits[k].t }; }); mk.busy = true; mk.err = ''; mk.note = 'Connecting to GitHub…'; showExport();
-  var box = 'inbox/' + goDev() + '.json'; return mkLight(function (T, get) {
+  if (mk.busy) return Promise.resolve(); if (mk.auto) return mk.auto.then(function () { return mkSave(all); }); var ids = Object.keys(edits).filter(function (k) { return (all || !edits[k].done) && byId(k); }), want = {}, missing = []; if (!ids.length) return Promise.resolve();
+  ids.forEach(function (k) { want[k] = { g: edits[k].g, t: edits[k].t }; }); mk.busy = true; mk.err = ''; mk.errA = false; mk.note = 'Connecting to GitHub…'; showExport();
+  return mkLight(function (T, get) {
     missing = []; var files = {}, what = [], p = Promise.resolve(); [['Geocache_Counties', 'US'], ['Geocache_Counties_Canada', 'CA']].forEach(function (L) {
       var mine = ids.filter(function (k) { return (byId(k).c === 'US') === (L[1] === 'US'); }); if (!mine.length) return; var re = new RegExp('^layers/' + L[0] + '/'), ps = Object.keys(T).filter(function (q) { return re.test(q); }), app = 'app/' + GH_VIEW[L[0]] + '.json';
       p = p.then(function () { mkSay('Reading the counties…'); return get(ps.concat(T[app] ? [app] : [])); }).then(function (F) {
@@ -6962,19 +6989,18 @@ function mkSave(all) {
         if (n) what.push((L[1] === 'US' ? 'US counties: ' : 'Canadian provinces: ') + n + ' changed on the map');
       });
     });
-    if (vs.length) p = p.then(function () { return T[box] ? get([box]) : {}; }).then(function (F) { var old = F[box] || [], have = {}; old.forEach(function (v) { have[v.id] = 1; }); var add = vs.filter(function (v) { return !have[v.id]; }); if (add.length) { files[box] = mkRows(old.concat(add.map(mkPlace))); what.push(pl(add.length, 'place') + ' marked visited, waiting for After a trip'); } });
     return p.then(function () { return Object.keys(files).length ? { files: files, msg: what.join('; ') || 'Counties' } : null; });
   }, mkSay, 0).then(function () {
-    ids.forEach(function (k) { if (missing.indexOf(k) >= 0 || !edits[k]) return; var c = byId(k); c.g = want[k].g; if (edits[k].g === want[k].g) delete edits[k]; else edits[k].was = c.g; }); vs.forEach(function (v) { v.done = true; }); undoStack = []; store.set('edits', edits); store.set('visits', visits); redrawCounties(); drawVisits();
+    ids.forEach(function (k) { if (missing.indexOf(k) >= 0 || !edits[k]) return; var c = byId(k); c.g = want[k].g; if (edits[k].g === want[k].g) delete edits[k]; else edits[k].was = c.g; }); undoStack = []; store.set('edits', edits); store.set('visits', visits); redrawCounties(); drawVisits();
     return ghPullView().catch(function () {}).then(function () { gh.newMap = false; if (gh.data && ed.src === 'gh' && !ed.busy) return ghPull(function () { return ghWait(0); }).catch(function () {}); });
   }).then(function () { var n = ids.length - missing.length; mk.busy = false; mk.err = missing.length ? pl(missing.length, 'county').replace('countys', 'counties') + ' could not be found in your data: ' + missing.map(function (k) { return byId(k).n; }).join(', ') : ''; toast('Saved to GitHub'); }, function (e) {
     mk.busy = false; mk.err = e.kind === 'off' ? 'No signal just now. Everything is kept on this device; save again when you have a connection.' : e.kind === 'role' ? 'This device\'s key can only read. To save from here, make a key with Contents set to Read and write, then put it in with Layers > Map data from GitHub > Replace the key. Nothing is lost: your changes stay here.' : (e && e.message) || 'Not saved';
     if (mk.pro) toast(mk.err);
-  }).then(function () { mk.at = Object.keys(edits).length + '|' + visits.length; mk.note = ''; refreshChrome(); if (sheet._export && sheet.classList.contains('open')) showExport(); });
+  }).then(function () { mk.at = Object.keys(edits).length + '|' + visits.length; mk.note = ''; mkSoon(500); refreshChrome(); if (sheet._export && sheet.classList.contains('open')) showExport(); });
 }
 function mkHtml() {                                               // the top of Changes to save, on a device connected to GitHub
   var n = pendingCount(), v = visits.filter(function (x) { return !x.done && !PLAN_ONLY[x.stop]; }).length, old = Object.keys(edits).filter(function (k) { return edits[k].done && byId(k); }).length, a = n ? n + (n === 1 ? ' county' : ' counties') : '';
-  return '<div class="row"><button class="btn primary" type="button" data-act="mksave"' + (a && !mk.busy ? '' : ' disabled') + '>' + (mk.busy ? 'Saving…' : a ? 'Save ' + a + ' to GitHub' : 'No counties to save') + '</button></div><p class="note" id="mkNote" role="status">' + (mk.busy ? esc(mk.note) : mk.err && mk.at === Object.keys(edits).length + '|' + visits.length ? '<b>' + esc(mk.err) + '</b>' : (a ? 'Counties go straight into your master data.' : 'Counties you tap show up here to save.') + (v ? ' ' + pl(v, 'place') + ' marked visited will go to GitHub by ' + (v === 1 ? 'itself' : 'themselves') + '.' : ' Places you mark visited go to GitHub by themselves.') + ' They wait there for After a trip, in Edit data on the computer.') + '</p>' + (old && !mk.busy ? '<div class="row"><button class="btn" type="button" data-act="mkall">Also save ' + old + ' earlier ' + (old === 1 ? 'change' : 'changes') + ' already put in a file</button></div>' : '');
+  return '<div class="row"><button class="btn primary" type="button" data-act="mksave"' + (a && !mk.busy ? '' : ' disabled') + '>' + (mk.busy ? 'Saving…' : a ? 'Save ' + a + ' to GitHub' : 'No counties to save') + '</button></div><p class="note" id="mkNote" role="status">' + (mk.busy ? esc(mk.note) : mk.err && mk.at === Object.keys(edits).length + '|' + visits.length ? '<b>' + esc(mk.err) + '</b>' : (a ? 'Counties go straight into your master data.' : 'Counties you tap show up here to save.') + (v ? ' ' + pl(v, 'place') + ' marked visited will go to GitHub by ' + (v === 1 ? 'itself' : 'themselves') + '.' : ' Places you mark visited go to GitHub by themselves.') + ' A place that is already in your data gets the visit right away. New places wait for After a trip, in Edit data on the computer.') + '</p>' + (old && !mk.busy ? '<div class="row"><button class="btn" type="button" data-act="mkall">Also save ' + old + ' earlier ' + (old === 1 ? 'change' : 'changes') + ' already put in a file</button></div>' : '');
 }
 /* ---- the computer's side: places waiting from the phones ---- */
 function mkInbox() { return ghHead().then(function (c) { return c ? ghTree(c) : {}; }).then(function (T) { var ps = Object.keys(T).filter(function (p) { return /^inbox\/[\w-]+\.json$/.test(p); }); return ghFetch(ps, T).then(function (F) { var out = []; ps.forEach(function (p) { JSON.parse(ghStr(F[p])).forEach(function (v) { v.box = p; out.push(v); }); }); return out; }); }); }
@@ -6983,22 +7009,110 @@ function mkFiled(done) {                                          // done: {path
 }
 /* ---- places go to GitHub by themselves, into this device's inbox file ---- */
 function mkSoon(ms) { clearTimeout(mk.timer); mk.timer = setTimeout(mkAuto, ms == null ? 8000 : ms); }
-function mkGone(v) { if (!v.done && !mk.auto) return; var g = store.get('visitGone', []); g.push(v.id); store.set('visitGone', g); }      // taken back after it was sent: it leaves the inbox too
+function mkGone(v) { if (v.was) { var u = store.get('visitBack', []); u.push({ k: v.was.k, o: v.was.o, set: v.was.set, n: v.name || 'a place' }); store.set('visitBack', u); return; } if (!v.done && !mk.auto) return; var g = store.get('visitGone', []); g.push(v.id); store.set('visitGone', g); }      // taken back after it was sent: it leaves the inbox too
 function mkAuto() {
   clearTimeout(mk.timer); if (!mkOn() || mk.auto) return Promise.resolve(); if (mk.busy) { mkSoon(); return Promise.resolve(); }
-  var vs = visits.filter(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }), gone = store.get('visitGone', []), box = 'inbox/' + goDev() + '.json'; if (!vs.length && !gone.length) return Promise.resolve();
+  var vs = visits.filter(function (v) { return !v.done && !PLAN_ONLY[v.stop]; }), gone = store.get('visitGone', []), back = store.get('visitBack', []), box = 'inbox/' + goDev() + '.json', X; if (!vs.length && !gone.length && !back.length) return Promise.resolve();
   mk.auto = mkLight(function (T, get) {
-    return (T[box] ? get([box]) : Promise.resolve({})).then(function (F) {
-      var old = F[box] || [], have = {}, left = old.filter(function (v) { return gone.indexOf(v.id) < 0; }); old.forEach(function (v) { have[v.id] = 1; }); var add = vs.filter(function (v) { return !have[v.id] && gone.indexOf(v.id) < 0; }), all = left.concat(add.map(mkPlace)), files = {}; if (!add.length && left.length === old.length) return null;
-      files[box] = all.length ? mkRows(all) : null; return { files: files, msg: add.length ? pl(add.length, 'place') + ' marked visited, waiting for After a trip' : pl(old.length - left.length, 'place') + ' marked visited, taken back' };
+    X = vsNew(T, get); return (T[box] ? get([box]) : Promise.resolve({})).then(function (F) {
+      var old = F[box] || [], have = {}, left = old.filter(function (v) { return gone.indexOf(v.id) < 0; }), wait = [], files = {}, what = [], p = Promise.resolve(); old.forEach(function (v) { have[v.id] = 1; });
+      back.forEach(function (u) { p = p.then(function () { return vsUndo(X, u); }); });
+      vs.forEach(function (v) { if (have[v.id] || gone.indexOf(v.id) >= 0) return; p = p.then(function () { return vsVisit(X, v); }).then(function (yes) { if (!yes) wait.push(v); }); });
+      return p.then(function () { return vsFiles(X, files, what); }).then(function () {
+        if (wait.length || left.length !== old.length) { var all = left.concat(wait.map(mkPlace)); files[box] = all.length ? mkRows(all) : null; what.push(wait.length ? pl(wait.length, 'place') + ' marked visited, waiting for After a trip' : pl(old.length - left.length, 'place') + ' marked visited, taken back'); }
+        return Object.keys(files).length ? { files: files, msg: what.join('; ') } : null;
+      });
     });
   }, function () {}, 0).then(function () {
-    vs.forEach(function (v) { v.done = true; }); store.set('visits', visits); var g = store.get('visitGone', []).filter(function (id) { return gone.indexOf(id) < 0; }); store.set('visitGone', g); mk.err = ''; refreshChrome();
-  }, function (e) { mk.err = e.kind === 'off' ? '' : e.kind === 'role' ? 'This device\'s key can only read, so places stay on this device. It needs Contents set to Read and write.' : (e && e.message) || ''; mk.at = Object.keys(edits).length + '|' + visits.length; })
-    .then(function () { mk.auto = null; refreshChrome(); if (!mk.err && (store.get('visitGone', []).length || visits.some(function (v) { return !v.done && vs.indexOf(v) < 0 && !PLAN_ONLY[v.stop]; }))) mkSoon(1000); if (sheet._export && sheet.classList.contains('open')) showExport(); });
+    var on = {}, late = [], ks = Object.keys(X.ch), n = 0; visits.forEach(function (v) { on[v.id] = 1; }); vs.forEach(function (v) { var r = X.res[v.id]; v.done = true; if (!r) return; v.was = r; n++; if (!on[v.id]) late.push({ k: r.k, o: r.o, set: r.set, n: v.name || 'a place' }); });
+    store.set('visits', visits); store.set('visitGone', store.get('visitGone', []).filter(function (id) { return gone.indexOf(id) < 0 && !X.res[id]; })); store.set('visitBack', store.get('visitBack', []).slice(back.length).concat(late)); if (mk.errA) { mk.err = ''; mk.errA = false; } refreshChrome();     // a county that could not be saved keeps its message
+    if (X.kept) toast('The visit to ' + X.kept.join(', ') + ' stays in your data, because it was changed there since. Correct it in Edit data on the computer.'); else if (n) toast(n === 1 ? 'Visit saved in your data' : pl(n, 'visit') + ' saved in your data');
+    if (ks.length) return ghPullView().then(function () { gh.newMap = false; }).catch(function () {});     // the map shows it from the next opening; until then the check mark does
+  }, function (e) { mk.errA = true; mk.err = e.kind === 'off' ? '' : e.kind === 'role' ? 'This device\'s key can only read, so places stay on this device. It needs Contents set to Read and write.' : (e && e.message) || ''; mk.at = Object.keys(edits).length + '|' + visits.length; })
+    .then(function () { mk.auto = null; refreshChrome(); if (!mk.errA && (store.get('visitGone', []).length || store.get('visitBack', []).length || visits.some(function (v) { return !v.done && vs.indexOf(v) < 0 && !PLAN_ONLY[v.stop]; }))) mkSoon(1000); if (sheet._export && sheet.classList.contains('open')) showExport(); });
   return mk.auto;
 }
 function mkStart() { if (IN_PREVIEW) return; mkSoon(2500); document.addEventListener('visibilitychange', function () { mkSoon(document.hidden ? 0 : 500); }); window.addEventListener('online', function () { mkSoon(1000); }); setInterval(function () { if (!document.hidden) mkAuto(); }, 90000); }
+/* ================= A visit to a place that is already in your data goes straight into its row =================
+   Works from a phone: only the block of rows that holds the place is read and written. The map file of a layer is large,
+   so the changed place goes into a small file beside it (app/later_<layer>.json), which the computer folds in on its next save.
+   A place that is new, or that is not clearly one row, waits in the inbox for After a trip as before. */
+var VS_LATER = ['Breweries', 'Hikes_Completed', 'Parks_Gardens', 'Guster_Venues'];
+function vsKey(k) { return 'later_' + GH_VIEW[k]; }
+function vsPath(k) { return 'app/' + vsKey(k) + '.json'; }
+function ghViews(k, F) {                                          // the map file of a layer, with nothing left waiting beside it
+  var o = {}, e = {}; if (!GH_VIEW[k]) return o; o['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, F)));
+  if (VS_LATER.indexOf(k) >= 0) { e[vsKey(k)] = []; o[vsPath(k)] = ghBytes(JSON.stringify(e)); } return o;
+}
+function vsApply(data) {                                          // at opening: put the changed places over the map file's
+  VS_LATER.forEach(function (k) {
+    (data[vsKey(k)] || []).forEach(function (e) { Object.keys(e.v).forEach(function (a) {
+      data[a] = (data[a] || []).filter(function (f) { return f.oid != null ? f.oid !== e.o : !(f.name === e.n && f.x === e.x && f.y === e.y); }).concat(e.v[a]);
+    }); });
+  }); return data;
+}
+/* ---- which row is it ---- */
+function vsPick(v, L, far) {                                      // L: [{o, n, at, off}]. The one row this visit clearly belongs to, or null
+  var at = [v.x, v.y], n = (v.name || '').trim(), near = L.filter(function (r) { return r.at && !r.off && goDist(at, r.at) <= far; }), key = goKey(n), same, like; if (!key) return null;
+  same = near.filter(function (r) { return goKey(r.n) === key; }); if (same.length) return same.length === 1 ? same[0] : null;
+  like = near.filter(function (r) { return r.n && goDist(at, r.at) <= 150 && (goSame(n, r.n, 0.8) || goStrong(n, r.n)); }); return like.length === 1 ? like[0] : null;
+}
+function vsShown(k) {                                             // the rows of a layer as this device's map knows them, or null when they carry no row numbers
+  var L = k === 'Breweries' ? D.brews.concat(D.hist.hbrew.filter(function (f) { return !f.closed && !f.moved; })) : D.hist[{ Hikes_Completed: 'hhikes', Parks_Gardens: 'hparks', Guster_Venues: 'hguster' }[k]] || [];
+  return !L.length || L.some(function (f) { return f.oid == null; }) ? null : L.map(function (f) { return { o: f.oid, n: f.name, at: [f.x, f.y] }; });
+}
+/* ---- the change to a row ---- */
+function vsSet(k, get, v) {                                       // {field: new value} for this visit; {} when the row already says so
+  var set = {}, no = (v.notes || '').trim(), when = v.t.slice(0, 16).replace(' ', 'T'), old;
+  if (k === 'Breweries') { if (get('VISITED') !== 1) set.VISITED = 1; if (edNil(get('VISIT_DATE'))) set.VISIT_DATE = when; old = get('VISIT_NOTES') || ''; if (no && old.indexOf(no) < 0) set.VISIT_NOTES = ((old ? old + ' | ' : '') + no).slice(0, 500); return set; }
+  if (k !== 'Guster_Venues') { if (edNil(get('VISIT_DATE'))) set.VISIT_DATE = when; return set; }
+  var c = get('Comment') || '', was = c, day = when.slice(0, 10), d0 = edDay(get('Concert_Date')), sh = +day.slice(5, 7) + '/' + +day.slice(8) + '/' + day.slice(2, 4), m;
+  if (!d0) set.Concert_Date = day; else if (d0 !== day && c.indexOf(sh) < 0) { m = /(additional concerts? \([^)]*)\)/i.exec(c); c = m ? c.replace(m[0], m[1] + ', ' + sh + ')') : (c ? c + '. ' : '') + 'Additional concerts (' + sh + ')'; }
+  if (no && c.indexOf(no) < 0) c = (c ? c + ' | ' : '') + no; if (c !== was) set.Comment = c; return c.length > 255 ? null : set;
+}
+function vsFmt(v, type) { v = ghTyped(v, type); return v == null ? null : type === 'Date' ? new Date(v).toISOString().replace('.000Z', '').replace('Z', '') : v; }
+/* One save: X holds what has been read so far. */
+function vsNew(T, get) { return { T: T, get: get, S: null, S1: false, rows: {}, dirty: {}, ch: {}, res: {}, say: {} }; }
+function vsRead(X, ps) { ps = ps.filter(function (p) { return !X.rows[p] && X.T[p]; }); return ps.length ? X.get(ps).then(function (F) { ps.forEach(function (p) { X.rows[p] = F[p]; }); }) : Promise.resolve(); }
+function vsSchema(X) { return X.S ? Promise.resolve() : X.get(['schema.json']).then(function (F) { X.S = F['schema.json']; if (!X.S) throw ghErr('other', 'The field list is missing on GitHub'); }); }
+function vsAll(X, k) { var re = new RegExp('^layers/' + k + '/'); return Object.keys(X.T).filter(function (p) { return re.test(p); }); }
+function vsCol(X, k, f) { return X.S.layers[k].fields.filter(function (c) { return c.name.toUpperCase() === f.toUpperCase(); })[0]; }
+function vsVal(X, k, r, f) { var c = vsCol(X, k, f), v = c && r[c.name]; return v == null ? null : v; }
+function vsRow(X, k, r) { var z = +vsVal(X, k, r, 'Status'); return { o: r['#'], n: vsVal(X, k, r, ED_LAYERS[k].name), at: r['@'], off: k === 'Breweries' && (z === 1 || z === 3 || vsVal(X, k, r, 'DUP_OF') != null) }; }
+function vsPut(X, k, p, r, set) {                                 // write the fields; returns {field: [old, new]}
+  var log = {}; Object.keys(set).forEach(function (f) {
+    var c = vsCol(X, k, f), n = (GH_NEWF[k] || {})[f]; if (!c) { if (!n || set[f] == null) return; c = { name: f, type: n[0], length: n[1] || null, alias: f, domain: null, 'default': null, nullable: true }; X.S.layers[k].fields.push(c); X.S1 = true; }
+    var a = r[c.name] == null ? null : r[c.name], b = vsFmt(set[f], c.type); if (a === b) return; log[c.name] = [a, b]; if (b == null) delete r[c.name]; else r[c.name] = b;
+  });
+  if (Object.keys(log).length) { var o = { '#': r['#'] }; if (r['@']) o['@'] = r['@']; ghCols(X.S.layers[k]).forEach(function (c) { if (r[c.name] != null) o[c.name] = r[c.name]; }); X.rows[p][X.rows[p].indexOf(r)] = o; X.dirty[p] = 1; (X.ch[k] = X.ch[k] || {})[o['#']] = o; } return log;
+}
+function vsVisit(X, v) {                                          // put one visit into its row; false when it has to wait for After a trip
+  var K = TR_KIND[v.stop], k = K && K[0]; if (!k || !/^\d{4}-\d\d-\d\d/.test(v.t || '') || !vsAll(X, k).length) return Promise.resolve(false); var far = k === 'Breweries' ? 1500 : 500;
+  return vsSchema(X).then(function () {
+    if (!X.S.layers[k]) return false; var L = vsShown(k), m = L && vsPick(v, L, far), hit = function (ps) { var a = [], at = {}; ps.forEach(function (p) { (X.rows[p] || []).forEach(function (r) { var q = vsRow(X, k, r); a.push(q); at[q.o] = [p, r]; }); }); var g = vsPick(v, a, far); return g && at[g.o]; };
+    var one = m ? ghPaths(k, X.S.layers[k], m.o)[0] : null; return (one ? vsRead(X, [one]).then(function () { var h = hit([one]); return h && h[1]['#'] === m.o ? h : null; }) : Promise.resolve(null)).then(function (h) { return h || (L && !m) ? h : vsRead(X, vsAll(X, k)).then(function () { return hit(vsAll(X, k)); }); }).then(function (h) {
+      if (!h) return false; var set = vsSet(k, function (f) { return vsVal(X, k, h[1], f); }, v); if (!set) return false;
+      var o = h[1]['#'], nm = vsVal(X, k, h[1], ED_LAYERS[k].name), log = vsPut(X, k, h[0], h[1], set); X.res[v.id] = { k: k, o: o, set: log }; if (Object.keys(log).length) (X.say[k] = X.say[k] || []).push('visit to ' + nm); return true;
+    });
+  });
+}
+function vsUndo(X, u) {                                           // take a saved visit back, unless its row was changed since
+  var fs = Object.keys(u.set); if (!fs.length) return Promise.resolve(); return vsSchema(X).then(function () { var S = X.S.layers[u.k], p = S && ghPaths(u.k, S, u.o)[0]; if (!S || !X.T[p]) return; return vsRead(X, [p]).then(function () {
+    var r = X.rows[p].filter(function (r) { return r['#'] === u.o; })[0]; if (!r) return; if (fs.some(function (f) { return (r[f] == null ? null : r[f]) !== u.set[f][1]; })) { X.kept = X.kept || []; X.kept.push(u.n); return; }
+    var set = {}; fs.forEach(function (f) { set[f] = u.set[f][0]; }); vsPut(X, u.k, p, r, set); (X.say[u.k] = X.say[u.k] || []).push('visit to ' + u.n + ' taken back');
+  }); });
+}
+function vsFiles(X, files, what) {                                // everything changed, as files to save
+  var ks = Object.keys(X.ch); if (!ks.length) return Promise.resolve(); Object.keys(X.dirty).forEach(function (p) { files[p] = mkRows(X.rows[p]); }); if (X.S1) files['schema.json'] = ghBytes(JSON.stringify(X.S, null, 1) + '\n');
+  return ghMany(ks, 1, function (k) {
+    var q = vsPath(k), S = X.S.layers[k], cs = ghCols(S); what.push(ED_LAYERS[k].label + ': ' + X.say[k].join(', ')); return (X.T[q] ? X.get([q]) : Promise.resolve({})).then(function (F) {
+      var l = ((F[q] || {})[vsKey(k)] || []).filter(function (e) { return !X.ch[k][e.o]; }), out = {}; Object.keys(X.ch[k]).forEach(function (o) {
+        var r = X.ch[k][o]; if (!r['@']) return; var V = ghView(k, { cols: cs.map(function (c) { return c.name; }), ids: [r['#']], vals: [cs.map(function (c) { return ghTyped(r[c.name], c.type); })], geo: [gpGeom({ type: 'Point', coordinates: r['@'] })] }), f = null; Object.keys(V).forEach(function (a) { f = f || V[a][0]; });
+        l.push({ o: r['#'], n: vsVal(X, k, r, ED_LAYERS[k].name), x: Math.round(r['@'][0] * 1e5) / 1e5, y: Math.round(r['@'][1] * 1e5) / 1e5, v: V });
+      }); out[vsKey(k)] = l; files[q] = ghBytes(JSON.stringify(out));
+    });
+  });
+}
 /* ================= County outlines from GitHub, so a new phone needs no counties_base.json =================
    shapes/outlines.json.gz holds both county layers, simplified for the map. A save on the computer writes it when it is missing
    or a county outline changed. Until it is there, a device works the outlines out once from the full shapes and keeps them. */
@@ -7435,7 +7549,7 @@ function rsGo() {
   var R = rs.b, c = ghCfg(), S = R.S, files = {}, meta = { format: 1, next: {}, master: 'github' }, C, T; if (ed.busy) return; if (edPending()) { toast('Save or undo your unsaved edits first'); return; } ed.busy = true; gh.err = '';
   ghSay('Preparing the backup…').then(ghLoad).then(ghHead).then(function (h) { if (h) return h; return ghAsk('PUT', '/contents/README.md', { message: 'Start', content: ghB64(ghBytes('# Geocations data\n\nWritten by the Geocations app. Please do not edit these files by hand.\n')) }).then(ghHead); })
     .then(function (h) { C = h; return ghTree(h); }).then(function (t) { T = t; return t['meta.json'] ? ghGet(t['meta.json']).then(function (b) { meta = Object.assign(JSON.parse(ghStr(b)), { master: 'github' }); meta.next = meta.next || {}; }) : null; })
-    .then(function () { return ghMany(Object.keys(R.L), 1, function (k) { return ghSay('Preparing ' + k + '…').then(function () { var F = ghNorm(R.L[k], S.layers[k]); meta.next[k] = F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, meta.next[k] || 1); return ghFiles(k, F, S.layers[k]).then(function (m) { Object.assign(files, m); if (GH_VIEW[k]) files['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, F))); }); }); }); })
+    .then(function () { return ghMany(Object.keys(R.L), 1, function (k) { return ghSay('Preparing ' + k + '…').then(function () { var F = ghNorm(R.L[k], S.layers[k]); meta.next[k] = F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, meta.next[k] || 1); return ghFiles(k, F, S.layers[k]).then(function (m) { Object.assign(files, m, ghViews(k, F)); }); }); }); })
     .then(function () { return ghSay('Preparing the county outlines…'); }).then(function () { return olFile(function (k) { return Promise.resolve(R.L[k] ? ghNorm(R.L[k], S.layers[k]) : null); }); }).then(function (b) { if (b) files[OL_FILE] = b;
       files['schema.json'] = ghBytes(JSON.stringify(S, null, 1) + '\n'); files['meta.json'] = ghBytes(JSON.stringify(meta) + '\n'); Object.keys(T).forEach(function (p) { if ((GH_BIG.test(p) || /^app\//.test(p)) && !(p in files)) files[p] = null; });
       return ghPush(files, { sha: C.tree.sha, map: T }, C.sha, 'Put back the backup of ' + String(R.at || '').slice(0, 16).replace('T', ' ') + ' UTC\n\nSaved on ' + (c.who || 'a computer'), ghSay);
@@ -7663,6 +7777,7 @@ function edWire() {
     else if (act === 'copy') edCopy();
     else if (act === 'on' && c) { edDo([[c, v, isoToday()]], 'checking ' + edTitle(c) + ' today'); edAfter(); }
     else if (act === 'mv') edMoveStart();
+    else if (act === 'mvad') { var ad = adText(); if (ad) adGo(ad); else adSay('There is no address on this form.', true); }
     else if (act === 'mvno') { edMoveEnd(); edCard(); }
     else if (act === 'mvok') { if (edTyped()) edMoveOk(); }
     else if (act === 'bulk') { var p = edBulkPlan(); if (!p.list.length) return; var n = edDo(p.list, edLabel(ed.bulk.f) + ' on ' + pl(p.list.length, 'row')); ed.pick = {}; edHead(); edAfter(); toast('Changed ' + pl(n, 'row')); }
@@ -7672,7 +7787,7 @@ function edWire() {
   document.addEventListener('pointerdown', function () { down = true; }, true);
   ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { down = false; if (later) { setTimeout(later, 30); later = null; } }, true); });
   function edSoon(fn) { if (down) later = fn; else setTimeout(fn, 0); }
-  function edTyped() { var i = $('edLL'), t = i && i.value, p = parseCoord(t); if (!p) { toast('Those coordinates could not be read'); i.focus(); return false; } if (Math.abs(p.lat - ed.mv.ll.lat) > 1e-6 || Math.abs(p.lng - ed.mv.ll.lng) > 1e-6) { edMoveAt(L.latLng(p.lat, p.lng)); map.panTo([p.lat, p.lng], { animate: false }); } return true; }
+  function edTyped() { var i = $('edLL'), t = i && i.value, p = parseCoord(t); if (!p) { adGo(t); return false; } if (Math.abs(p.lat - ed.mv.ll.lat) > 1e-6 || Math.abs(p.lng - ed.mv.ll.lng) > 1e-6) { edMoveAt(L.latLng(p.lat, p.lng)); map.panTo([p.lat, p.lng], { animate: false }); } return true; }
   el.addEventListener('change', function (ev) {
     var t = ev.target, f = t.getAttribute('data-f');
     if (t.id === 'edPre') { if (t.value !== '') { $('edSql').value = edL().presets[+t.value][1]; edApplySql(); } return; }
@@ -7697,7 +7812,7 @@ function edWire() {
     else if (t.id === 'edBv' || t.id === 'edBa') { ed.bulk[t.id === 'edBv' ? 'v' : 'a'] = t.value; edBulkShow(); }
   });
   edPickText(el);
-  window.addEventListener('resize', function () { refreshChrome(); if (ed.open) edBody(); });
+  window.addEventListener('resize', function () { if (D) refreshChrome(); if (ed.open) edBody(); });
   document.addEventListener('keydown', function (ev) {
     if (!ed.open || !el.offsetWidth || ed.busy) return;
     var t = ev.target, k = ev.key, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox');
@@ -7718,6 +7833,7 @@ function edWire() {
 
 function start(data) { loadIcons().then(function () { start2(data); }); }
 function start2(data) {
+  vsApply(data);
   D = { brews: data.brews || [], counties: data.counties || [], caches: data.caches || [], labs: data.labs || [], pois: data.pois || [], route: data.route || [], built: data.built || '', hist: {} };
   HKEYS.forEach(function (k) { D.hist[k] = data[k] || []; });
   D.itin = data.itinerary && data.itinerary.days ? data.itinerary : { name: '', days: [] };
