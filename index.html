@@ -1136,6 +1136,7 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
   body.rv-open .topleft { left: calc(var(--rvw) + 16px); }
   body.rv-open .sheet { left: calc(var(--rvw) + 16px); width: min(380px, calc(100% - var(--rvw) - 90px)); }
   body.rv-open .ahead { display: none; }
+  body.rv-open .toast { left: calc(50% + var(--rvw) / 2); max-width: calc(100% - var(--rvw) - 170px); }
 }
 .rv-top { padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
 .rv-top h2 { margin: 0; font-size: 20px; flex: 1; }
@@ -1253,7 +1254,7 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
   <section class="review" id="review" hidden aria-label="Review new breweries"></section>
   <section class="sheet" id="sheet" aria-live="polite"></section>
   <input type="file" id="filePick" hidden aria-label="Data file">
-  <input type="file" id="edPick" multiple accept=".geojson,.json" hidden aria-label="Layer export">
+  <input type="file" id="edPick" multiple accept=".geojson,.json,.csv" hidden aria-label="Layer exports and finds">
   <input type="file" id="rvPick" multiple accept=".geojson,.json,.csv" hidden aria-label="Candidate files">
   <input type="file" id="planPick" hidden aria-label="Caches or lab stops file">
   <div class="toast" id="toast" hidden></div>
@@ -1369,7 +1370,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '19.5 trial 4';     // keep in step with the cache name in sw.js
+var APP_VERSION = '19.5 trial 5';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -1823,6 +1824,7 @@ function longPress() {
   el.addEventListener('touchcancel', function () { clearTimeout(t); start = null; }, { passive: true });
   map.on('contextmenu', function (e) {
     if (e.originalEvent) L.DomEvent.preventDefault(e.originalEvent);
+    if (ed.ln && edMenu(e)) return;
     if ((e.originalEvent && e.originalEvent.pointerType === 'touch') || Date.now() < suppressTapUntil) return;   // a long press already handled it
     suppressTapUntil = Date.now() + 300; if (tool) toolTap(e.latlng); else showSpot(e.latlng);
   });
@@ -5053,7 +5055,7 @@ function rvWire() {
 var ED_ST = { '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', 10: 'DE', 11: 'DC', 12: 'FL', 13: 'GA', 15: 'HI', 16: 'ID', 17: 'IL', 18: 'IN', 19: 'IA', 20: 'KS', 21: 'KY', 22: 'LA', 23: 'ME', 24: 'MD', 25: 'MA', 26: 'MI', 27: 'MN', 28: 'MS', 29: 'MO', 30: 'MT', 31: 'NE', 32: 'NV', 33: 'NH', 34: 'NJ', 35: 'NM', 36: 'NY', 37: 'NC', 38: 'ND', 39: 'OH', 40: 'OK', 41: 'OR', 42: 'PA', 44: 'RI', 45: 'SC', 46: 'SD', 47: 'TN', 48: 'TX', 49: 'UT', 50: 'VT', 51: 'VA', 53: 'WA', 54: 'WV', 55: 'WI', 56: 'WY', 60: 'AS', 66: 'GU', 69: 'MP', 72: 'PR', 78: 'VI' };
 var ED_PR = { 10: 'NL', 11: 'PE', 12: 'NS', 13: 'NB', 24: 'QC', 35: 'ON', 46: 'MB', 47: 'SK', 48: 'AB', 59: 'BC', 60: 'YT', 61: 'NT', 62: 'NU' };
 var ED_WEB = { f: 'URL', l: 'Web page', t: 'link', n: 500, wide: 1 };
-var ED_COUNTY = { f: 'GEOCACHE', l: 'Geocache status', t: 'code', of: { 0: 'Hidden', 1: 'Found', 2: 'Not Found' }, wide: 1, lock: function (r) { return r.p.GEOCACHE == null ? 'Left blank on purpose: Connecticut\'s planning regions replaced this county' : ''; } };
+var ED_COUNTY = { f: 'GEOCACHE', l: 'Found', t: 'yes', lock: function (r) { return r.p.GEOCACHE == null ? 'Left blank on purpose: Connecticut\'s planning regions replaced this county' : ''; } };
 function edCountyColor(v) { var g = v('GEOCACHE'); return g === 1 ? '#3f9b2f' : g === 2 ? '#d9534f' : '#8a938d'; }
 var ED_LAYERS = {
   Breweries: {
@@ -5100,34 +5102,32 @@ var ED_LAYERS = {
     fresh: {}, also: {}, links: { G: ['Google', 'URL'] }, color: function () { return '#1f8a3a'; }, eg: 'G_RATING >= 4.8', presets: [['Rated 4.8 and up', 'G_RATING >= 4.8'], ['Not rated', 'G_RATING IS NULL']]
   },
   Geocaches_Found: {
-    label: 'Geocaches found', one: 'geocache', geom: 'point', move: 1, name: 'name', cols: ['code', 'type', 'state', 'myFoundDate2'], w: [70, 1.1, 0.9, 118], extra: 'myNote', find: ['code', 'state', 'owner', 'myNote'],
+    label: 'Geocaches found', one: 'geocache', geom: 'point', move: 1, del: 1, key: 'code', name: 'name', cols: ['code', 'type', 'state', 'myFoundDate2'], w: [70, 1.1, 0.9, 118], extra: 'myNote', find: ['code', 'state', 'owner', 'myNote'],
     is: function (P) { return 'code' in P && 'myFoundDate2' in P; },
     fields: [{ f: 'name', l: 'Name', t: 'text', n: 255, req: 1, wide: 1 }, { f: 'myFoundDate2', l: 'Found', t: 'time' }, { f: 'isFavoritedByUser', l: 'My favorite', t: 'yes' }, { f: 'type', l: 'Type', t: 'text', n: 50, list: 1 }, { f: 'container', l: 'Size', t: 'text', n: 50, list: 1 }, { f: 'difficulty', l: 'Difficulty', t: 'num', min: 1, max: 5 }, { f: 'terrain', l: 'Terrain', t: 'num', min: 1, max: 5 },
       { f: 'state', l: 'State', t: 'text', n: 100, list: 1 }, { f: 'country', l: 'Country', t: 'text', n: 100, list: 1 }, { f: 'archived', l: 'Archived', t: 'yes' }, { f: 'favoritePoints', l: 'Favorite points', t: 'num', min: 0, max: 100000, whole: 1 }, { f: 'myNote', l: 'My note', t: 'text', wide: 2 }, { f: 'encodedHints', l: 'Hint', t: 'text', wide: 2 }],
-    stay: 'New finds come in with Close Out Trip in Pro.',
+    stay: 'New finds come from your iCaching finds CSV (Files). What that file says replaces edits made here.',
     // the layer keeps the found time and the coordinates twice, so both copies stay in step
     also: { SHAPE: function (v) { return { latitude: v[1].toFixed(6), longitude: v[0].toFixed(6) }; }, myFoundDate2: function (v) { return { myFoundDate: v ? edOldTime(v) : '' }; } },
     links: { W: ['Cache page', 'url'] }, color: function (v) { return v('archived') === 1 ? '#8a938d' : '#d99a00'; }, eg: "type = 'Virtual Cache' AND state = 'Ohio'",
     presets: [['My favorites', 'isFavoritedByUser = 1'], ['Archived', 'archived = 1'], ['Corrected coordinates', 'correctedLatitude IS NOT NULL'], ['No state', "state IS NULL OR state = 'None'"], ['Difficulty 5 or terrain 5', 'difficulty = 5 OR terrain = 5'], ['Found this year', "myFoundDate2 >= DATE '" + new Date().getFullYear() + "-01-01'"], ['Virtual, Earth and Webcam', "type IN ('Virtual Cache', 'Earthcache', 'Webcam Cache')"]]
   },
   Routes: {
-    label: 'Routes', one: 'route', geom: 'line', tol: 0.0003, del: 1, name: 'TRIP', cols: ['DATE', 'DISTANCE'], w: [88, 64], extra: 'NOTES', find: ['NOTES'],
+    label: 'Routes', one: 'route', geom: 'line', tol: 0.0003, add: 1, del: 1, name: 'TRIP', cols: ['DATE', 'DISTANCE'], w: [88, 64], extra: 'NOTES', find: ['NOTES'],
     is: function (P) { return 'TRIP' in P && 'RT_TYPE' in P; },
     fields: [{ f: 'TRIP', l: 'Trip', t: 'text', n: 100, req: 1, wide: 1, list: 1 }, { f: 'DATE', l: 'Date', t: 'date' }, { f: 'DISTANCE', l: 'Miles', t: 'num', min: 0, max: 20000 }, { f: 'NOTES', l: 'Notes', t: 'text', n: 255, wide: 2 }],
-    stay: 'Lines are not reshaped here. New ones come from GPS tracks with Close Out Trip in Pro.', also: {}, links: {}, color: function (v) { return edTripColor(v('TRIP')); }, eg: "TRIP = 'Montana' AND DATE IS NULL",
+    fresh: { RT_TYPE: 0 }, also: {}, links: {}, color: function (v) { return edTripColor(v('TRIP')); }, eg: "TRIP = 'Montana' AND DATE IS NULL",
     presets: [['No date', 'DATE IS NULL'], ['Made from GPS tracks', "NOTES LIKE 'GPS track%'"], ['500 miles or more', 'DISTANCE >= 500']]
   },
   Geocache_Counties: {
-    label: 'US counties', one: 'county', geom: 'area', tol: 0.004, name: 'NAME', title: function (r) { return r.p.NAMELSAD || r.p.NAME; }, cols: ['State', 'GEOCACHE'], w: [48, 1], extra: 'GEOID', find: ['State', 'GEOID', 'NAMELSAD'],
-    is: function (P) { return 'STATEFP' in P && 'GEOCACHE' in P; }, plus: function (p) { p.State = ED_ST[p.STATEFP] || null; },
-    fields: [ED_COUNTY], stay: 'Only the geocache status is edited here; the outlines are the Census Bureau\'s.', also: {}, links: {}, color: edCountyColor, eg: "State = 'MO' AND GEOCACHE = 0",
-    presets: [['Found', 'GEOCACHE = 1'], ['Not Found', 'GEOCACHE = 2'], ['Hidden', 'GEOCACHE = 0']]
+    label: 'US counties', one: 'county', geom: 'area', tol: 0.004, name: 'NAME', title: function (r) { return r.p.NAMELSAD || r.p.NAME; }, bare: 1, lab: { NAME: 'Name' }, cols: ['State', 'GEOCACHE'], w: [64, 64], find: ['State', 'NAMELSAD'],
+    is: function (P) { return 'STATEFP' in P && 'GEOCACHE' in P; }, slim: function (p) { return { NAME: p.NAME, NAMELSAD: p.NAMELSAD, State: p.State || ED_ST[p.STATEFP] || null, GEOCACHE: p.GEOCACHE }; },
+    fields: [ED_COUNTY], also: {}, links: {}, color: edCountyColor, eg: "State = 'MO' AND GEOCACHE = 0", presets: [['Found', 'GEOCACHE = 1'], ['Not found yet', 'GEOCACHE <> 1']]
   },
   Geocache_Counties_Canada: {
-    label: 'Canadian counties', one: 'county', geom: 'area', tol: 0.006, name: 'CDNAME', cols: ['Province', 'GEOCACHE'], w: [64, 1], extra: 'CDUID', find: ['Province', 'CDUID'],
-    is: function (P) { return 'CDUID' in P && 'GEOCACHE' in P; }, plus: function (p) { p.Province = ED_PR[p.PRUID] || null; },
-    fields: [ED_COUNTY], stay: 'Only the geocache status is edited here; the outlines are Statistics Canada\'s.', also: {}, links: {}, color: edCountyColor, eg: "Province = 'ON' AND GEOCACHE = 0",
-    presets: [['Found', 'GEOCACHE = 1'], ['Not Found', 'GEOCACHE = 2'], ['Hidden', 'GEOCACHE = 0']]
+    label: 'Canadian counties', one: 'county', geom: 'area', tol: 0.006, name: 'CDNAME', bare: 1, lab: { CDNAME: 'Name' }, cols: ['Province', 'GEOCACHE'], w: [72, 64], find: ['Province'],
+    is: function (P) { return 'CDUID' in P && 'GEOCACHE' in P; }, slim: function (p) { return { CDNAME: p.CDNAME, Province: p.Province || ED_PR[p.PRUID] || null, GEOCACHE: p.GEOCACHE }; },
+    fields: [ED_COUNTY], also: {}, links: {}, color: edCountyColor, eg: "Province = 'ON' AND GEOCACHE = 0", presets: [['Found', 'GEOCACHE = 1'], ['Not found yet', 'GEOCACHE <> 1']]
   }
 };
 function edOldTime(v) { var h = +v.slice(11, 13), z = v.slice(14, 16); return +v.slice(5, 7) + '/' + +v.slice(8, 10) + '/' + v.slice(2, 4) + ', ' + (h % 12 || 12) + ':' + z + '\u202f' + (h < 12 ? 'AM' : 'PM'); }   // as iCaching writes it
@@ -5135,7 +5135,7 @@ var edTrips = {};
 function edTripColor(t) { if (!edTrips[t]) edTrips[t] = TRIP_COLORS[Object.keys(edTrips).length % TRIP_COLORS.length]; return edTrips[t]; }
 function edFresh() { return { rows: [], by: {}, when: null, loaded: null, sql: '', q: '', tab: 'all', sort: null, dir: 1, extra: null, view: [], cur: null, pick: {}, undo: [], last: null, bulk: null, err: '' }; }
 var ed = edFresh(), edShelf = {};                                 // edShelf: the layers not on screen just now
-ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.g = null; ed.logs = null; ed.log = {};
+ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.ln = null; ed.full = null; ed.imp = null; ed.g = null; ed.logs = null; ed.log = {};
 function edSwitch(k) {                                            // bring another layer on screen; each keeps its own filter, selection and undo
   if (k === ed.layer) return; edMoveEnd(); var keep = {}, f = edFresh(); Object.keys(f).forEach(function (x) { keep[x] = ed[x]; });
   edShelf[ed.layer] = keep; Object.assign(ed, edShelf[k] || f); delete edShelf[k]; ed.layer = k; ed.log = ed.logs ? ed.logs[k] : {}; store.set('edLayer', k);
@@ -5150,10 +5150,11 @@ function edNil(v) { return v == null || v === ''; }
 function edSame(a, b) {
   if (edNil(a) || edNil(b)) return edNil(a) && edNil(b);
   if (Array.isArray(a)) return Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+  if (/^(fp|ln):/.test(a) && /^(fp|ln):/.test(b)) return edLnSame(a, b);
   if (typeof a !== typeof b) { var ds = typeof a === 'string' ? a : b, dn = ds === a ? b : a; if (typeof dn === 'number' && /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(ds)) return new Date(dn).toISOString().slice(0, ds.length) === ds; }
   return typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
 }
-function edRaw(r, f) { return f === 'SHAPE' ? (r.x == null ? null : [r.x, r.y]) : r.p[f] === undefined ? null : r.p[f]; }
+function edRaw(r, f) { return f === 'LINE' ? r.f || null : f === 'SHAPE' ? (r.x == null ? null : [r.x, r.y]) : r.p[f] === undefined ? null : r.p[f]; }
 function edVal(r, f) { var e = ed.log[r.o] && ed.log[r.o][f]; return e ? e.v : edRaw(r, f); }
 function edDay(v) { return typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : (v || '').slice(0, 10); }           // Pro exports dates as milliseconds
 function edTime(v) { return typeof v === 'number' ? new Date(v).toISOString().slice(0, 16) : v || ''; }
@@ -5161,6 +5162,7 @@ function edIsDate(f) { var F = edF(f); return F ? F.t === 'date' || F.t === 'tim
 function edText(f, v) {
   if (edNil(v)) return '';
   var F = edF(f);
+  if (f === 'LINE') return edLnMiles(v).toFixed(1) + ' mi';
   if (f === 'SHAPE') return v[1].toFixed(6) + ', ' + v[0].toFixed(6);
   if (F && F.t === 'code') return F.of[v] || String(v);
   if (F && F.t === 'yes') return v === 1 ? 'Yes' : 'No';
@@ -5168,7 +5170,7 @@ function edText(f, v) {
   if (F && F.t === 'num') return String(Math.round(v * 100) / 100);
   return edIsDate(f) ? edDay(v) : String(v);
 }
-function edLabel(f) { var F = edF(f); return f === '_ROW' ? 'Row' : f === 'SHAPE' ? 'Location' : (F && F.l) || f; }
+function edLabel(f) { var F = edF(f); return f === '_ROW' ? 'Row' : f === 'SHAPE' ? 'Location' : f === 'LINE' ? 'Line' : (F && F.l) || (edL().lab || {})[f] || f; }
 /* every change worth sending: [row id, field, entry]. A new row that was taken back only sends that it was taken back. */
 function edEntries(log) {
   var out = []; Object.keys(log).forEach(function (o) { var G = log[o], off = o < 0 && !(G._ROW && G._ROW.v === 'NEW'); Object.keys(G).forEach(function (f) { if ((off || (G._ROW && G._ROW.v === 'DELETE')) && f !== '_ROW') return; out.push([o, f, G[f]]); }); }); return out;
@@ -5188,6 +5190,7 @@ function edDo(list, what) {                                       // list of [ro
   list.forEach(function (x) { edPut(x[0], x[1], x[2]); }); edKeep(); return list.length;
 }
 function edUndo() {
+  if (ed.ln) { edLnBack(); return; }
   var u = ed.undo.pop(); if (!u) { toast('Nothing to undo'); return; }
   u.b.forEach(function (x) { if (ed.by[x[0]]) edPut(ed.by[x[0]], x[1], x[2]); }); edKeep();
   edMoveEnd(); edRefresh(); var r = u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur; edShow(r && r.o < 0 && edVal(r, '_ROW') !== 'NEW' ? ed.view[0] || null : r, true); toast('Undone: ' + u.what);
@@ -5245,8 +5248,8 @@ function edFilter() {
   ed.view.forEach(function (r) { var v = edVal(r, s); r._s = edNil(v) ? null : typeof v === 'number' ? v : String(v).toLowerCase(); });
   ed.view.sort(function (a, b) { return a._s === b._s ? a.o - b.o : a._s == null ? 1 : b._s == null ? -1 : (a._s < b._s ? -1 : 1) * ed.dir; });     // blanks last
 }
-function edCols() { return [edL().name].concat(edL().cols, [ed.extra || edL().extra]); }
-function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + ' minmax(0,1.2fr)'; }
+function edCols() { return [edL().name].concat(edL().cols, edL().bare ? [] : [ed.extra || edL().extra]); }
+function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + (edL().bare ? '' : ' minmax(0,1.2fr)'); }
 function edTop() {
   var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
   $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button><button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' +
@@ -5261,7 +5264,7 @@ function edHead() {
   var all = ed.rows[0] ? Object.keys(ed.rows[0].p).filter(function (f) { return f !== 'OBJECTID' && f !== edL().name && edL().cols.indexOf(f) < 0; }) : [ed.extra || edL().extra];
   $('edHd').setAttribute('style', edGrid());
   $('edHd').innerHTML = '<input type="checkbox" id="edAll" aria-label="Select all ' + n + ' rows shown"' + (on ? ' checked' : '') + '>' + edCols().map(function (f, i) {
-    if (i === edCols().length - 1) return '<select id="edX" aria-label="Column to show">' + all.map(function (k) { return '<option value="' + k + '"' + (k === f ? ' selected' : '') + '>' + esc(edLabel(k)) + '</option>'; }).join('') + '</select>';
+    if (!edL().bare && i === edCols().length - 1) return '<select id="edX" aria-label="Column to show">' + all.map(function (k) { return '<option value="' + k + '"' + (k === f ? ' selected' : '') + '>' + esc(edLabel(k)) + '</option>'; }).join('') + '</select>';
     return '<button type="button" data-ed="sort" data-v="' + f + '" title="' + esc(edLabel(f)) + '">' + esc(f === 'UT_RATING' ? 'Rating' : edLabel(f)) + (s === f ? (ed.dir > 0 ? ' ▲' : ' ▼') : '') + '</button>';
   }).join('');
 }
@@ -5271,7 +5274,7 @@ function edBody() {
   var a = Math.max(0, Math.floor(el.scrollTop / RV_H) - 6), z = Math.min(ed.view.length, a + Math.ceil(el.clientHeight / RV_H) + 12), h = '<div style="height:' + ed.view.length * RV_H + 'px"></div>', cols = edCols(), g = edGrid();
   for (var i = a; i < z; i++) {
     var r = ed.view[i], L = ed.log[r.o] || {}, gone = edGone(r);
-    h += '<div class="rv-row' + (r === ed.cur ? ' cur' : '') + (gone ? ' ed-gone' : '') + '" data-ro="' + r.o + '" style="' + g + ';top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select row ' + r.o + '"' + (ed.pick[r.o] ? ' checked' : '') + '>' + cols.map(function (f, j) { var t = j ? edText(f, edVal(r, f)) : edTitle(r); return '<span title="' + esc(t) + '"' + (L[f] ? ' class="ed-mod"' : '') + '>' + (!j && r.o < 0 ? '<b class="ed-mod">New </b>' : '') + (!j && L.SHAPE && r.o > 0 ? '<b class="ed-mod" title="Moved">⌖ </b>' : '') + esc(t) + '</span>'; }).join('') + '</div>';
+    h += '<div class="rv-row' + (r === ed.cur ? ' cur' : '') + (gone ? ' ed-gone' : '') + '" data-ro="' + r.o + '" style="' + g + ';top:' + i * RV_H + 'px"><input type="checkbox" tabindex="-1" aria-label="Select row ' + r.o + '"' + (ed.pick[r.o] ? ' checked' : '') + '>' + cols.map(function (f, j) { var t = j ? edText(f, edVal(r, f)) : edTitle(r); return '<span title="' + esc(t) + '"' + (L[f] ? ' class="ed-mod"' : '') + '>' + (!j && r.o < 0 ? '<b class="ed-mod">New </b>' : '') + (!j && (L.SHAPE || L.LINE) && r.o > 0 ? '<b class="ed-mod" title="' + (L.LINE ? 'Reshaped' : 'Moved') + '">⌖ </b>' : '') + esc(t) + '</span>'; }).join('') + '</div>';
   }
   el.innerHTML = h;
 }
@@ -5307,12 +5310,13 @@ function edCard() {
   if (edGone(r)) { el.innerHTML = h + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be deleted from ' + esc(ed.layer) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
   if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>'
     : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + (r.o > 0 ? was('SHAPE') : '') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
+  if (L.geom === 'line') h += ed.ln ? edLnCard() : '<div class="ed-loc"><div class="rv-line"><span style="flex:1">' + (edVal(r, 'LINE') ? edText('LINE', edVal(r, 'LINE')) + ' line' : r.g ? 'Load your Routes export again (Files) to edit this line' : 'No line yet') + (r.o > 0 ? was('LINE') : '') + '</span><button class="btn" type="button" data-ed="ln">' + (edVal(r, 'LINE') || r.g ? 'Edit the line' : 'Draw the line') + '</button></div></div>';
   h += '<div class="ed-form">' + L.fields.filter(function (F) { return edHas(F.f); }).map(function (F) {
     var why = F.lock ? F.lock(r) : '', v = edVal(r, F.f), t = F.tidy && v ? rvTidy(v) : v;
     return '<div class="' + (F.wide === 2 ? 'wide full' : F.wide ? 'wide' : '') + (log[F.f] && r.o > 0 ? ' mod' : '') + '"><label for="edf' + F.f + '">' + esc(edLabel(F.f)) + '</label>' + (F.wide === 2 ? '<textarea id="edf' + F.f + '" data-f="' + F.f + '" rows="2">' + esc(v) + '</textarea>' : edCtl(F, v, 'edf' + F.f, why)) + (why ? '<small class="ed-was">' + esc(why) + '</small>' : '') + (r.o > 0 ? was(F.f) : '') + (F.tidy && t !== v ? '<small class="ed-was">By your naming rules: <button class="link" type="button" data-ed="tidy" data-v="' + F.f + '">' + esc(t) + '</button></small>' : '') + '</div>';
   }).join('') + '</div>';
   var ro = Object.keys(r.p).filter(function (f) { return f !== 'OBJECTID' && !edF(f) && !edNil(r.p[f]) && String(r.p[f]).trim() && !/^shape_/i.test(f); });
-  if (ro.length) h += '<p class="sm" style="margin-top:8px">Not edited here: ' + ro.map(function (f) { return f + ' ' + esc(edText(f, r.p[f])); }).join(' · ') + '</p>';
+  if (ro.length && !L.bare) h += '<p class="sm" style="margin-top:8px">Not edited here: ' + ro.map(function (f) { return f + ' ' + esc(edText(f, r.p[f])); }).join(' · ') + '</p>';
   if (L.stay || L.del || r.o < 0) h += '<div class="rv-line" style="margin-top:10px"><span class="sm" style="flex:1;color:var(--muted)">' + esc(L.stay || '') + '</span>' + (r.o < 0 ? '<button class="btn" type="button" data-ed="unnew">Discard this new ' + L.one + '</button>' : L.del ? '<button class="btn" type="button" data-ed="del">Delete this ' + L.one + '</button>' : '') + '</div>';
   el.innerHTML = h;
 }
@@ -5356,10 +5360,10 @@ function edBulkShow() {
 }
 /* ---- map ---- */
 function edShape(r) {                                             // a route or county outline, thinned for drawing; made once per row
-  if (r._m) return r._m; if (!r.g) return null;
+  var g = edG(r); if (r._m) return r._m; if (!g) return null;
   if (!map.getPane('edshape')) { map.createPane('edshape').style.zIndex = 380; map.getPane('edshape').style.pointerEvents = 'none'; ed.cv = L.canvas({ pane: 'edshape', padding: 0.2 }); }
   var area = edL().geom === 'area', o = { renderer: ed.cv, pane: 'edshape', interactive: false, smoothFactor: 1.5 };
-  return r._m = area ? L.polygon(r.g.a, o) : L.polyline(r.g.a, o);
+  return r._m = area ? L.polygon(g.a, o) : L.polyline(g.a, o);
 }
 function edDots() {
   if (!ed.g) ed.g = L.layerGroup(); ed.g.clearLayers(); if (!ed.open) { map.removeLayer(ed.g); return; }
@@ -5374,10 +5378,10 @@ function edDots() {
 function edHi() {
   clearHi(); var r = ed.cur; if (!r || !hiInit()) return; var ll = edVal(r, 'SHAPE');
   if (ll) hiPoint({ x: ll[0], y: ll[1] });
-  else if (r.g) hiLayer.addLayer((edL().geom === 'area' ? L.polygon : L.polyline)(r.g.a, { renderer: hiRend, pane: 'hilite', color: HI, weight: edL().geom === 'area' ? 5 : 11, opacity: 0.85, fill: edL().geom === 'area', fillColor: HI, fillOpacity: 0.15, interactive: false }));
+  else if (edG(r) && !ed.ln) hiLayer.addLayer((edL().geom === 'area' ? L.polygon : L.polyline)(edG(r).a, { renderer: hiRend, pane: 'hilite', color: HI, weight: edL().geom === 'area' ? 5 : 11, opacity: 0.85, fill: edL().geom === 'area', fillColor: HI, fillOpacity: 0.15, interactive: false }));
 }
 function edGoTo(r) {
-  var ll = edVal(r, 'SHAPE'), b = r.g && r.g.b;
+  var ll = edVal(r, 'SHAPE'), b = edG(r) && edG(r).b;
   if (ll) map.setView([ll[1], ll[0]], Math.max(map.getZoom(), 13), { animate: false });
   else if (b) map.fitBounds([[b[1], b[0]], [b[3], b[2]]], { padding: [60, 60], maxZoom: 13, animate: false });
 }
@@ -5393,7 +5397,7 @@ function edAfter() { var c = $('edCard'), s = c.scrollTop; edTop(); edBody(); ed
 function edMoveAt(ll) { ed.mv.ll = ll; if (ed.mv.pin) ed.mv.pin.setLatLng(ll); else { ed.mv.pin = L.marker(ll, { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: '<div class="ed-pin"></div>' }) }).addTo(map); ed.mv.pin.on('drag', function () { ed.mv.ll = ed.mv.pin.getLatLng(); edMoveText(); }); } edMoveText(); }
 function edMoveText() { var i = $('edLL'); if (i) i.value = ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6); }
 function edMoveStart() { var ll = edVal(ed.cur, 'SHAPE'); ed.mv = { ll: null, pin: null }; edCard(); edMoveAt(ll ? L.latLng(ll[1], ll[0]) : map.getCenter()); $('edCard').scrollTop = 0; }
-function edMoveEnd() { if (!ed.mv) return; if (ed.mv.pin) map.removeLayer(ed.mv.pin); ed.mv = null; }
+function edMoveEnd() { edLnKeep(); if (!ed.mv) return; if (ed.mv.pin) map.removeLayer(ed.mv.pin); ed.mv = null; }
 function edMoveOk() {
   var ll = ed.mv.ll, r = ed.cur; edMoveEnd();
   edDo([[r, 'SHAPE', [+ll.lng.toFixed(7), +ll.lat.toFixed(7)]]], 'moving ' + edTitle(r)); edAfter();
@@ -5403,21 +5407,215 @@ function edRing(R, y, x) { var c = false; for (var i = 0, j = R.length - 1; i < 
 function edAt(ev) {                                               // the row under a click
   var best = null, c = ev.containerPoint, x = ev.latlng.lng, y = ev.latlng.lat, kind = edL().geom, bd = kind === 'line' ? 100 : 196, bb = map.getBounds().pad(0.05);
   ed.view.forEach(function (r) {
-    var b = r.g && r.g.b, ll = kind === 'point' && edVal(r, 'SHAPE'), d = 1e9;
+    var G = kind === 'point' ? null : edG(r), b = G && G.b, ll = kind === 'point' && edVal(r, 'SHAPE'), d = 1e9;
     if (ll) { if (!bb.contains([ll[1], ll[0]])) return; var p = map.latLngToContainerPoint([ll[1], ll[0]]); d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y); }
-    else if (kind === 'area' && b) { if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return; var hit = false; r.g.a.forEach(function (P) { var n = false; P.forEach(function (R) { if (edRing(R, y, x)) n = !n; }); if (n) hit = true; }); if (hit) d = (b[2] - b[0]) * (b[3] - b[1]) / 1e6; }
+    else if (kind === 'area' && b) { if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return; var hit = false; G.a.forEach(function (P) { var n = false; P.forEach(function (R) { if (edRing(R, y, x)) n = !n; }); if (n) hit = true; }); if (hit) d = (b[2] - b[0]) * (b[3] - b[1]) / 1e6; }
     else if (kind === 'line' && b) {
       var k = 12 * 360 / (256 * Math.pow(2, map.getZoom())); if (x < b[0] - k || x > b[2] + k || y < b[1] - k || y > b[3] + k) return;
-      r.g.a.forEach(function (P) { var u = null; P.forEach(function (q) { var v = map.latLngToContainerPoint(q); if (u) d = Math.min(d, edDist(c, u, v)); u = v; }); });
+      G.a.forEach(function (P) { var u = null; P.forEach(function (q) { var v = map.latLngToContainerPoint(q); if (u) d = Math.min(d, edDist(c, u, v)); u = v; }); });
     }
     if (d < bd) { bd = d; best = r; }
   }); return best;
 }
 function edTap(ev) {                                              // true when the editor used the click
+  if (ed.ln) { edLnClick(ev); return true; }
   if (ed.mv) { edMoveAt(ev.latlng); return true; }
   var r = edAt(ev), o = ev.originalEvent || {}; if (!r) return edL().geom !== 'point';
   if (o.ctrlKey || o.metaKey || o.shiftKey) { ed.files = false; if (ed.pick[r.o]) delete ed.pick[r.o]; else ed.pick[r.o] = 1; edHead(); edBody(); edDots(); edCard(); return true; }
   var had = Object.keys(ed.pick).length; ed.pick = {}; if (had) edDots(); edHead(); edShow(r, true); return true;
+}
+/* ---- routes: draw, reshape and move vertices ----
+   A line is kept as 'ln:lon,lat lon,lat;...' (parts split by ;). An unchanged one is known by its fingerprint,
+   'fp:parts,vertices,sum of lon,sum of lat,meters', which the Pro script works out the same way. */
+function edLnParts(s) { return s.slice(3).split(';').map(function (P) { return P.split(' ').map(function (c) { var i = c.indexOf(','); return [+c.slice(i + 1), +c.slice(0, i)]; }); }); }     // to [lat, lon]
+function edLnText(P) { return 'ln:' + P.map(function (p) { return p.map(function (c) { return +c[1].toFixed(7) + ',' + +c[0].toFixed(7); }).join(' '); }).join(';'); }
+function edMeters(P) { var m = 0; P.forEach(function (p) { for (var i = 1; i < p.length; i++) { var a = p[i - 1], b = p[i], dx = (b[1] - a[1]) * Math.cos((a[0] + b[0]) * Math.PI / 360), dy = b[0] - a[0]; m += Math.sqrt(dx * dx + dy * dy); } }); return m * 111195; }
+function edPrint(P) { var n = 0, x = 0, y = 0; P.forEach(function (p) { n += p.length; p.forEach(function (c) { x += c[1]; y += c[0]; }); }); return 'fp:' + [P.length, n, x.toFixed(6), y.toFixed(6), edMeters(P).toFixed(1)].join(','); }
+var edPrints = {};
+function edFp(s) { if (/^fp:/.test(s)) return s; var k = s.length + '|' + s.slice(0, 60) + '|' + s.slice(-60), h = edPrints[k]; if (h && h.s === s) return h.f; h = edPrints[k] = { s: s, f: edPrint(edLnParts(s)) }; return h.f; }
+function edLnSame(a, b) {
+  if (a === b) return true; var x = edFp(a).slice(3).split(',').map(Number), y = edFp(b).slice(3).split(',').map(Number), t = 2e-6 + 3e-7 * Math.sqrt(x[1]);
+  return x[0] === y[0] && x[1] === y[1] && Math.abs(x[2] - y[2]) < t && Math.abs(x[3] - y[3]) < t;
+}
+function edLnMiles(s) { return +edFp(s).split(',')[4] / 1609.344; }
+function edG(r) {                                                 // the outline to draw: the edited line where there is one
+  var v = edL().geom === 'line' && ed.log[r.o] && ed.log[r.o].LINE ? ed.log[r.o].LINE.v : null;
+  if (!v || !/^ln:/.test(v)) { if (r._ln) { r._ln = null; r._m = null; } return r.g; }
+  if (!r._ln || r._ln.v !== v) { r._m = null; r._ln = { v: v, g: edGeom({ type: 'MultiLineString', coordinates: edLnParts(v).map(function (P) { return P.map(function (c) { return [c[1], c[0]]; }); }) }, edL().tol) }; }
+  return r._ln.g;
+}
+function edPack(g) { return (g ? g.type === 'LineString' ? [g.coordinates] : g.coordinates : []).map(function (P) { var a = new Int32Array(P.length * 2); P.forEach(function (c, i) { a[2 * i] = Math.round(c[0] * 1e7); a[2 * i + 1] = Math.round(c[1] * 1e7); }); return a; }); }
+function edFull(r) {                                              // every vertex of a route, as [lat, lon] parts
+  var v = edVal(r, 'LINE'); if (v && /^ln:/.test(v)) return Promise.resolve(edLnParts(v)); if (!v && r.g) return Promise.reject(new Error('Load your Routes export again (Files) to edit its lines')); if (!v) return Promise.resolve([]);
+  return (ed.full ? Promise.resolve(ed.full) : idbGet('edit:Routes:full')).then(function (m) {
+    ed.full = m; if (!m || !m[r.o]) throw new Error('Load your Routes export again (Files) to edit its lines'); return m[r.o].map(function (a) { var P = []; for (var i = 0; i < a.length; i += 2) P.push([a[i + 1] / 1e7, a[i] / 1e7]); return P; });
+  });
+}
+function edLnStart(mode) {
+  var r = ed.cur; edFull(r).then(function (P) {
+    if (ed.cur !== r || ed.ln) return; edMoveEnd(); ed.files = false;
+    if (!map.getPane('edline')) { map.createPane('edline').style.zIndex = 450; map.getPane('edline').style.pointerEvents = 'none'; ed.lnCv = L.canvas({ pane: 'edline', padding: 0.3 }); }
+    ed.ln = { r: r, P: P, P0: P, was: P.length ? edLnText(P) : null, hist: [], dirty: false, mode: P.length ? mode || 'v' : 'draw', path: [], road: store.get('edRoad', false) && !!orsKey(), sel: null, drag: null, vis: null, q: Promise.resolve(), busy: 0, lay: L.layerGroup().addTo(map) };
+    map.doubleClickZoom.disable(); clearHi(); edLnDraw(); edCard(); $('edCard').scrollTop = 0;
+  }).catch(function (e) { toast(e.message); });
+}
+function edLnStop() {                                             // clear the session off the map
+  var n = ed.ln; if (!n) return; ed.ln = null; map.removeLayer(n.lay); map.doubleClickZoom.enable(); map.dragging.enable(); map.getContainer().style.cursor = '';
+}
+function edLnClean(P) { return P.map(function (p) { return p.filter(function (c, i) { return !i || Math.abs(c[0] - p[i - 1][0]) > 5e-8 || Math.abs(c[1] - p[i - 1][1]) > 5e-8; }); }).filter(function (p) { return p.length > 1; }); }
+function edLnKeep() {                                             // write the line, and the miles that go with it
+  var n = ed.ln; if (!n) return false; var P = edLnClean(n.P); if (!n.dirty || !P.length) { edLnStop(); edDots(); return false; }
+  edLnStop(); var s = edLnText(P), l = [[n.r, 'LINE', s]]; if (edHas('DISTANCE')) { var had = edVal(n.r, 'DISTANCE'), mi = edMeters(P) / 1609.344; if (n.was && had != null) mi = had + mi - edMeters(n.P0) / 1609.344; l.push([n.r, 'DISTANCE', Math.round(mi * 100) / 100]); }
+  if (edDo(l, 'the line of ' + edTitle(n.r)) && n.was) ed.undo[ed.undo.length - 1].b.forEach(function (x) { if (x[1] === 'LINE') x[2] = n.was; });
+  edDots(); edTop(); return true;
+}
+function edLnSnap() { var n = ed.ln; n.hist.push(n.P.slice()); if (n.hist.length > 200) n.hist.shift(); n.dirty = true; }
+function edLnBack() {                                             // undo inside the session
+  var n = ed.ln; if (n.busy) return; if (n.path.length) n.path.pop(); else if (n.hist.length) { n.P = n.hist.pop(); n.dirty = n.hist.length > 0; n.sel = null; } else { toast('Nothing to undo'); return; } edLnDraw(); edCard();
+}
+function edLnFlat(path) { return [].concat.apply([], path); }
+function edLnDraw(quick) {                                        // quick: only the line itself, while dragging
+  var n = ed.ln, b, vis; if (!n) return; var o = { renderer: ed.lnCv, pane: 'edline', interactive: false, smoothFactor: 1 };
+  if (quick && n.line) { n.line.setLatLngs(n.P); if (n.dot) n.dot.setLatLng(n.P[n.drag.p][n.drag.i]); return; }
+  n.lay.clearLayers(); n.dot = null; if (n.r._m) ed.g.removeLayer(n.r._m);      // the simplified line gives way to the real one
+  if (n.was) n.lay.addLayer(L.polyline(n.P0, Object.assign({ color: '#5b655f', weight: 2, dashArray: '5 5' }, o)));
+  n.lay.addLayer(L.polyline(n.P, Object.assign({ color: '#fff', weight: 7, opacity: 0.9 }, o))); n.line = L.polyline(n.P, Object.assign({ color: '#0b6bcb', weight: 3.5 }, o)); n.lay.addLayer(n.line);
+  if (n.path.length) n.lay.addLayer(L.polyline(edLnFlat(n.path), Object.assign({ color: '#d32f2f', weight: 4 }, o)));
+  b = map.getBounds().pad(0.02); vis = []; var s = b.getSouth(), t = b.getNorth(), w = b.getWest(), e = b.getEast(), many = false;
+  n.P.forEach(function (P, p) { for (var i = 0; i < P.length && !many; i++) { var c = P[i]; if (c[0] > s && c[0] < t && c[1] > w && c[1] < e) { vis.push([p, i]); if (vis.length > 800) many = true; } } });
+  n.vis = many ? null : vis; if (many) vis = [];
+  if (n.mode === 'v') vis.forEach(function (v) { var on = n.sel && n.sel[0] === v[0] && n.sel[1] === v[1]; n.lay.addLayer(L.circleMarker(n.P[v[0]][v[1]], { renderer: ed.lnCv, pane: 'edline', interactive: false, radius: on ? 7 : 4.5, color: on ? '#d32f2f' : '#0b6bcb', weight: 2, fillColor: '#fff', fillOpacity: 1 })); });
+  var ends = n.mode === 'draw' && n.P.length ? [n.P[n.P.length - 1][n.P[n.P.length - 1].length - 1]] : []; if (n.path.length) { var f = edLnFlat(n.path); ends = [f[0], f[f.length - 1]]; }
+  ends.forEach(function (c) { n.lay.addLayer(L.circleMarker(c, { renderer: ed.lnCv, pane: 'edline', interactive: false, radius: 6, color: '#fff', weight: 2, fillColor: '#d32f2f', fillOpacity: 1 })); });
+  var h = $('edLnHint'); if (h) h.textContent = edLnHint();
+}
+function edLnHint() {
+  var n = ed.ln; if (n.busy) return 'Finding the road…';
+  if (n.mode === 'draw') return n.P.length ? 'Click the map to carry on from the red dot.' : 'Click the map where the route starts, then along the way.';
+  if (n.mode === 're') return n.path.length ? 'Click along the new way, then click the blue line where it rejoins.' : 'Click the blue line where the new way starts.';
+  return n.vis ? 'Drag a vertex to move it. Drag the line between two to add one. Right-click a vertex to remove it.' : 'Zoom in until the vertices show.';
+}
+function edLnCard() {
+  var n = ed.ln, m = function (k, t) { return '<button type="button" data-ed="lnmode" data-v="' + k + '" aria-pressed="' + (n.mode === k) + '">' + t + '</button>'; }, had = n.P.length;
+  return '<div class="ed-loc"><div class="rv-line"><div class="rv-tabs" role="group" aria-label="Way of editing">' + (had ? m('v', 'Move vertices') + m('re', 'Reshape') : '') + m('draw', had ? 'Add to the end' : 'Draw') + '</div>' + (n.mode === 'v' ? '' : '<label style="margin:0"><input type="checkbox" id="edRoad"' + (n.road ? ' checked' : '') + '> Follow roads</label>') + '</div><p style="margin:8px 0" id="edLnHint">' + edLnHint() + '</p>' +
+    '<div class="rv-line"><span style="flex:1">' + (edMeters(n.P) / 1609.344).toFixed(1) + ' mi · ' + n.P.reduce(function (a, p) { return a + p.length; }, 0).toLocaleString() + ' vertices</span>' + (n.hist.length || n.path.length ? '<button class="link" type="button" data-ed="undo">Undo<kbd>Z</kbd></button>' : '') + '<button class="btn primary" type="button" data-ed="lnok"' + (n.dirty ? '' : ' disabled') + '>Keep this line</button><button class="btn" type="button" data-ed="lnno">Cancel</button></div></div>';
+}
+function edLnPx(c) { return map.latLngToContainerPoint(c); }
+function edLnVert(pt, max) { var n = ed.ln, best = null, d0 = max * max; (n.vis || []).forEach(function (v) { var q = edLnPx(n.P[v[0]][v[1]]), d = (q.x - pt.x) * (q.x - pt.x) + (q.y - pt.y) * (q.y - pt.y); if (d <= d0) { d0 = d; best = v; } }); return best; }
+function edLnOn(pt, max) {                                        // every place the line passes near a click: {p part, i segment, c spot, d px, m meters along}
+  var n = ed.ln, out = [], b = L.latLngBounds(map.containerPointToLatLng([pt.x - max, pt.y - max]), map.containerPointToLatLng([pt.x + max, pt.y + max])), s = b.getSouth(), t = b.getNorth(), w = b.getWest(), e = b.getEast();
+  n.P.forEach(function (P, p) {
+    var m = 0; for (var i = 1; i < P.length; i++) {
+      var a = P[i - 1], z = P[i], dx = (z[1] - a[1]) * Math.cos((a[0] + z[0]) * Math.PI / 360), dy = z[0] - a[0], l = Math.sqrt(dx * dx + dy * dy) * 111195;
+      if (!(a[0] < s && z[0] < s || a[0] > t && z[0] > t || a[1] < w && z[1] < w || a[1] > e && z[1] > e)) {
+        var u = edLnPx(a), v = edLnPx(z), X = v.x - u.x, Y = v.y - u.y, q = X * X + Y * Y, k = q ? Math.max(0, Math.min(1, ((pt.x - u.x) * X + (pt.y - u.y) * Y) / q)) : 0, d = Math.sqrt(Math.pow(u.x + k * X - pt.x, 2) + Math.pow(u.y + k * Y - pt.y, 2));
+        if (d <= max) out.push({ p: p, i: i, c: [a[0] + k * (z[0] - a[0]), a[1] + k * (z[1] - a[1])], d: d, m: m + k * l });
+      }
+      m += l;
+    }
+  }); return out.sort(function (a, b) { return a.d - b.d; });
+}
+function edLnLeg(a, b) {                                          // the way from a to b: along roads when asked, else straight
+  var n = ed.ln; if (!n.road) return Promise.resolve([a, b]);
+  var ctrl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
+  return fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', { method: 'POST', signal: ctrl ? ctrl.signal : undefined, headers: { 'Authorization': orsKey(), 'Content-Type': 'application/json', 'Accept': 'application/geo+json, application/json' }, body: JSON.stringify({ coordinates: [[a[1], a[0]], [b[1], b[0]]], radiuses: [2000, 2000] }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'OpenRouteService did not accept the key' : r.status === 429 ? 'OpenRouteService daily limit reached' : 'No road was found there'); return r.json(); })
+    .then(function (j) { clearTimeout(timer); return j.features[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; }); })
+    .catch(function (e) { clearTimeout(timer); toast((/OpenRoute|road/.test(e.message) ? e.message : 'Could not reach OpenRouteService') + '. Drew a straight line instead.'); return [a, b]; });
+}
+function edLnClick(ev) {
+  var n = ed.ln; if (n.ate) { n.ate = false; return; } if (n.mode === 'v') { var s = edLnVert(ev.containerPoint, 9); n.sel = s; edLnDraw(); return; }
+  var c = [ev.latlng.lat, ev.latlng.lng], on = n.mode === 're' ? edLnOn(ev.containerPoint, 11) : [];
+  if (n.mode === 're' && !n.path.length && !n.busy) { if (!on.length) { toast('Start on the blue line'); return; } n.from = on; n.path = [[on[0].c]]; edLnDraw(); edCard(); return; }
+  n.busy++; edLnDraw();
+  n.q = n.q.then(function () {                                    // quick clicks wait their turn, so the legs join up
+    if (ed.ln !== n) return; var f, a, to = on.length ? on[0].c : c;
+    if (n.mode === 're') { if (!n.path.length) return; f = n.path[n.path.length - 1]; a = f[f.length - 1]; }
+    else { f = n.P[n.P.length - 1]; if (!f) { edLnSnap(); n.P = [[c]]; return; } a = f[f.length - 1]; }
+    return edLnLeg(a, to).then(function (l) {
+      if (ed.ln !== n) return; if (n.mode === 're') { n.path.push(l); if (on.length) edLnJoin(on); return; }
+      edLnSnap(); var last = n.P.length - 1, P = n.P.slice(); if (f.length === 1 && n.road) P[last] = l; else P[last] = f.concat(l.slice(n.road ? 0 : 1)); n.P = P;
+    });
+  }).then(function () { n.busy--; if (ed.ln === n) { edLnDraw(); edCard(); } });
+}
+function edLnJoin(on) {                                           // replace the shortest stretch between the two ends; a road driven twice has more than one
+  var n = ed.ln, best = null; n.from.forEach(function (a) { on.forEach(function (b) { if (a.p === b.p) { var g = Math.abs(a.m - b.m); if (g > 0.5 && (!best || g < best.g)) best = { a: a, b: b, g: g }; } }); });
+  if (!best) { toast(n.from.some(function (a) { return on.some(function (b) { return a.p === b.p; }); }) ? 'End at a different spot on the line' : 'This route is in separate pieces. Start and end on the same piece.'); n.path.pop(); return; }
+  var way = edLnFlat(n.path), a = best.a, b = best.b; way[0] = a.c; way[way.length - 1] = b.c; if (a.m > b.m) { way.reverse(); a = best.b; b = best.a; }
+  edLnSnap(); var P = n.P.slice(), L0 = P[a.p]; P[a.p] = edLnClean([L0.slice(0, a.i).concat(way, L0.slice(b.i))])[0]; n.P = P; n.path = []; n.from = null; toast('Reshaped');
+}
+function edLnDown(ev) {
+  var n = ed.ln, o = ev.originalEvent; if (!n) return; n.ate = false; if (n.mode !== 'v' || !n.vis || (o && o.button)) return;
+  var v = edLnVert(ev.containerPoint, 9), on = v ? null : edLnOn(ev.containerPoint, 7)[0]; if (!v && !on) return;
+  map.dragging.disable(); n.drag = { p: v ? v[0] : on.p, i: v ? v[1] : on.i, add: !v, at: ev.containerPoint, go: false };
+}
+function edLnMove(ev) {
+  var n = ed.ln; if (!n) return; var d = n.drag;
+  if (!d) { if (n.mode === 'v') map.getContainer().style.cursor = n.vis && edLnVert(ev.containerPoint, 9) ? 'move' : ''; else map.getContainer().style.cursor = 'crosshair'; return; }
+  if (!d.go) { if (Math.abs(ev.containerPoint.x - d.at.x) + Math.abs(ev.containerPoint.y - d.at.y) < 4) return; d.go = true; edLnSnap(); var P = n.P.slice(); P[d.p] = P[d.p].slice(); if (d.add) P[d.p].splice(d.i, 0, [ev.latlng.lat, ev.latlng.lng]); n.P = P; n.sel = [d.p, d.i]; edLnDraw(); n.dot = L.circleMarker(P[d.p][d.i], { renderer: ed.lnCv, pane: 'edline', interactive: false, radius: 7, color: '#d32f2f', weight: 2, fillColor: '#fff', fillOpacity: 1 }); n.lay.addLayer(n.dot); }
+  n.P[d.p][d.i] = [ev.latlng.lat, ev.latlng.lng]; edLnDraw(true);
+}
+function edLnUp(ev) {
+  var n = ed.ln; if (!n || !n.drag) return; var go = n.drag.go, e; if (go) { e = map.mouseEventToLatLng(ev); n.P[n.drag.p][n.drag.i] = [e.lat, e.lng]; }
+  n.drag = null; map.dragging.enable(); if (go) { n.ate = true; setTimeout(function () { n.ate = false; }, 50); edLnDraw(); edCard(); } }
+function edLnCut(v) {                                             // take one vertex out
+  var n = ed.ln, P = n.P.slice(), p = P[v[0]]; if (p.length < 3) { if (P.length < 2) { toast('A route needs at least two vertices'); return; } edLnSnap(); P.splice(v[0], 1); } else { edLnSnap(); P[v[0]] = p.slice(0, v[1]).concat(p.slice(v[1] + 1)); }
+  n.P = P; n.sel = null; edLnDraw(); edCard();
+}
+function edMenu(ev) { var n = ed.ln; if (!ed.open || !n) return false; var v = n.mode === 'v' && edLnVert(ev.containerPoint || map.latLngToContainerPoint(ev.latlng), 9); if (v) edLnCut(v); return true; }
+function edLnKey(ev) {                                            // true when the key was for the line
+  var n = ed.ln, k = ev.key; if (k === 'Enter') { if (n.dirty && !n.busy) { edLnKeep(); edAfter(); } } else if (k === 'Escape') { if (n.path.length) { n.path = []; edLnDraw(); edCard(); } else if (!n.dirty) { edLnStop(); edAfter(); } }
+  else if (k === 'Backspace' || k.toLowerCase() === 'z') edLnBack(); else if (k === 'Delete') { if (n.sel) edLnCut(n.sel); } else return; ev.preventDefault(); ev.stopPropagation();
+}
+function edLnWire() {
+  map.on('mousedown', edLnDown); map.on('mousemove', edLnMove); map.on('moveend', function () { if (ed.ln && !ed.ln.drag) edLnDraw(); }); document.addEventListener('mouseup', edLnUp);
+}
+/* ---- geocaches found: bring in a new iCaching finds file, matched on the GC code ---- */
+var GC_NUM = /^(latitude|longitude|difficulty|terrain|archived|available|favoritePoints|myAppreciation|isFavoritedByUser|distanceFromHome|bearingFromHome)$/;
+var GC_QUIET = /^(gpxDate|distanceFromHome|bearingFromHome|latitude|longitude|myFoundDate|code)$/;   // differ on every download, or are compared another way
+function edFoundAt(s) {                                           // '7/20/25, 6:19 PM' and the other forms Close Out Trip reads
+  s = String(s || '').replace(/\s+/g, ' ').trim(); var z = function (n) { return ('0' + n).slice(-2); }, m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d\d)(?:,? (\d{1,2}):(\d\d)(?::\d\d)? ?([AP]M)?)?$/i.exec(s), y, h;
+  if (m) { y = m[3].length === 2 ? '20' + m[3] : m[3]; h = +(m[4] || 0); if (m[6]) h = h % 12 + (/p/i.test(m[6]) ? 12 : 0); if (+m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31 || h > 23) return null; return y + '-' + z(m[1]) + '-' + z(m[2]) + 'T' + z(h) + ':' + (m[5] || '00'); }
+  m = /^(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d))?/.exec(s); return m ? m[1] + 'T' + (m[2] || '00:00') : null;
+}
+function edGcSame(a, b) {                                         // a: in the layer, b: in the file. Pro keeps notes on one line and may have cut them at the field's length.
+  if (typeof b === 'number') return !edNil(a) && Math.abs(+a - b) < 1e-6; if (edNil(a)) return false;
+  var x = String(a).replace(/\s+/g, ' ').trim(), y = String(b).replace(/\s+/g, ' ').trim(); if (x === y || (x && y && isFinite(+x) && isFinite(+y) && Math.abs(+x - +y) < 1e-6)) return true;
+  return /^(20|50|100|255|500|1000|2000|2500)$/.test(String(a).length) && y.indexOf(x) === 0;
+}
+function edFinds(rows, name) {                                    // rows from parseCSV. New codes are added, changed values refreshed, missing ones only listed.
+  var K = 'Geocaches_Found'; edSwitch(K);
+  return edReady().then(function () {
+    if (!ed.rows.length) throw new Error('load your Geocaches_Found export first, then this file');
+    var by = {}, like = {}, list = [], s = { name: name, add: 0, rows: 0, f: {}, gone: [], skip: 0, noxy: 0, nodate: 0, n: 0 }, base = -Date.now(), seen = {};
+    Object.keys(ed.rows[0].p).forEach(function (f) { like[f.toLowerCase()] = f; });
+    ed.rows.forEach(function (r) { var c = edVal(r, 'code'); if (c && (r.o > 0 || edVal(r, '_ROW') === 'NEW')) by[String(c).trim().toUpperCase()] = r; });
+    var cols = Object.keys(rows[0]).filter(function (h) { return h && like[h.toLowerCase()] && !/^(OID|OBJECTID|myFoundDate2)$/i.test(h); }), use = [];
+    rows.forEach(function (q) { var c = (q.code || '').trim().toUpperCase(); if (!c || seen[c]) return; if (!/^found$/i.test(q.findStatusAbbreviation || '') && !(q.myFoundDate || '').trim()) { s.skip++; return; } seen[c] = 1; use.push([c, q]); });
+    if (!use.length) throw new Error('none of its caches are marked as found');
+    s.n = use.length; var have = ed.rows.filter(function (r) { return r.o > 0; }).length;
+    use.forEach(function (u) {
+      var q = u[1], r = by[u[0]], lat = numOr(q.latitude), lon = numOr(q.longitude), ll = lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon) ? [lon, lat] : null, at = edFoundAt(q.myFoundDate), hit = false;
+      var fresh = !r; if (fresh) { if (!ll) { s.noxy++; return; } r = edBlank(base - s.add); s.add++; list.push([r, '_ROW', 'NEW']); if (!at) s.nodate++; }
+      var put = function (f, v) { list.push([r, f, v]); hit = true; if (!fresh) s.f[f] = (s.f[f] || 0) + 1; };
+      cols.forEach(function (h) {
+        var f = like[h.toLowerCase()], v = (q[h] || '').replace(/\s*[\r\n]+\s*/g, ' ').trim(); if (v === '') return;               // a blank in the file never wipes what the layer has
+        if (GC_NUM.test(f)) { v = /^true$/i.test(v) ? 1 : /^false$/i.test(v) ? 0 : numOr(v); if (v == null) return; }
+        if (fresh) { put(f, f === 'code' ? u[0] : v); return; } if (GC_QUIET.test(f)) return; if (!edGcSame(edVal(r, f), v)) put(f, v);
+      });
+      if (at && (fresh || edTime(edVal(r, 'myFoundDate2')) !== at)) put('myFoundDate2', at);
+      var o = edVal(r, 'SHAPE'); if (ll && (fresh || !o || gdist({ lat: o[1], lng: o[0] }, { lat: lat, lng: lon }) > 1)) put('SHAPE', ll);
+      if (hit && !fresh) s.rows++;
+    });
+    s.part = s.n < have * 0.8; if (!s.part) ed.rows.forEach(function (r) { if (r.o > 0 && !seen[String(edVal(r, 'code') || '').trim().toUpperCase()] && !edGone(r)) s.gone.push(edVal(r, 'code')); });
+    edDo(list, 'the finds file ' + name); ed.imp = s; return s;
+  });
+}
+function edImpHtml() {
+  var s = ed.imp; if (!s) return ''; var L0 = ED_LAYERS.Geocaches_Found, lab = function (f) { var F = L0.fields.filter(function (x) { return x.f === f; })[0]; return f === 'SHAPE' ? 'Location' : (F && F.l) || f; };
+  return '<div class="ed-loc"><b>' + esc(s.name) + ': ' + s.n.toLocaleString() + (s.n === 1 ? ' find' : ' finds') + '</b><ul class="rv-near"><li><b>' + pl(s.add, 'new geocache') + '</b> added' + (s.add ? '. The Pro script also marks their counties Found.' : '') + '</li><li><b>' + pl(s.rows, 'geocache') + '</b> refreshed' + (s.rows ? ': ' + Object.keys(s.f).sort(function (a, b) { return s.f[b] - s.f[a]; }).map(function (f) { return esc(lab(f)) + ' ' + s.f[f].toLocaleString(); }).join(', ') : '') + '</li>' +
+    (s.part ? '<li>This file holds only part of your finds, so geocaches missing from it are not listed.</li>' : '<li><b>' + s.gone.length.toLocaleString() + '</b> in the layer but not in the file' + (s.gone.length ? '. They are left alone. <button class="link" type="button" data-ed="gcgone">Show them</button>' : '') + '</li>') +
+    (s.skip ? '<li>' + pl(s.skip, 'cache') + ' skipped: not marked as found</li>' : '') + (s.noxy ? '<li>' + pl(s.noxy, 'new find') + ' skipped: no coordinates</li>' : '') + (s.nodate ? '<li>' + pl(s.nodate, 'new find') + ' without a readable found date</li>' : '') + '</ul>' + (s.add || s.rows ? '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-ed="gcnew">Look through the changes</button><button class="btn" type="button" data-ed="undo">Undo this file</button></div>' : '') + '</div>';
 }
 /* ---- files ---- */
 function edLogs() {                                               // changes to every layer, loaded once
@@ -5431,7 +5629,7 @@ function edReady() {                                              // the layer o
   });
 }
 function edRows(rows) {
-  ed.rows = rows; ed.by = {}; rows.forEach(function (r) { ed.by[r.o] = r; });
+  var slim = edL().slim; ed.rows = rows; ed.by = {}; rows.forEach(function (r) { ed.by[r.o] = r; if (slim) r.p = slim(r.p); });
   Object.keys(ed.log).forEach(function (o) { if (o < 0) { if (ed.log[o]._ROW) edBlank(+o); else delete ed.log[o]; } });      // new rows live only in the list of changes
 }
 function edBlank(o) {
@@ -5459,8 +5657,9 @@ function edGeom(g, tol) {                                         // {a: parts f
 function edKind(gj) { var f = gj && gj.features && gj.features[0], P = f && f.properties; return P ? Object.keys(ED_LAYERS).filter(function (k) { return ED_LAYERS[k].is(P); })[0] || null : null; }
 function edTake(gj, k) {                                          // a fresh export: the changes it already has are finished; the rest are kept. Returns a promise.
   return edLogs().then(function () {
-    var L0 = ED_LAYERS[k], seen = {}, rows = gj.features.map(function (f) {
-      var c = f.geometry && f.geometry.coordinates, p = f.properties, o = p.OBJECTID != null ? p.OBJECTID : p.OID != null ? p.OID : f.id; if (o == null || seen[o]) throw new Error('That export of ' + L0.label + ' has no OBJECTID'); seen[o] = 1; if (L0.plus) L0.plus(p);
+    var L0 = ED_LAYERS[k], seen = {}, full = {}, rows = gj.features.map(function (f) {
+      var c = f.geometry && f.geometry.coordinates, p = f.properties, o = p.OBJECTID != null ? p.OBJECTID : p.OID != null ? p.OID : f.id; if (o == null || seen[o]) throw new Error('That export of ' + L0.label + ' has no OBJECTID'); seen[o] = 1;
+      if (L0.geom === 'line') { var g = edGeom(f.geometry, L0.tol), C = g ? f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates : []; full[o] = edPack(f.geometry); return { o: o, p: p, x: null, y: null, g: g, f: g ? edPrint(C.map(function (P) { return P.map(function (q) { return [q[1], q[0]]; }); })) : null }; }
       if (L0.geom !== 'point') return { o: o, p: p, x: null, y: null, g: edGeom(f.geometry, L0.tol) };
       if (c && (Math.abs(c[0]) > 180 || Math.abs(c[1]) > 90)) throw new Error('Coordinates are not latitude and longitude. Export with "Project to WGS_1984" checked.');
       return { o: o, p: p, x: c ? +c[0] : null, y: c ? +c[1] : null };
@@ -5469,7 +5668,7 @@ function edTake(gj, k) {                                          // a fresh exp
     Object.keys(ed.log).forEach(function (o) {
       var r = ed.by[o], G = ed.log[o];
       if (o < 0) {                                                // a new row is finished once the export has it
-        var nm = edVal(r, L0.name), ll = edVal(r, 'SHAPE'), same = G._ROW.h.length && plain.some(function (x) { return x.p[L0.name] === nm && x.x != null && ll && gdist({ lat: x.y, lng: x.x }, { lat: ll[1], lng: ll[0] }) < 20; });
+        var nm = edVal(r, L0.name), ll = edVal(r, 'SHAPE'), same = G._ROW.h.length && plain.some(function (x) { return L0.key ? x.p[L0.key] === edVal(r, L0.key) : L0.geom === 'line' ? x.p[L0.name] === nm && edSame(x.f, edVal(r, 'LINE')) : x.p[L0.name] === nm && x.x != null && ll && gdist({ lat: x.y, lng: x.x }, { lat: ll[1], lng: ll[0] }) < 20; });
         if ((G._ROW.v === 'NEW' && same) || (G._ROW.v !== 'NEW' && G._ROW.done)) { delete ed.log[o]; delete ed.by[o]; ed.rows = ed.rows.filter(function (x) { return x !== r; }); } return;
       }
       if (!r) { var left = Object.keys(G).some(function (f) { return !G[f].done; }) && !G._ROW; if (!left) delete ed.log[o]; return; }
@@ -5477,51 +5676,56 @@ function edTake(gj, k) {                                          // a fresh exp
       if (!Object.keys(G).length) delete ed.log[o];
     });
     ed.when = new Date().toISOString(); ed.undo = []; ed.pick = {}; ed.cur = null; ed.view = []; edMoveEnd();
-    var put = {}, q = 'edit:' + k + ':'; put[q + 'rows'] = plain; put[q + 'log'] = ed.log; put[q + 'when'] = ed.when;
+    var put = {}, q = 'edit:' + k + ':'; put[q + 'rows'] = plain; put[q + 'log'] = ed.log; put[q + 'when'] = ed.when; if (L0.geom === 'line') { ed.full = full; put[q + 'full'] = full; } if (L0.key) ed.imp = null;
     return idbPut(put).catch(function () { toast('Loaded, but this browser could not keep ' + L0.label + ' for next time.'); }).then(function () { return plain.length; });
   });
 }
 function edLoad(files) {                                          // one file at a time: the county and route files are large
-  if (!files.length) return; var done = [], bad = [], p = edLogs();
+  if (!files.length) return; edMoveEnd(); var done = [], bad = [], p = edLogs(), csv = function (f) { return /\.csv$/i.test(f.name) ? 1 : 0; }; files.sort(function (a, b) { return csv(a) - csv(b); });    // finds go in after the layer they update
   var say = function (t) { var e = $('edBusy'); if (e) e.textContent = t; toast(t); return new Promise(function (r) { setTimeout(r, 40); }); };
   files.forEach(function (f) {
     p = p.then(function () { return say('Reading ' + f.name + '…'); }).then(function () { return f.text(); }).then(function (t) {
+      if (csv(f)) {
+        var q = parseCSV(t); if (!q.length || !('code' in q[0]) || !('latitude' in q[0])) throw new Error('it is not an iCaching finds CSV (it needs code, latitude and longitude columns)');
+        return edFinds(q, f.name).then(function (s) { done.push(pl(s.add, 'new find')); });
+      }
       var j, k; try { j = JSON.parse(t.replace(/^\ufeff/, '')); } catch (e) { throw new Error('it is not valid GeoJSON'); }
       k = edKind(j); if (!k) throw new Error('it is not an export of a layer this editor knows');
       if (k === 'Breweries') { rv.brews = rvFromGeo(j).rows; idbPut({ reviewBrews: rv.brews }).catch(function () {}); }
       return edTake(j, k).then(function (n) { done.push(ED_LAYERS[k].label + ' (' + n.toLocaleString() + ')'); });
     }).catch(function (e) { bad.push(f.name + ' was not loaded: ' + ((e && e.message) || 'it could not be read')); });
   });
-  p.then(function () { ed.files = files.length > 1 || !!bad.length; edRefresh(); if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
+  p.then(function () { ed.files = files.length > 1 || !!bad.length || files.some(csv); edRefresh(); if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
 }
 function edFiles(bad) {
   var el = $('edCard'), ks = Object.keys(ED_LAYERS), n = 0; ks.forEach(function (k) { n += edEntries(ed.logs[k]).length; }); el.hidden = false; ed.files = true;
   var html = function (when) {
-    el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div>' + (bad || []).map(function (x) { return '<p class="sm rv-no">' + esc(x) + '</p>'; }).join('') +
+    el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div>' + (bad || []).map(function (x) { return '<p class="sm rv-no">' + esc(x) + '</p>'; }).join('') + (ed.layer === 'Geocaches_Found' ? edImpHtml() : '') +
       '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('') + '</ul>' +
-      '<p class="sm" style="margin-top:8px">In Pro, run Features To JSON on a layer with Output to GeoJSON and Project to WGS_1984 checked. You can choose several files at once; the app works out which layer each one is. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p><p class="sm" id="edBusy"></p>' +
+      '<p class="sm" style="margin-top:8px">In Pro, run Features To JSON on a layer with Output to GeoJSON and Project to WGS_1984 checked. You can choose several files at once; the app works out which layer each one is. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p><p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p><p class="sm" id="edBusy"></p>' +
       '<div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">Load files</button>' + (n ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
   };
   Promise.all(ks.map(function (k) { return k === ed.layer ? ed.when : idbGet('edit:' + k + ':when'); })).then(function (w) { if (ed.files) html(w); }, function () { html([]); });
 }
-function edCsvVal(f, v) { return edNil(v) ? '' : f === 'SHAPE' ? v[0].toFixed(8) + ',' + v[1].toFixed(8) : edF(f) && edF(f).t === 'time' ? edTime(v) : edIsDate(f) ? edDay(v) : String(v); }
+function edCsvVal(f, v) { return edNil(v) ? '' : f === 'SHAPE' ? v[0].toFixed(8) + ',' + v[1].toFixed(8) : f === 'LINE' ? v : edF(f) && edF(f).t === 'time' ? edTime(v) : edIsDate(f) ? edDay(v) : String(v); }
 function edSave(all) {
+  edMoveEnd();
   var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, out = ['LAYER,OBJECTID,ROW_NAME,FIELD,WAS,SAVED_BEFORE,NEW,ALSO,EDITED'], es = [], here = ed.layer, short = null;
   Object.keys(ED_LAYERS).forEach(function (k) {
     ed.layer = k; var L0 = ED_LAYERS[k], G = ed.logs[k];            // the helpers below look at ed.layer
-    Object.keys(G).forEach(function (o) { var R = G[o]; if (o < 0 && R._ROW && R._ROW.v === 'NEW' && !(R.SHAPE && R.SHAPE.v && R[L0.name] && R[L0.name].v)) short = short || [k, +o]; });
+    Object.keys(G).forEach(function (o) { var R = G[o]; if (o < 0 && R._ROW && R._ROW.v === 'NEW' && !((R.SHAPE || R.LINE) && (R.SHAPE || R.LINE).v && R[L0.name] && R[L0.name].v)) short = short || [k, +o]; });
     edEntries(G).forEach(function (x) {
-      var o = x[0], f = x[1], e = x[2]; if (e.done && !all) return; es.push(e);
+      var o = x[0], f = x[1], e = x[2]; if (e.done && !all) return; es.push([e, f]);
       var also = L0.also[f] && !edNil(e.v) && !edSame(e.v, e.w) ? L0.also[f](e.v) : {}, w = o < 0 && f !== '_ROW' ? null : e.w;
       out.push([k, o, o < 0 ? '' : e.nm, f, edCsvVal(f, w), JSON.stringify(e.h.map(function (y) { return edCsvVal(f, y); })), f === '_ROW' && e.v == null ? 'KEEP' : edCsvVal(f, e.v), JSON.stringify(also), e.t].map(q).join(','));
     });
   });
   ed.layer = here;
-  if (short) { edGo(short[0]).then(function () { ed.tab = 'mod'; edRefresh(); edShow(ed.by[short[1]]); toast('Give this new ' + edL().one + ' a name and a location before saving'); }); return; }
+  if (short) { edGo(short[0]).then(function () { ed.tab = 'mod'; edRefresh(); edShow(ed.by[short[1]]); toast('Give this new ' + edL().one + (edL().geom === 'line' ? ' a trip name and a line' : ' a name and a location') + ' before saving'); }); return; }
   if (!es.length) return;
   var t = new Date(), z = function (n) { return ('0' + n).slice(-2); };
   saveText('data_edits_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + z(t.getSeconds()) + '.csv', '\ufeff' + out.join('\r\n') + '\r\n', function () {
-    es.forEach(function (e) { e.done = true; if (!e.h.length || !edSame(e.h[e.h.length - 1], e.v)) e.h.push(e.v); });
+    es.forEach(function (x) { var e = x[0]; e.done = true; if (!e.h.length || !edSame(e.h[e.h.length - 1], e.v)) e.h.push(x[1] === 'LINE' && e.v ? edFp(e.v) : e.v); });
     var put = {}; Object.keys(ED_LAYERS).forEach(function (k) { put['edit:' + k + ':log'] = ed.logs[k]; }); idbPut(put).catch(function () {});
     edTop(); if (ed.files) edFiles(); else edCard(); toast('Saved ' + pl(es.length, 'change') + '. Run Apply_Data_Edits.py in Pro.');
   });
@@ -5532,19 +5736,20 @@ function edGo(k) {                                                // show a laye
 }
 function edNew() {
   edMoveEnd(); var L0 = edL(), r = edBlank(-Date.now()), c = map.getCenter(), l = [[r, '_ROW', 'NEW']]; Object.keys(L0.fresh).forEach(function (f) { if (edHas(f)) l.push([r, f, L0.fresh[f]]); });
-  edDo(l, 'adding a ' + L0.one); ed.sql = ''; ed.q = ''; ed.tab = 'mod'; ed.pick = {}; edRefresh(); edShow(r, true); edMoveStart(); toast('Put the pin in the right spot, click Keep this spot, then fill in the rest');
+  edDo(l, 'adding a ' + L0.one); ed.sql = ''; ed.q = ''; ed.tab = 'mod'; ed.pick = {}; edRefresh(); edShow(r, true); if (L0.geom === 'line') { edLnStart('draw'); return; } edMoveStart(); toast('Put the pin in the right spot, click Keep this spot, then fill in the rest');
 }
 /* ---- opening, closing and wiring ---- */
 function edOpen() {
   rvClose(); closeItin(); closeSheet(); if (tool) endTool(); if (selMode) endSelect(); if (mode !== 'plan') setMode('plan');
   ed.open = true; document.body.classList.add('rv-open'); $('editor').hidden = false; map.invalidateSize(); applyLayers();
+  if (!$('edTop')) edLnWire();
   if (!$('edTop')) { $('editor').innerHTML = '<div class="rv-top" id="edTop"></div><div class="rv-row rv-hd" id="edHd"></div><div class="rv-body" id="edBody"></div><div class="rv-card" id="edCard" hidden></div>'; $('edBody').addEventListener('scroll', edBody); }
   var k = store.get('edLayer', 'Breweries'); edLogs().then(function () { if (ED_LAYERS[k] && !ed.loaded) edSwitch(k); return edGo(ed.layer); });
 }
 function edClose() { if (!ed.open) return; edMoveEnd(); ed.open = false; document.body.classList.remove('rv-open'); $('editor').hidden = true; clearHi(); edDots(); applyLayers(); map.invalidateSize(); }
 function edApplySql() { ed.sql = $('edSql').value; ed.pick = {}; $('edBody').scrollTop = 0; edRefresh(); if (ed.err) { $('edSql').focus(); return; } edShow(ed.view[0] || null, true); edZoom(); }
 function edZoom() {
-  var b = L.latLngBounds([]); ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) b.extend([ll[1], ll[0]]); else if (r.g && !(r.g.b[0] < -175 && r.g.b[2] > 170)) { b.extend([r.g.b[1], r.g.b[0]]); b.extend([r.g.b[3], r.g.b[2]]); } });
+  var b = L.latLngBounds([]); ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) b.extend([ll[1], ll[0]]); else { var g = edG(r); if (g && !(g.b[0] < -175 && g.b[2] > 170)) { b.extend([g.b[1], g.b[0]]); b.extend([g.b[3], g.b[2]]); } } });
   if (b.isValid()) map.fitBounds(b, { padding: [40, 40], maxZoom: 13, animate: false });
 }
 function edStep(n) { var i = ed.view.indexOf(ed.cur); if (ed.view.length) edShow(ed.view[Math.max(0, Math.min(ed.view.length - 1, i < 0 ? 0 : i + n))]); }
@@ -5572,7 +5777,7 @@ function edWire() {
     else if (act === 'pick') pick.click();
     else if (act === 'save') edSave(false);
     else if (act === 'saveall') edSave(true);
-    else if (act === 'undo') edUndo();
+    else if (act === 'undo') { if (ed.imp && !ed.ln && ed.undo.length && ed.undo[ed.undo.length - 1].what.indexOf('the finds file') === 0) ed.imp = null; edUndo(); }
     else if (act === 'run') edApplySql();
     else if (act === 'sqlx') { $('edSql').value = ''; edApplySql(); }
     else if (act === 'tab') { ed.tab = v; ed.pick = {}; $('edBody').scrollTop = 0; edRefresh(); edShow(ed.view[0] || null, true); }
@@ -5583,6 +5788,13 @@ function edWire() {
     else if (act === 'unnew' && c) { edMoveEnd(); edDo([[c, '_ROW', null]], 'discarding a new ' + edL().one); edRefresh(); edShow(ed.view[0] || null, true); }
     else if (act === 'del' && c) { edMoveEnd(); edDo([[c, '_ROW', 'DELETE']], 'deleting ' + edTitle(c)); edAfter(); }
     else if (act === 'mdel') { var dl = edBulkRows(), dn = edDo(dl.map(function (r) { return [r, '_ROW', r.o < 0 ? null : 'DELETE']; }), 'deleting ' + pl(dl.length, 'row')); ed.pick = {}; edRefresh(); edShow(ed.view.indexOf(ed.cur) >= 0 ? ed.cur : ed.view[0] || null, true); toast(pl(dn, 'row') + ' marked for deletion. Z undoes it.'); }
+    else if (act === 'ln') edLnStart('v');
+    else if (act === 'lnok') { edLnKeep(); edAfter(); }
+    else if (act === 'lnno') { edLnStop(); edAfter(); }
+    else if (act === 'lnmode') { ed.ln.mode = v; ed.ln.path = []; ed.ln.sel = null; edLnDraw(); edCard(); }
+    else if (act === 'gcnew') { ed.files = false; ed.tab = 'mod'; ed.sql = ''; ed.q = ''; edRefresh(); edShow(ed.view[0] || null, true); edZoom(); }
+    else if (act === 'gcgone') { ed.files = false; ed.tab = 'all'; ed.q = ''; $('edQ').value = ''; $('edSql').value = 'code IN (' + ed.imp.gone.map(function (x) { return "'" + x + "'"; }).join(', ') + ')'; edApplySql(); }
+    else if (act === 'back' && c && v === 'LINE') { var lb = c.o; (ed.log[lb].LINE.h.length ? (ed.full ? Promise.resolve(ed.full) : idbGet('edit:Routes:full')).then(function (m) { return edLnText(m[lb].map(function (a) { var P = []; for (var i = 0; i < a.length; i += 2) P.push([a[i + 1] / 1e7, a[i] / 1e7]); return P; })); }) : Promise.resolve(edRaw(c, 'LINE'))).then(function (s) { edDo([[c, 'LINE', s], [c, 'DISTANCE', edRaw(c, 'DISTANCE')]], 'putting back the line'); edAfter(); }); }
     else if (act === 'back' && c) { edDo([[c, v, edRaw(c, v)]], 'putting back ' + edLabel(v)); edAfter(); }
     else if (act === 'tidy' && c) { edDo([[c, v, rvTidy(edVal(c, v))]], edLabel(v)); edAfter(); }
     else if (act === 'mv') edMoveStart();
@@ -5600,6 +5812,7 @@ function edWire() {
     var t = ev.target, f = t.getAttribute('data-f');
     if (t.id === 'edPre') { if (t.value !== '') { $('edSql').value = edL().presets[+t.value][1]; edApplySql(); } return; }
     if (t.id === 'edLayer') { edGo(t.value); return; }
+    if (t.id === 'edRoad') { if (t.checked && !orsKey()) { t.checked = false; toast('Following roads needs your OpenRouteService key in this copy. Add it under Drive times setup, at the bottom of the itinerary.'); } ed.ln.road = t.checked; store.set('edRoad', t.checked); return; }
     if (t.id === 'edX') { ed.extra = t.value; edBody(); return; }
     if (t.id === 'edLL') { edTyped(); return; }
     if (t.id === 'edBf') { ed.bulk = { f: t.value, how: 'set', v: '', a: '' }; edCard(); return; }
@@ -5622,6 +5835,7 @@ function edWire() {
     var t = ev.target, k = ev.key, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox');
     if (k === 'Escape' && ed.mv) { edMoveEnd(); edCard(); return; }
     if (typing) { if (k === 'Enter' && t.id === 'edSql') { ev.preventDefault(); edApplySql(); } else if (k === 'Enter' && t.closest('#edCard') && t.tagName === 'INPUT') { ev.preventDefault(); t.blur(); } return; }
+    if (ed.ln) { edLnKey(ev); return; }
     if (ed.files || ed.mv) return;
     if (k.toLowerCase() === 'z' && !ev.altKey) { ev.preventDefault(); edUndo(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || Object.keys(ed.pick).length) return;
