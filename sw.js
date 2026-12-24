@@ -1,5 +1,5 @@
 /* Trip Planning Map: keeps the app and the map tiles you have viewed available without a signal. */
-const SHELL = 'tpm-shell-v203', TILES = 'tpm-tiles-v1', MAX_TILES = 6000;
+const SHELL = 'tpm-shell-v204', TILES = 'tpm-tiles-v1', MAX_TILES = 6000;
 const FILES = ['./', 'index.html', 'leaflet.js', 'manifest.webmanifest', 'icon-192.png'];
 const TILE_HOSTS = ['tile.openstreetmap.org', 'server.arcgisonline.com', 'basemap.nationalmap.gov', 'basemaps.cartocdn.com'];
 const isTile = h => TILE_HOSTS.some(t => h === t || h.endsWith('.' + t));
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
       const hit = await c.match(req, { ignoreSearch: true });
       const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; });
       if (!hit) return net;
-      return Promise.race([net.catch(() => hit), new Promise(r => setTimeout(() => r(hit), 4000))]);
+      return Promise.race([net.then(res => res.ok ? res : hit, () => hit), new Promise(r => setTimeout(() => r(hit), 4000))]);
     }));
   }
 });
