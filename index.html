@@ -1204,6 +1204,9 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
 .review .ed-form textarea { margin: 0; min-height: 52px; font: inherit; box-sizing: border-box; border: 1.5px solid var(--line); background: var(--panel); }
 .review .ed-form .mod textarea { border-color: var(--itin); }
 .rv-top h2 select { font-size: 17px; font-weight: 700; max-width: 100%; }
+.review p.ed-src { font-size: 13px; margin: 6px 0; padding: 5px 10px; border-radius: 8px; background: var(--line); color: var(--fg); } .review p.ed-src.on { background: #fff1c2; color: #4a3600; } .review p.ed-src.on .link { color: #7a2f00; }
+.review p.ed-src.main { background: #dcefdc; color: #14401c; } .review p.ed-src.old { background: #f6d5d0; color: #5c1409; } .review p.ed-src.old .link { color: #5c1409; font-weight: 700; }
+.ed-chk { border-left: 4px solid var(--itin); } .ed-chk p { margin: 0 0 6px; overflow-wrap: anywhere; } .ed-chk a { color: var(--itin); }
 </style>
 
 <div id="app">
@@ -1254,7 +1257,7 @@ textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 12px/1.4 var(
   <section class="review" id="review" hidden aria-label="Review new breweries"></section>
   <section class="sheet" id="sheet" aria-live="polite"></section>
   <input type="file" id="filePick" hidden aria-label="Data file">
-  <input type="file" id="edPick" multiple accept=".geojson,.json,.csv" hidden aria-label="Layer exports and finds">
+  <input type="file" id="edPick" multiple accept=".geojson,.json,.csv,.jsonl" hidden aria-label="Layer exports and finds">
   <input type="file" id="rvPick" multiple accept=".geojson,.json,.csv" hidden aria-label="Candidate files">
   <input type="file" id="planPick" hidden aria-label="Caches or lab stops file">
   <div class="toast" id="toast" hidden></div>
@@ -1370,7 +1373,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Save a file before closing.'); drawVisits(); refreshChrome(); }
-var APP_VERSION = '19.5 trial 6';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.1';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound'] };
@@ -2354,6 +2357,7 @@ function showLayers() {
     '<h3 class="sub">Map data from Pro</h3>';
   if (!IN_PREVIEW) h += '<div class="row"><button class="btn" type="button" data-act="pick">Load a data file</button></div><p class="note">App version ' + APP_VERSION + '. ' + (D.built ? 'Trip data from ' + esc(D.built) + '. ' : '') + 'Loading a file replaces only the layers that file contains. County changes made on this phone are kept.</p>' +
     '<div class="row"><button class="btn" type="button" data-act="backupsheet">Back up or restore</button></div>';
+  if (!IN_PREVIEW) h += ghSheet();
   openSheet(h);
 }
 function changeList() {
@@ -3169,7 +3173,7 @@ function clearPlan(which, b) {
   idbPut(put).then(function () { store.set('flash', which === 'caches' ? 'Planned caches cleared' : 'Lab stops cleared'); location.reload(); });
 }
 function showWelcome() {
-  openSheet(head('Geocations', 'Load your trip data') + '<p class="note">This phone has no map data yet. Choose the trip data file you saved to Files or iCloud Drive. It stays on this phone and is never uploaded. Planned caches and lab stops are added afterwards, under Layers.</p><div class="row"><button class="btn primary" type="button" data-act="pick">Choose data file</button></div>');
+  openSheet(head('Geocations', 'Load your trip data') + '<p class="note">This phone has no map data yet. Choose the trip data file you saved to Files or iCloud Drive. It stays on this phone and is never uploaded. Planned caches and lab stops are added afterwards, under Layers. You can also connect your private GitHub repository there, but county outlines only come from counties_base.json.</p><div class="row"><button class="btn primary" type="button" data-act="pick">Choose data file</button></div>');
 }
 
 /* ---------- itinerary ---------- */
@@ -4619,7 +4623,8 @@ function costsCsv() {
 var RV_TYPES = ['nano', 'micro', 'brewpub', 'regional', 'macro', 'contract'];
 var RV_WHY = ['Not a brewery', 'Already in Breweries', 'Closed', 'Not interested', 'No taproom', 'Chain', 'Contract or production only', 'Large brewer', 'Duplicate', 'Other'];   // keys 1-9 and 0
 var RV_H = 32;                                                    // table row height in pixels
-var rv = { open: false, loaded: false, rows: [], brews: [], dec: {}, tab: 'todo', st: '', flag: '', q: '', sort: 'n', dir: 1, view: [], cur: null, pick: {}, undo: [], layer: null, draft: null, last: null };
+function rvGh() { return rv.src === 'gh'; }                        // decisions go straight to the GitHub copy, not to a CSV for Pro
+var rv = { src: 'pro', open: false, loaded: false, rows: [], brews: [], dec: {}, tab: 'todo', st: '', flag: '', q: '', sort: 'n', dir: 1, view: [], cur: null, pick: {}, undo: [], layer: null, draft: null, last: null };
 var RV_NOISE = {}; 'the brewing brewery breweries brewpub brewhouse company co inc llc taproom tap room house beer beers and restaurant pub kitchen works project ales ale'.split(' ').forEach(function (w) { RV_NOISE[w] = 1; });
 function rvKey(name) {                                            // same as name_key in GeocationTools.pyt
   var s = String(name || '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ');
@@ -4696,7 +4701,7 @@ function rvMatch() {
 function rvEff(r) { var d = rv.dec[r.k]; return d ? d.a : r.a; }
 function rvCounts() { var c = { todo: 0, add: 0, up: 0, no: 0, all: rv.rows.length }; rv.rows.forEach(function (r) { var a = rvEff(r); c[a === 1 ? 'add' : a === 2 ? 'up' : a === 0 ? 'no' : 'todo']++; }); return c; }
 function rvPending() { return Object.keys(rv.dec).filter(function (k) { return !rv.dec[k].done; }); }
-function rvSaveDec() { return idbPut({ reviewDec: rv.dec }).catch(function () { toast('This browser is not keeping your decisions. Save the CSV before closing.'); }); }
+function rvSaveDec() { var k = {}; k[rvGh() ? 'gh/reviewDec' : 'reviewDec'] = rv.dec; return idbPut(k).catch(function () { toast('This browser is not keeping your decisions. Save before closing.'); }); }
 function rvFlag(r) { return r.dup ? ['dup', 'Already in list?'] : r.ty === 'not a brewery?' ? ['nb', 'Google: not a brewery'] : r.brand.length ? ['brand', 'Same brand in list'] : r.tmp ? ['nb', 'Temporarily closed'] : ['', '']; }
 function rvFilter() {
   var q = rv.q.trim().toLowerCase();
@@ -4714,7 +4719,7 @@ function rvFilter() {
 function rvDecText(r) { var a = rvEff(r), d = rv.dec[r.k]; return a === 1 ? 'Add' : a === 2 ? 'Update ' + d.bn + ' #' + d.b : a === 0 ? 'Exclude: ' + ((d ? d.r : r.r) || 'Not interested') : ''; }
 function rvBody() {                                               // only the rows in sight are drawn
   var el = $('rvBody'); if (!el) return;
-  if (!rv.view.length) { el.innerHTML = '<div class="rv-empty">' + (rv.tab === 'todo' && !rv.q && !rv.st && !rv.flag ? 'Every candidate has a decision. Save the CSV and apply it in Pro.' : 'Nothing matches these filters.') + '</div>'; return; }
+  if (!rv.view.length) { el.innerHTML = '<div class="rv-empty">' + (rv.tab === 'todo' && !rv.q && !rv.st && !rv.flag ? (rvGh() ? rv.rows.length ? 'Every candidate has a decision. Save them to GitHub.' : 'No candidates are waiting.' : 'Every candidate has a decision. Save the CSV and apply it in Pro.') : 'Nothing matches these filters.') + '</div>'; return; }
   var a = Math.max(0, Math.floor(el.scrollTop / RV_H) - 6), z = Math.min(rv.view.length, a + Math.ceil(el.clientHeight / RV_H) + 12), h = '<div style="height:' + rv.view.length * RV_H + 'px"></div>';
   for (var i = a; i < z; i++) {
     var r = rv.view[i], d = rv.dec[r.k], f = rvFlag(r), t = rvDecText(r);
@@ -4728,7 +4733,8 @@ function rvTop() {
   if (rv.st && !sts[rv.st]) sts[rv.st] = 0;
   var tab = function (k, t) { return '<button type="button" data-rv="tab" data-v="' + k + '" aria-pressed="' + (rv.tab === k) + '">' + t + ' ' + c[k].toLocaleString() + '</button>'; };
   $('rvTop').innerHTML = '<div class="rv-line"><h2>Review new breweries</h2><button class="btn" type="button" data-rv="files">Files</button>' +
-    '<button class="btn primary" type="button" data-rv="save"' + (p ? '' : ' disabled') + '>' + (p ? 'Save ' + p.toLocaleString() + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-rv="close" aria-label="Close">×</button></div>' +
+    '<button class="btn primary" type="button" data-rv="save"' + (p || (rvGh() && rvSet().length) ? '' : ' disabled') + '>' + (rvGh() ? 'Save ' + (p ? p.toLocaleString() + ' ' : '') + 'to GitHub' : p ? 'Save ' + p.toLocaleString() + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-rv="close" aria-label="Close">×</button></div>' +
+    (rvGh() ? '<p class="ed-src ' + (ghMaster() ? 'main"><b>GitHub is the master.</b> Saving' : 'on"><b>GitHub copy.</b> Saving here does not reach Pro. It') + ' puts adds and updates in Breweries and the rest in Excluded_Breweries.</p>' : '') +
     '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show">' + tab('todo', 'To decide') + tab('add', 'Add') + tab('up', 'Update') + tab('no', 'Exclude') + tab('all', 'All') + '</div>' +
     (rv.undo.length ? '<button class="link" type="button" data-rv="undo">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line"><select id="rvSt" aria-label="State">' + opt('', 'All states', rv.st) + Object.keys(sts).sort().map(function (s) { return opt(s, s + ' (' + sts[s] + ')', rv.st); }).join('') + '</select>' +
@@ -4920,6 +4926,7 @@ function rvCsv(ks) {
   return '\ufeff' + out.join('\r\n') + '\r\n';
 }
 function rvSave(all) {
+  if (rvGh()) { rvAsk(); return; }
   var ks = all ? Object.keys(rv.dec) : rvPending(); if (!ks.length) return;
   var t = new Date(), z = function (n) { return ('0' + n).slice(-2); };
   saveText('candidate_decisions_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + '.csv', rvCsv(ks), function () {
@@ -4928,7 +4935,7 @@ function rvSave(all) {
   });
 }
 function rvFiles() {
-  rv.files = true; rv.pick = {};
+  rv.files = true; rv.pick = {}; if (rvGh()) { rvGhFiles(); return; }
   var saved = Object.keys(rv.dec).length, el = $('rvCard'); el.hidden = false;
   el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (rv.rows.length ? '<button class="btn" type="button" data-rv="nofiles">Back to review</button>' : '') + '</div>' +
     '<ul class="rv-near"><li><b>Candidates:</b> ' + (rv.rows.length ? rv.rows.length.toLocaleString() + ' rows, loaded ' + esc(ago(rv.when)) : 'not loaded') + '</li><li><b>Brewery list to compare with:</b> ' + (rv.brews.length ? rv.brews.length.toLocaleString() + ' rows from Breweries' : rv.nB ? rv.nB.toLocaleString() + ' rows from the app\'s own data' : 'not loaded, so nothing is flagged as already in your list') + '</li></ul>' +
@@ -4941,6 +4948,7 @@ function rvLoadFiles(files) {
     var put = {}, msg = [], tri = [];
     list.forEach(function (f) {
       if (/\.csv$/i.test(f.name)) { tri = tri.concat(parseCSV(f.t)); return; }
+      if (rvGh()) throw new Error('Candidates come from GitHub now. Only a triage CSV can be loaded here.');
       var g, j; try { j = JSON.parse(f.t.replace(/^\ufeff/, '')); g = rvFromGeo(j); } catch (e) { throw e instanceof SyntaxError ? new Error(f.name + ' is not valid GeoJSON') : e; }
       if (!g) throw new Error(f.name + ' is not New_Brewery_Candidates or Breweries');
       if (g.cand) {
@@ -4961,7 +4969,7 @@ function rvLoadFiles(files) {
       if (!n) throw new Error('No notes in that CSV match these candidates (it needs an OBJECTID column)');
       msg.push(n.toLocaleString() + ' triage notes');
     }
-    rvMatch(); put.reviewRows = rv.rows.map(rvBare);
+    rvMatch(); if (rvGh()) { put['gh/reviewTri'] = {}; rv.rows.forEach(function (r) { if (r.tri) put['gh/reviewTri'][r.k] = r.tri; }); } else put.reviewRows = rv.rows.map(rvBare);
     rv.files = false; rvRefresh(); rvShow(rv.view[0] || null); if (!rv.rows.length) rvFiles();
     return idbPut(put).then(function () { toast('Loaded ' + msg.join(' and ')); }, function () { toast('Loaded, but this browser could not keep the files for next time.'); });
   }).catch(function (e) { toast((e && e.message) || 'The file could not be read'); });
@@ -4972,8 +4980,52 @@ function rvOpen() {
   rv.open = true; document.body.classList.add('rv-open'); $('review').hidden = false; map.invalidateSize();
   if (!$('rvTop')) $('review').innerHTML = '<div class="rv-top" id="rvTop"></div><div class="rv-row rv-hd" id="rvHd"></div><div class="rv-body" id="rvBody"></div><div class="rv-card" id="rvCard" hidden></div>', $('rvBody').addEventListener('scroll', rvBody);
   var go = function () { rvMatch(); rvRefresh(); if (rv.rows.length) rvShow(rv.cur || rv.view[0] || null); else rvFiles(); };
-  if (rv.loaded) { go(); return; }
+  ghLoad().catch(function () {}).then(function () {
+    var src = ghCfg() && gh.data && (ed.src === 'gh' || ghMaster()) ? 'gh' : 'pro';
+    if (rv.src !== src) { Object.assign(rv, { src: src, loaded: false, rows: [], brews: [], dec: {}, undo: [], pick: {}, cur: null, mg: null, files: false }); }
+    if (src === 'gh') { rvGhOpen(go); return; } if (rv.loaded) { go(); return; } rvProOpen(go);
+  });
+}
+function rvProOpen(go) {
   Promise.all(['reviewRows', 'reviewBrews', 'reviewDec', 'reviewWhen'].map(idbGet)).then(function (v) { rv.rows = v[0] || []; rv.brews = v[1] || []; rv.dec = v[2] || {}; rv.when = v[3] || null; }, function () { toast('This browser is blocking storage, so decisions will not be kept.'); }).then(function () { rv.loaded = true; go(); });
+}
+/* ---- on the GitHub copy ---- */
+function rvSay(t) { $('review').inert = true; toast(t); return ghWait(20); }
+function rvEnd() { $('review').inert = false; }
+function rvFull(k) { return idbGet('gh/full:' + k).then(function (F) { if (!F || !F.ids.length) return []; var g = rvFromGeo({ features: F.ids.map(function (id, i) { var p = { OBJECTID: id }; F.cols.forEach(function (c, j) { p[c] = F.vals[i][j]; }); return { properties: p, geometry: gpRead(F.geo[i]) }; }) }); return g ? g.rows : []; }); }
+function rvGhRows() {                                             // candidates and breweries as last fetched; decisions on candidates that are gone are dropped
+  return Promise.all([rvFull('New_Brewery_Candidates'), rvFull('Breweries'), rv.loaded ? rv.dec : idbGet('gh/reviewDec'), idbGet('gh/reviewTri'), rv.loaded ? null : idbGet('reviewDec')]).then(function (v) {
+    var by = {}, cur = rv.cur && rv.cur.k, D0 = v[2]; rv.rows = v[0]; rv.brews = v[1]; rv.rows.forEach(function (r) { by[r.k] = r; if (v[3] && v[3][r.k]) r.tri = v[3][r.k]; });
+    if (!D0) { D0 = {}; Object.keys(v[4] || {}).forEach(function (k) { var d = v[4][k]; if (!d.done && !d.ever && by[k] && d.a != null) D0[k] = d; }); }     // decisions made here before the switch and never saved for Pro
+    Object.keys(D0).forEach(function (k) { if (!by[k]) delete D0[k]; }); rv.dec = D0; rv.cur = by[cur] || null; rv.undo = []; rv.pick = {}; rv.when = gh.data && gh.data.at; rv.loaded = true; return rvSaveDec();
+  });
+}
+function rvGhOpen(go) {
+  edOne().then(function (ok) {
+    if (!ok) { rvClose(); toast('The editor is already open in another tab. Use that one, or close it first.'); return; }
+    return rvSay('Checking GitHub…').then(function () { return ghPull(rvSay); }).then(function () { rv.err = ''; }, function (e) { rv.err = e.kind === 'off' ? e.message + 'Using the copy saved here.' : e.message; }).then(rvGhRows).then(function () { rvEnd(); if (!rv.open) return; go(); toast(rv.err || pl(rvCounts().todo, 'candidate') + ' to decide'); });
+  }).catch(function (e) { rvEnd(); toast((e && e.message) || 'The candidates could not be read'); });
+}
+function rvSet() { return rv.rows.filter(function (r) { return r.a != null && !rv.dec[r.k]; }); }       // decided in Pro before the switch, and never run through Review New Breweries there
+function rvGhFiles() {
+  var el = $('rvCard'); el.hidden = false;
+  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3><button class="btn" type="button" data-rv="nofiles">Back to review</button></div><ul class="rv-near"><li><b>Candidates:</b> ' + rv.rows.length.toLocaleString() + ' rows, and <b>Breweries:</b> ' + rv.brews.length.toLocaleString() + ' rows, from the GitHub version of ' + esc(ago(rv.when)) + '</li></ul>' + (rv.err ? '<p class="sm rv-no">' + esc(rv.err) + '</p>' : '') +
+    '<p class="sm" style="margin-top:8px">A Candidates_Triage CSV can be loaded here; its notes show beside each row.</p><div class="rv-line" style="margin-top:10px"><button class="btn" type="button" data-rv="pick">Load a triage CSV</button></div>';
+}
+function rvAsk() {                                                // what a save will do, before it does it
+  var n = { 1: 0, 0: 0, 2: 0, x: 0 }, set = rvSet(), el = $('rvCard'), li = function (c, t) { return c ? '<li>' + t + '</li>' : ''; }; rvPending().forEach(function (k) { var a = rv.dec[k].a; n[a == null ? 'x' : a]++; }); rv.files = true; rv.pick = {}; rvHead(); rvBody(); el.hidden = false; var y = set.filter(function (r) { return r.a === 1; }).length;
+  el.innerHTML = '<h3>Save to ' + (ghMaster() ? 'the master on GitHub' : 'the GitHub copy') + '?</h3><ul class="rv-near">' + (li(n[1], pl(n[1], 'candidate') + ' added to Breweries') + li(n[2], n[2] === 1 ? '1 brewery updated from a candidate' : n[2] + ' breweries updated from candidates') + li(n[0], pl(n[0], 'candidate') + ' moved to Excluded_Breweries') + li(n.x, pl(n.x, 'candidate') + ' set back to undecided') || '<li>You have made no new decisions here.</li>') + '</ul>' +
+    (set.length ? '<p class="sm" style="margin-top:8px"><label><input type="checkbox" id="rvPro"> Also carry out the decisions already set in Pro: ' + y + ' to add and ' + (set.length - y) + ' to exclude. Look through them first under Add and Exclude.</label></p>' : '') +
+    '<div class="rv-line" style="margin-top:10px"><button class="btn primary" type="button" data-rv="saveok"' + (rvPending().length ? '' : ' disabled') + '>Save to GitHub</button><button class="btn" type="button" data-rv="nofiles">Cancel</button></div>';
+}
+function rvSaveGh() {
+  var pro = !!($('rvPro') && $('rvPro').checked), left = [], n = null;
+  ghCommit({ dec: rv.dec, pro: pro }, rvSay, 0).then(function (P) { left = P.left || []; n = P.n; return ghPull(rvSay).catch(function () {}); }, function (e) { if (e.kind !== 'left') throw e; left = e.left || []; })
+    .then(rvGhRows).then(function () {
+      rvEnd(); if (!rv.open) return; rv.files = false; rvMatch(); rvRefresh(); rvShow(rv.cur || rv.view[0] || null, true);
+      if (left.length) { rv.files = true; $('rvCard').hidden = false; $('rvCard').innerHTML = '<div class="rv-line"><h3 style="flex:1">' + pl(left.length, 'candidate') + ' not saved</h3><button class="btn" type="button" data-rv="nofiles">Back to review</button></div><ul class="rv-near">' + left.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; }
+      toast(n ? 'Saved to GitHub: ' + [[n[0], 'added'], [n[2], 'updated'], [n[1], 'excluded'], [n[3], 'back to undecided']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') : left.length ? 'Nothing was saved' : 'Nothing new to save');
+    }).catch(function (e) { rvEnd(); var m = e.kind === 'off' ? e.message + 'Your decisions are kept in this browser. Save again when you are back online.' : (e.kind ? '' : 'Not saved: ') + ((e && e.message) || 'Something went wrong'); rv.files = true; $('rvCard').hidden = false; $('rvCard').innerHTML = '<div class="rv-line"><h3 style="flex:1">Not saved</h3><button class="btn" type="button" data-rv="nofiles">Back to review</button></div><p class="rv-no">' + esc(m) + '</p>'; toast(m); });
 }
 function rvClose() { if (!rv.open) return; rv.open = false; document.body.classList.remove('rv-open'); $('review').hidden = true; clearHi(); rvMap(); map.invalidateSize(); }
 function rvTap(ev) {                                              // a tap on a candidate's dot opens it
@@ -5015,6 +5067,7 @@ function rvWire() {
     else if (act === 'suf') { rvReadDraft(); rv.draft.n = v; rvCard(); $('rvN').focus(); }
     else if (act === 'undo') rvUndo();
     else if (act === 'save') rvSave(false);
+    else if (act === 'saveok') rvSaveGh();
     else if (act === 'saveall') rvSave(true);
     else if (act === 'files') rvFiles();
     else if (act === 'nofiles') { rv.files = false; rvShow(rv.cur || rv.view[0] || null, true); }
@@ -5025,6 +5078,7 @@ function rvWire() {
     else if (act === 'mnone') { rv.pick = {}; rvHead(); rvBody(); rvCard(); }
   });
   el.addEventListener('change', function (ev) {
+    if (ev.target.id === 'rvPro') { el.querySelector('[data-rv=saveok]').disabled = !ev.target.checked && !rvPending().length; return; }
     var tk = ev.target.getAttribute('data-take'); if (tk && rv.mg) { rv.mg.take[tk] = ev.target.value === '1'; return; }
     if (ev.target.id === 'rvSt') rv.st = ev.target.value; else if (ev.target.id === 'rvFlag') rv.flag = ev.target.value; else return;
     rv.pick = {}; rv.files = false; $('rvBody').scrollTop = 0; rvRefresh(); rvShow(rv.view[0] || null);
@@ -5125,7 +5179,7 @@ var ED_LAYERS = {
     fields: [ED_COUNTY], also: {}, links: {}, color: edCountyColor, eg: "State = 'MO' AND GEOCACHE = 0", presets: [['Found', 'GEOCACHE = 1'], ['Not found yet', 'GEOCACHE <> 1']]
   },
   Geocache_Counties_Canada: {
-    label: 'Canadian counties', one: 'county', geom: 'area', tol: 0.006, name: 'CDNAME', bare: 1, lab: { CDNAME: 'Name' }, cols: ['Province', 'GEOCACHE'], w: [72, 64], find: ['Province'],
+    label: 'Canadian provinces', one: 'area', geom: 'area', tol: 0.006, name: 'CDNAME', bare: 1, lab: { CDNAME: 'Name' }, cols: ['Province', 'GEOCACHE'], w: [72, 64], find: ['Province'],
     is: function (P) { return 'CDUID' in P && 'GEOCACHE' in P; }, slim: function (p) { return { CDNAME: p.CDNAME, Province: p.Province || ED_PR[p.PRUID] || null, GEOCACHE: p.GEOCACHE }; },
     fields: [ED_COUNTY], also: {}, links: {}, color: edCountyColor, eg: "Province = 'ON' AND GEOCACHE = 0", presets: [['Found', 'GEOCACHE = 1'], ['Not found yet', 'GEOCACHE <> 1']]
   }
@@ -5135,7 +5189,7 @@ var edTrips = {};
 function edTripColor(t) { if (!edTrips[t]) edTrips[t] = TRIP_COLORS[Object.keys(edTrips).length % TRIP_COLORS.length]; return edTrips[t]; }
 function edFresh() { return { rows: [], by: {}, when: null, loaded: null, sql: '', q: '', tab: 'all', sort: null, dir: 1, extra: null, view: [], cur: null, pick: {}, undo: [], last: null, bulk: null, err: '' }; }
 var ed = edFresh(), edShelf = {};                                 // edShelf: the layers not on screen just now
-ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.ln = null; ed.full = null; ed.imp = null; ed.schema = null; ed.whole = {}; ed.busy = false; ed.g = null; ed.logs = null; ed.log = {};
+ed.layer = 'Breweries'; ed.open = false; ed.files = false; ed.mv = null; ed.ln = null; ed.full = null; ed.imp = null; ed.schema = null; ed.whole = {}; ed.busy = false; ed.g = null; ed.logs = null; ed.log = {}; ed.src = store.get('edSrc', 'pro') === 'gh' && store.get('gh', null) ? 'gh' : 'pro';
 function edSwitch(k) {                                            // bring another layer on screen; each keeps its own filter, selection and undo
   if (k === ed.layer) return; edMoveEnd(); var keep = {}, f = edFresh(); Object.keys(f).forEach(function (x) { keep[x] = ed[x]; });
   edShelf[ed.layer] = keep; Object.assign(ed, edShelf[k] || f); delete edShelf[k]; ed.layer = k; ed.log = ed.logs ? ed.logs[k] : {}; store.set('edLayer', k);
@@ -5173,10 +5227,10 @@ function edText(f, v) {
 function edLabel(f) { var F = edF(f); return f === '_ROW' ? 'Row' : f === 'SHAPE' ? 'Location' : f === 'LINE' ? 'Line' : (F && F.l) || (edL().lab || {})[f] || f; }
 /* every change worth sending: [row id, field, entry]. A new row that was taken back only sends that it was taken back. */
 function edEntries(log) {
-  var out = []; Object.keys(log).forEach(function (o) { var G = log[o], off = o < 0 && !(G._ROW && G._ROW.v === 'NEW'); Object.keys(G).forEach(function (f) { if ((off || (G._ROW && G._ROW.v === 'DELETE')) && f !== '_ROW') return; out.push([o, f, G[f]]); }); }); return out;
+  var out = []; Object.keys(log).forEach(function (o) { var G = log[o], off = o < 0 && !(G._ROW && G._ROW.v === 'NEW'); Object.keys(G).forEach(function (f) { if ((off || (G._ROW && G._ROW.v === 'DELETE')) && f !== '_ROW') return; if (f === '_LOC') return; out.push([o, f, G[f]]); }); }); return out;
 }
 function edPending(k) { var n = 0; (k ? [k] : Object.keys(ED_LAYERS)).forEach(function (l) { if (ed.logs) edEntries(ed.logs[l]).forEach(function (x) { if (!x[2].done) n++; }); }); return n; }
-function edKeep() { var k = {}; k['edit:' + ed.layer + ':log'] = ed.log; idbPut(k).catch(function () { toast('This browser is not keeping your edits. Save the CSV before closing.'); }); }
+function edKeep() { var k = {}; k[edK('edit:' + ed.layer + ':log')] = ed.log; idbPut(k).catch(function () { toast('This browser is not keeping your edits. Save before closing.'); }); }
 function edPut(r, f, v) {                                         // h = values already saved in a file for Pro, oldest first
   var L = ed.log[r.o] || {}, old = L[f], h = old ? old.h : [], w = edRaw(r, f), last = h.length ? h[h.length - 1] : w;
   if (edNil(v)) v = null;
@@ -5190,10 +5244,12 @@ function edDo(list, what) {                                       // list of [ro
   list.forEach(function (x) { edPut(x[0], x[1], x[2]); }); edKeep(); return list.length;
 }
 function edUndo() {
+  if (ed.busy) return;
   if (ed.ln) { edLnBack(); return; }
   var u = ed.undo.pop(); if (!u) { toast('Nothing to undo'); return; }
+  if (u.ck) { delete ck.done[u.ck]; ckKeep(); }
   u.b.forEach(function (x) { if (ed.by[x[0]]) edPut(ed.by[x[0]], x[1], x[2]); }); edKeep();
-  edMoveEnd(); edRefresh(); var r = u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur; edShow(r && r.o < 0 && edVal(r, '_ROW') !== 'NEW' ? ed.view[0] || null : r, true); toast('Undone: ' + u.what);
+  edMoveEnd(); edRefresh(); var r = u.ck ? ed.by[u.ck] : u.b.length === 1 || !ed.cur ? ed.by[u.b[0][0]] : ed.cur; edShow(r && r.o < 0 && edVal(r, '_ROW') !== 'NEW' ? ed.view[0] || null : r, true); toast('Undone: ' + u.what);
 }
 /* ---- the filter: the SQL you would type in Select By Attributes ---- */
 function edSql(src) {
@@ -5234,12 +5290,15 @@ function edSql(src) {
   var run = or(); need(i >= tk.length, 'AND or OR'); if (ed.rows[0]) ed.rows.slice(0, 50).forEach(run); return run;
 }
 function edFilter() {
+  ckBuild();
   var run = null, q = ed.q.trim().toLowerCase(), L = edL(); ed.err = '';
   try { run = edSql(ed.sql); } catch (e) { ed.err = e.message; }
+  var one = /^#-?\d+$/.test(q) && ed.by[q.slice(1)] ? +q.slice(1) : null;     // a whole OBJECTID shows that row alone
   try {
     ed.view = ed.err ? [] : ed.rows.filter(function (r) {
+      if (one != null && r.o !== one) return false;
       if (r.o < 0 && edVal(r, '_ROW') !== 'NEW') return false;
-      if (ed.tab === 'mod' && !ed.log[r.o]) return false;
+      if (ed.tab === 'mod' && !ed.log[r.o]) return false; if (ed.tab === 'chk' && !ckOpen(r.o)) return false;
       if (q && ('#' + r.o + ' ' + [L.name].concat(L.find).map(function (f) { return edVal(r, f) || ''; }).join(' ')).toLowerCase().indexOf(q) < 0) return false;
       return !run || run(r) === true;
     });
@@ -5252,10 +5311,10 @@ function edCols() { return [edL().name].concat(edL().cols, edL().bare ? [] : [ed
 function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + (edL().bare ? '' : ' minmax(0,1.2fr)'); }
 function edTop() {
   var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
-  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button><button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' +
-    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button></div>' +
+  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button><button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
+    '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button>' + (Object.keys(ck.by).length ? '<button type="button" data-ed="tab" data-v="chk" aria-pressed="' + (ed.tab === 'chk') + '">To check ' + ckCount().toLocaleString() + '</button>' : '') + '</div>' +
     '<input type="search" id="edQ" placeholder="Search, or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
-    '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '</div><p class="sm rv-no" id="edErr"></p>';
+    '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '</div>' + (ed.tab === 'chk' && (ck.all || ckCount(true)) ? '<label class="sm" style="display:block;margin-top:6px"><input type="checkbox" id="ckAll"' + (ck.all ? ' checked' : '') + '> Also show the ' + ckCount(true).toLocaleString() + ' already handled in Pro or marked done</label>' : '') + '<p class="sm rv-no" id="edErr"></p>';
   edNote();
 }
 function edNote() { var e = $('edErr'); if (e) { e.textContent = ed.err || ''; e.hidden = !ed.err; } }
@@ -5305,9 +5364,10 @@ function edCard() {
   el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
   var log = ed.log[r.o] || {}, ll = edVal(r, 'SHAPE');
   var was = function (f) { var e = log[f]; return e ? '<small class="ed-was">was ' + (esc(edText(f, e.w)) || 'blank') + ' <button class="link" type="button" data-ed="back" data-v="' + f + '">Put back</button></small>' : ''; };
-  var h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(edTitle(r)) + '</h3><p class="sm">' + (r.o < 0 ? 'New, not in Pro yet' : '#' + r.o) + (r.o > 0 && Object.keys(log).length ? ' · ' + pl(Object.keys(log).length, 'change') + (Object.keys(log).every(function (f) { return log[f].done; }) ? ', saved for Pro' : '') : '') + '</p></div>' +
+  var h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(edTitle(r)) + '</h3><p class="sm">' + (r.o < 0 ? (ed.src === 'gh' ? 'New, not saved yet' : 'New, not in Pro yet') : '#' + r.o) + (r.o > 0 && Object.keys(log).length ? ' · ' + pl(Object.keys(log).filter(function (f) { return !/^_(WHY|LOC)$/.test(f); }).length, 'change') + (Object.keys(log).every(function (f) { return log[f].done; }) ? ', saved for Pro' : '') : '') + '</p></div>' +
     Object.keys(L.links).map(function (k) { var u = edVal(r, L.links[k][1]); return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="edL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + L.links[k][0] + '<kbd>' + k + '</kbd></a>' : ''; }).join('') + '</div>';
-  if (edGone(r)) { el.innerHTML = h + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be deleted from ' + esc(ed.layer) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
+  if (edGone(r)) { el.innerHTML = h + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be ' + (log._WHY ? 'moved to Excluded_Breweries: ' + esc(log._WHY.v) : 'deleted from ' + esc(ed.layer)) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
+  h += ckHtml(r);
   if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>'
     : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + (r.o > 0 ? was('SHAPE') : '') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
   if (L.geom === 'line') h += ed.ln ? edLnCard() : '<div class="ed-loc"><div class="rv-line"><span style="flex:1">' + (edVal(r, 'LINE') ? edText('LINE', edVal(r, 'LINE')) + ' line' : r.g ? 'Load your Routes export again (Files) to edit this line' : 'No line yet') + (r.o > 0 ? was('LINE') : '') + '</span><button class="btn" type="button" data-ed="ln">' + (edVal(r, 'LINE') || r.g ? 'Edit the line' : 'Draw the line') + '</button></div></div>';
@@ -5317,7 +5377,9 @@ function edCard() {
   }).join('') + '</div>';
   var ro = Object.keys(r.p).filter(function (f) { return f !== 'OBJECTID' && !edF(f) && !edNil(r.p[f]) && String(r.p[f]).trim() && !/^shape_/i.test(f); });
   if (ro.length && !L.bare) h += '<p class="sm" style="margin-top:8px">Not edited here: ' + ro.map(function (f) { return f + ' ' + esc(edText(f, r.p[f])); }).join(' · ') + '</p>';
-  if (L.stay || L.del || r.o < 0) h += '<div class="rv-line" style="margin-top:10px"><span class="sm" style="flex:1;color:var(--muted)">' + esc(L.stay || '') + '</span>' + (r.o < 0 ? '<button class="btn" type="button" data-ed="unnew">Discard this new ' + L.one + '</button>' : L.del ? '<button class="btn" type="button" data-ed="del">Delete this ' + L.one + '</button>' : '') + '</div>';
+  if (exSoon(r)) h += '<p class="sm rv-no" style="margin-top:10px">' + (Object.keys(log).length ? 'Moves to Excluded_Breweries when you save, because you have not visited it and it is ' : 'Moves to Excluded_Breweries the next time you change it, because you have not visited it and it is ') + (edNil(edVal(r, 'DUP_OF')) ? 'permanently closed' : 'a duplicate') + '.</p>';
+  if (exOk() && r.o > 0) { if (!ckHtml(r) && edVal(r, 'VISITED') !== 1) h += '<div class="rv-line" style="margin-top:10px"><span class="sm">Take it out for good:</span>' + ckWhy('exWhy', 'ex') + '</div>'; }
+  else if (L.stay || L.del || r.o < 0) h += '<div class="rv-line" style="margin-top:10px"><span class="sm" style="flex:1;color:var(--muted)">' + esc(L.stay || '') + '</span>' + (r.o < 0 ? '<button class="btn" type="button" data-ed="unnew">Discard this new ' + L.one + '</button>' : L.del ? '<button class="btn" type="button" data-ed="del">Delete this ' + L.one + '</button>' : '') + '</div>';
   el.innerHTML = h;
 }
 /* ---- one change to many rows: the everyday uses of Calculate Field ---- */
@@ -5349,7 +5411,7 @@ function edBulkCard(el, n) {
   if (!hows.some(function (x) { return x[0] === b.how; })) b.how = 'set';
   if (b.how === 'set' && (F.t === 'code' || F.t === 'yes') && b.v === '') b.v = F.t === 'yes' ? '1' : Object.keys(F.of)[0];
   el.hidden = false;
-  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">' + n.toLocaleString() + (n === 1 ? ' row' : ' rows') + ' selected</h3>' + (edL().del ? '<button class="btn" type="button" data-ed="mdel">Delete</button>' : '') + '<button class="link" type="button" data-ed="none">Clear selection</button></div><div class="rv-line" style="margin-top:10px"><select id="edBf" aria-label="Field">' + edL().fields.filter(function (x) { return edHas(x.f); }).map(function (x) { return '<option value="' + x.f + '"' + (x.f === b.f ? ' selected' : '') + '>' + esc(edLabel(x.f)) + '</option>'; }).join('') + '</select><select id="edBh" aria-label="Change">' + hows.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === b.how ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">' + n.toLocaleString() + (n === 1 ? ' row' : ' rows') + ' selected</h3>' + (edL().del ? '<button class="btn" type="button" data-ed="mdel">Delete</button>' : exOk() ? ckWhy('exWhys', 'exm') : '') + '<button class="link" type="button" data-ed="none">Clear selection</button></div><div class="rv-line" style="margin-top:10px"><select id="edBf" aria-label="Field">' + edL().fields.filter(function (x) { return edHas(x.f); }).map(function (x) { return '<option value="' + x.f + '"' + (x.f === b.f ? ' selected' : '') + '>' + esc(edLabel(x.f)) + '</option>'; }).join('') + '</select><select id="edBh" aria-label="Change">' + hows.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === b.how ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
     (b.how === 'swap' ? '<input type="text" id="edBa" aria-label="Find" placeholder="Find" value="' + esc(b.a) + '" style="flex:1"><input type="text" id="edBv" aria-label="Replace with" placeholder="Replace with" value="' + esc(b.v) + '" style="flex:1">' : b.how === 'set' ? '<span class="ed-bv">' + edCtl(F, b.v, 'edBv') + '</span>' : b.how === 'pre' || b.how === 'post' ? '<input type="text" id="edBv" aria-label="Text to add" value="' + esc(b.v) + '" style="flex:1">' : '') + '</div><div id="edBp"></div>';
   edBulkShow();
 }
@@ -5400,7 +5462,7 @@ function edMoveStart() { var ll = edVal(ed.cur, 'SHAPE'); ed.mv = { ll: null, pi
 function edMoveEnd() { edLnKeep(); if (!ed.mv) return; if (ed.mv.pin) map.removeLayer(ed.mv.pin); ed.mv = null; }
 function edMoveOk() {
   var ll = ed.mv.ll, r = ed.cur; edMoveEnd();
-  edDo([[r, 'SHAPE', [+ll.lng.toFixed(7), +ll.lat.toFixed(7)]]], 'moving ' + edTitle(r)); edAfter();
+  edDo([[r, 'SHAPE', [+ll.lng.toFixed(7), +ll.lat.toFixed(7)]], [r, '_LOC', null]], 'moving ' + edTitle(r)); edAfter();
 }
 function edDist(p, a, b) { var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0; dx = a.x + t * dx - p.x; dy = a.y + t * dy - p.y; return dx * dx + dy * dy; }
 function edRing(R, y, x) { var c = false; for (var i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][0] > y) !== (R[j][0] > y) && x < (R[j][1] - R[i][1]) * (y - R[i][0]) / (R[j][0] - R[i][0]) + R[i][1]) c = !c; return c; }
@@ -5447,7 +5509,7 @@ function edG(r) {                                                 // the outline
 function edPack(g) { return (g ? g.type === 'LineString' ? [g.coordinates] : g.coordinates : []).map(function (P) { var a = new Int32Array(P.length * 2); P.forEach(function (c, i) { a[2 * i] = Math.round(c[0] * 1e7); a[2 * i + 1] = Math.round(c[1] * 1e7); }); return a; }); }
 function edFull(r) {                                              // every vertex of a route, as [lat, lon] parts
   var v = edVal(r, 'LINE'); if (v && /^ln:/.test(v)) return Promise.resolve(edLnParts(v)); if (!v && r.g) return Promise.reject(new Error('Load your Routes export again (Files) to edit its lines')); if (!v) return Promise.resolve([]);
-  return (ed.full ? Promise.resolve(ed.full) : idbGet('edit:Routes:full')).then(function (m) {
+  return (ed.full ? Promise.resolve(ed.full) : idbGet(edK('edit:Routes:full'))).then(function (m) {
     ed.full = m; if (!m || !m[r.o]) throw new Error('Load your Routes export again (Files) to edit its lines'); return m[r.o].map(function (a) { var P = []; for (var i = 0; i < a.length; i += 2) P.push([a[i + 1] / 1e7, a[i] / 1e7]); return P; });
   });
 }
@@ -5613,7 +5675,7 @@ function edFinds(rows, name) {                                    // rows from p
 }
 function edImpHtml() {
   var s = ed.imp; if (!s) return ''; var L0 = ED_LAYERS.Geocaches_Found, lab = function (f) { var F = L0.fields.filter(function (x) { return x.f === f; })[0]; return f === 'SHAPE' ? 'Location' : (F && F.l) || f; };
-  return '<div class="ed-loc"><b>' + esc(s.name) + ': ' + s.n.toLocaleString() + (s.n === 1 ? ' find' : ' finds') + '</b><ul class="rv-near"><li><b>' + pl(s.add, 'new geocache') + '</b> added' + (s.add ? '. The Pro script also marks their counties Found.' : '') + '</li><li><b>' + pl(s.rows, 'geocache') + '</b> refreshed' + (s.rows ? ': ' + Object.keys(s.f).sort(function (a, b) { return s.f[b] - s.f[a]; }).map(function (f) { return esc(lab(f)) + ' ' + s.f[f].toLocaleString(); }).join(', ') : '') + '</li>' +
+  return '<div class="ed-loc"><b>' + esc(s.name) + ': ' + s.n.toLocaleString() + (s.n === 1 ? ' find' : ' finds') + '</b><ul class="rv-near"><li><b>' + pl(s.add, 'new geocache') + '</b> added' + (s.add ? '. ' + (ed.src === 'gh' ? 'Saving' : 'The Pro script') + ' also marks their counties Found.' : '') + '</li><li><b>' + pl(s.rows, 'geocache') + '</b> refreshed' + (s.rows ? ': ' + Object.keys(s.f).sort(function (a, b) { return s.f[b] - s.f[a]; }).map(function (f) { return esc(lab(f)) + ' ' + s.f[f].toLocaleString(); }).join(', ') : '') + '</li>' +
     (s.part ? '<li>This file holds only part of your finds, so geocaches missing from it are not listed.</li>' : '<li><b>' + s.gone.length.toLocaleString() + '</b> in the layer but not in the file' + (s.gone.length ? '. They are left alone. <button class="link" type="button" data-ed="gcgone">Show them</button>' : '') + '</li>') +
     (s.skip ? '<li>' + pl(s.skip, 'cache') + ' skipped: not marked as found</li>' : '') + (s.noxy ? '<li>' + pl(s.noxy, 'new find') + ' skipped: no coordinates</li>' : '') + (s.nodate ? '<li>' + pl(s.nodate, 'new find') + ' without a readable found date</li>' : '') + '</ul>' + (s.add || s.rows ? '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-ed="gcnew">Look through the changes</button><button class="btn" type="button" data-ed="undo">Undo this file</button></div>' : '') + '</div>';
 }
@@ -5694,7 +5756,7 @@ function gpBox(b, box) {                                          // widen a lay
 /* ---- back up everything: every layer Export_For_App.py wrote, with the edits made here ----
    Each layer is kept whole as 'full:<name>' {n, when, oid, cols, vals, ids, geo}, apart from what the editor shows. */
 var GP_SQL = { SmallInteger: 'SMALLINT', Integer: 'MEDIUMINT', BigInteger: 'INTEGER', Single: 'FLOAT', Double: 'DOUBLE', Date: 'DATETIME', DateOnly: 'DATE' };
-function edName(file) { return file.replace(/\.[^.]+$/, '').replace(/ ?\(\d+\)$/, ''); }
+function edName(file) { var n = file.replace(/\.[^.]+$/, '').replace(/ ?\(\d+\)$/, ''); return n === 'Geocache_Provinces' ? 'Geocache_Counties_Canada' : n; }
 function edWhole(gj, name) {                                      // keep a layer whole; returns a promise
   var cols = Object.keys(gj.features[0] ? gj.features[0].properties : {}), S = ed.schema && ed.schema.layers[name], oid = S && cols.indexOf(S.oid) >= 0 ? S.oid : cols.indexOf('OBJECTID') >= 0 ? 'OBJECTID' : 'OID', ids = [], vals = [], geo = [];
   gj.features.forEach(function (f) { var o = f.properties[oid]; ids.push(o == null ? f.id : o); vals.push(cols.map(function (c) { return f.properties[c]; })); geo.push(gpGeom(f.geometry)); });
@@ -5709,7 +5771,7 @@ function gpVal(v, type, len) {                                    // a value as 
   v = String(v); return len ? v.slice(0, len) : v;
 }
 function gpState() {                                              // what a backup would hold now
-  var S = ed.schema, a = S ? Object.keys(S.layers) : []; return { all: a, got: a.filter(function (k) { return ed.whole[k]; }), short: a.filter(function (k) { return !ed.whole[k]; }) };
+  var S = ed.schema, a = S ? Object.keys(S.layers) : []; return { all: a, got: a.filter(function (k) { return ed.whole[k]; }), short: a.filter(function (k) { return !ed.whole[k]; }), none: a.length ? Object.keys(ED_LAYERS).filter(function (k) { return a.indexOf(k) < 0; }) : [] };
 }
 function gpLayer(db, k, F, meta) {                                // one layer into the file; edits not yet in Pro are included
   var S = ed.schema.layers[k], L0 = ED_LAYERS[k], log = (L0 && ed.logs[k]) || {}, col = {}, box = [1e9, 1e9, -1e9, -1e9], rows = [], max = 0, now = ed.layer, n = { edited: 0, added: 0, deleted: 0 };
@@ -5718,25 +5780,25 @@ function gpLayer(db, k, F, meta) {                                // one layer i
   var one = function (id, base, geo, G) {
     var extra = {}; if (G) Object.keys(G).forEach(function (f) { var e = G[f]; if (L0.also[f] && !edNil(e.v) && (f === '_ROW' ? e.v === 'NEW' : !edSame(e.v, e.w))) { var al = L0.also[f](e.v); Object.keys(al).forEach(function (x) { extra[x] = al[x]; }); } });
     if (G && G.SHAPE && G.SHAPE.v) geo = gpGeom({ type: 'Point', coordinates: G.SHAPE.v }); if (G && G.LINE && /^ln:/.test(G.LINE.v || '')) geo = line(G.LINE.v); if (geo) gpBox(geo, box);
-    rows.push([id, sqRec([null, geo].concat(fs.map(function (f) { return gpVal(G && G[f.name] ? G[f.name].v : extra[f.name] !== undefined ? extra[f.name] : base ? base[col[f.name]] : null, f.type, f.length); })))]);
+    rows.push([id, sqRec((S.shape === 'Table' ? [null] : [null, geo]).concat(fs.map(function (f) { return gpVal(G && G[f.name] ? G[f.name].v : extra[f.name] !== undefined ? extra[f.name] : base ? base[col[f.name]] : null, f.type, f.length); })))]);
   };
   F.ids.map(function (id, i) { return [id, i]; }).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) { var G = log[x[0]]; if (x[0] > max) max = x[0]; if (G && G._ROW && G._ROW.v === 'DELETE') { n.deleted++; return; } if (G) n.edited++; one(x[0], F.vals[x[1]], F.geo[x[1]], G); });
   Object.keys(log).map(Number).filter(function (o) { return o < 0 && log[o]._ROW && log[o]._ROW.v === 'NEW'; }).sort(function (a, b) { return b - a; }).forEach(function (o) { n.added++; one(++max, null, null, log[o]); });
-  ed.layer = now; var q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }, T = S.shape === 'Point' ? 'POINT' : S.shape === 'Polyline' ? 'MULTILINESTRING' : 'MULTIPOLYGON';
-  sqAdd(db, k, 'CREATE TABLE ' + q(k) + ' ("OBJECTID" INTEGER PRIMARY KEY NOT NULL, "Shape" ' + T + ', ' + fs.map(function (f) { return q(f.name) + ' ' + (GP_SQL[f.type] || 'TEXT' + (f.length > 0 && f.type === 'String' ? '(' + f.length + ')' : '')); }).join(', ') + ')', rows);
+  ed.layer = now; var q = function (s) { return '"' + s.replace(/"/g, '""') + '"'; }, T = S.shape === 'Table' ? null : S.shape === 'Point' ? 'POINT' : S.shape === 'Polyline' ? 'MULTILINESTRING' : 'MULTIPOLYGON';
+  sqAdd(db, k, 'CREATE TABLE ' + q(k) + ' ("OBJECTID" INTEGER PRIMARY KEY NOT NULL' + (T ? ', "Shape" ' + T : '') + fs.map(function (f) { return ', ' + q(f.name) + ' ' + (GP_SQL[f.type] || 'TEXT' + (f.length > 0 && f.type === 'String' ? '(' + f.length + ')' : '')); }).join('') + ')', rows);
   meta.push({ k: k, T: T, box: rows.length && box[0] < 1e9 ? box : [null, null, null, null], n: rows.length, e: n });
 }
 function gpBuild(say) {                                           // promise of {blob, meta}
   var db = sqNew(), meta = [], at = new Date().toISOString(), st = gpState(), p = Promise.resolve();
-  st.got.forEach(function (k, i) { p = p.then(function () { return say('Backing up ' + k + ' (' + (i + 1) + ' of ' + st.got.length + ')…'); }).then(function () { return idbGet('full:' + k); }).then(function (F) { if (!F) throw new Error(k + ' is no longer kept in this browser. Load it again.'); gpLayer(db, k, F, meta); }); });
+  st.got.forEach(function (k, i) { p = p.then(function () { return say('Backing up ' + k + ' (' + (i + 1) + ' of ' + st.got.length + ')…'); }).then(function () { return idbGet(edK('full:' + k)); }).then(function (F) { if (!F) throw new Error(k + ' is no longer kept in this browser. Load it again.'); gpLayer(db, k, F, meta); }); });
   return p.then(function () {
     var r = function (v) { return v == null ? null : { r: v }; }, W = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]';
     var counts = {}; meta.forEach(function (m) { counts[m.k] = { rows: m.n, edited: m.e.edited, added: m.e.added, deleted: m.e.deleted }; });
-    sqAdd(db, 'geocations_info', 'CREATE TABLE geocations_info (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, value TEXT)', [['about', 'Geocations backup. Restore_From_Backup.py turns it into a geodatabase.'], ['format', '1'], ['app_version', APP_VERSION], ['saved', at], ['schema', JSON.stringify(ed.schema)], ['counts', JSON.stringify(counts)], ['missing', JSON.stringify(st.short)], ['app_data', backupText(false)]].map(function (x, i) { return [i + 1, sqRec([null].concat(x))]; }));
+    sqAdd(db, 'geocations_info', 'CREATE TABLE geocations_info (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, value TEXT)', [['about', 'Geocations backup. Restore_From_Backup.py turns it into a geodatabase.'], ['format', '1'], ['app_version', APP_VERSION], ['saved', at], ['schema', JSON.stringify(ed.schema)], ['counts', JSON.stringify(counts)], ['missing', JSON.stringify(st.short.concat(st.none))], ['app_data', backupText(false)]].map(function (x, i) { return [i + 1, sqRec([null].concat(x))]; }));
     sqAdd(db, 'gpkg_spatial_ref_sys', 'CREATE TABLE gpkg_spatial_ref_sys (srs_name TEXT NOT NULL, srs_id INTEGER PRIMARY KEY, organization TEXT NOT NULL, organization_coordsys_id INTEGER NOT NULL, definition TEXT NOT NULL, description TEXT)', [[-1, ['Undefined cartesian SRS', null, 'NONE', -1, 'undefined', null]], [0, ['Undefined geographic SRS', null, 'NONE', 0, 'undefined', null]], [4326, ['WGS 84 geodetic', null, 'EPSG', 4326, W, 'longitude/latitude in decimal degrees on the WGS 84 spheroid']]].map(function (x) { return [x[0], sqRec(x[1])]; }));
-    var C = meta.map(function (m) { return [m.k, 'features', m.k, '', at, r(m.box[0]), r(m.box[1]), r(m.box[2]), r(m.box[3]), 4326]; }).concat([['geocations_info', 'attributes', 'geocations_info', '', at, null, null, null, null, null]]), ix = function (a) { return a.map(function (x, i) { return [x[0], i + 1]; }); };
+    var C = meta.map(function (m) { return [m.k, m.T ? 'features' : 'attributes', m.k, '', at, r(m.box[0]), r(m.box[1]), r(m.box[2]), r(m.box[3]), m.T ? 4326 : null]; }).concat([['geocations_info', 'attributes', 'geocations_info', '', at, null, null, null, null, null]]), ix = function (a) { return a.map(function (x, i) { return [x[0], i + 1]; }); };
     sqAdd(db, 'gpkg_contents', 'CREATE TABLE gpkg_contents (table_name TEXT NOT NULL PRIMARY KEY, data_type TEXT NOT NULL, identifier TEXT UNIQUE, description TEXT DEFAULT \'\', last_change DATETIME NOT NULL DEFAULT (strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')), min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE, srs_id INTEGER, CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id))', C.map(function (x, i) { return [i + 1, sqRec(x)]; }), [ix(C), ix(C)]);
-    var Y = meta.map(function (m) { return [m.k, 'Shape', m.T, 4326, 0, 0]; });
+    var Y = meta.filter(function (m) { return m.T; }).map(function (m) { return [m.k, 'Shape', m.T, 4326, 0, 0]; });
     sqAdd(db, 'gpkg_geometry_columns', 'CREATE TABLE gpkg_geometry_columns (table_name TEXT NOT NULL, column_name TEXT NOT NULL, geometry_type_name TEXT NOT NULL, srs_id INTEGER NOT NULL, z TINYINT NOT NULL, m TINYINT NOT NULL, CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name), CONSTRAINT uk_gc_table_name UNIQUE (table_name), CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name), CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys (srs_id))', Y.map(function (x, i) { return [i + 1, sqRec(x)]; }), [Y.map(function (x, i) { return [x[0], x[1], i + 1]; }), ix(Y)]);
     return { blob: sqDone(db), meta: meta };
   });
@@ -5746,32 +5808,543 @@ function edBackup() {
   var say = function (t) { var e = $('edBusy'); if (e) e.textContent = t; toast(t); return new Promise(function (r) { setTimeout(r, 30); }); }, t = new Date(), z = function (n) { return ('0' + n).slice(-2); }, name = 'Geocations_backup_' + isoToday() + '_' + z(t.getHours()) + z(t.getMinutes()) + z(t.getSeconds()) + '.gpkg';
   gpBuild(say).then(function (R) {
     var a = document.createElement('a'), u = URL.createObjectURL(R.blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
-    var s = { name: name, at: t.toISOString(), mb: R.blob.size / 1048576, short: st.short, rows: R.meta.map(function (m) { return [m.k, m.n, m.e]; }) }; store.set('edBackup', s); ed.busy = false; edFiles(); toast('Saved ' + name + ' in Downloads');
+    var s = { name: name, at: t.toISOString(), mb: R.blob.size / 1048576, short: st.short.concat(st.none), rows: R.meta.map(function (m) { return [m.k, m.n, m.e]; }) }; store.set('edBackup', s); ed.busy = false; edFiles(); toast('Saved ' + name + ' in Downloads');
   }).catch(function (e) { ed.busy = false; edFiles(['The backup was not made: ' + ((e && e.message) || 'something went wrong')]); });
 }
+function gpNone(st, what) { return st.none.length ? '<p class="sm rv-no">Not in this ' + what + ': ' + st.none.map(function (k) { return ED_LAYERS[k].label; }).join(', ') + '. Export_For_App.py did not find ' + (st.none.length === 1 ? 'it' : 'them') + ' in Pro. Correct the name in LAYERS at the top of that script, run it again and load the new files.</p>' : ''; }
 function gpHtml() {
   var st = gpState(), b = store.get('edBackup', null), h = '<div class="ed-loc" style="margin-top:10px"><b>Back up everything</b>';
   if (!st.all.length) return h + '<p style="margin:6px 0 0">Run Export_For_App.py in Pro once, then load every file in the folder it makes. It writes all your layers at once, with the field types and domains a full backup needs.</p></div>';
   h += '<p style="margin:6px 0">One GeoPackage with ' + pl(st.got.length, 'layer') + ' and any edits made here. Pro opens it directly, and Restore_From_Backup.py turns it into a geodatabase.</p>';
   if (st.short.length) h += '<p class="sm rv-no">Not in the backup until you load ' + (st.short.length === 1 ? 'it' : 'them') + ' from the export folder: ' + st.short.map(esc).join(', ') + '</p>';
+  h += gpNone(st, 'backup');
   var extra = st.got.filter(function (k) { return !ED_LAYERS[k]; }); if (extra.length) h += '<p class="sm">Kept for the backup only: ' + extra.map(function (k) { return esc(k) + ' (' + ed.whole[k].n.toLocaleString() + ')'; }).join(', ') + '</p>';
   if (b) h += '<p class="sm">Last backup: ' + esc(ago(b.at)) + ', ' + b.rows.length + ' layers, ' + b.rows.reduce(function (n, r) { return n + r[1]; }, 0).toLocaleString() + ' rows, ' + b.mb.toFixed(1) + ' MB' + (b.short.length ? '. <b class="rv-no">It left out ' + b.short.map(esc).join(', ') + '.</b>' : '') + '</p>';
   return h + '<div class="rv-line" style="margin-top:8px"><button class="btn' + (st.short.length ? '' : ' primary') + '" type="button" data-ed="backup"' + (st.got.length ? '' : ' disabled') + '>Back up ' + (st.short.length ? 'without ' + (st.short.length === 1 ? 'it' : 'them') : 'everything') + '</button></div></div>';
 }
+/* ======== your data in a private GitHub repository ========
+   layers/<Layer>/<block>.json   rows as text, 1,000 OBJECTIDs to a file, so a save sends only the blocks it touched
+   shapes/<Layer>/<block>.json.gz  route lines and county outlines, apart from the values, so they are rarely sent again
+   app/*.json                    the small version of each layer that the map screens and phones use
+   schema.json, meta.json        field types and domains; the next free OBJECTID of each layer
+   A save sends the changed files first and then moves the branch to the new version in one step that GitHub refuses if
+   another device saved in between. Losing the signal part way leaves the previous version in place, and the edits here.
+   The key is kept only in this browser's storage. It is sent to api.github.com and nowhere else. */
+var GH_ROWS = 1000, GH_SHAPES = { Polyline: 32, Polygon: 128 }, GH_API = 'https://api.github.com';
+var gh = { data: null, view: null, conf: [], pend: null, list: null, note: '', ready: null };
+function edK(k) { return (ed.src === 'gh' ? 'gh/' : '') + k; }
+function ghCfg() { return store.get('gh', null); }
+function ghHas() { return !!(gh.has || gh.data || gh.view); }           // is there anything in the repository yet?
+function ghErr(kind, msg) { var e = new Error(msg); e.kind = kind; return e; }
+function ghWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+var GH_OFF = 'No connection to GitHub. ', GH_KEY = 'GitHub no longer accepts this key. It has probably expired. Make a new one and paste it in with Replace the key. Your saved copy and your edits are still here.';
+function ghAsk(method, path, body, raw, tries) {                  // one request; waits and tries again when GitHub asks for a slower pace
+  var c = ghCfg(); if (!c || !c.key) return Promise.reject(ghErr('key', 'Not connected to GitHub'));
+  if (navigator.onLine === false) return Promise.reject(ghErr('off', GH_OFF));
+  var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, gh.timeout || 60000), H = { 'Authorization': 'Bearer ' + c.key, 'Accept': raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' }; if (body) H['Content-Type'] = 'application/json';
+  return fetch(GH_API + '/repos/' + c.repo + path, { method: method, headers: H, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(function (r) { return r.ok ? (raw ? r.arrayBuffer() : r.status === 204 ? null : r.json()) : r.json().catch(function () { return {}; }).then(function (j) { return { bad: r.status, msg: String(j.message || ''), after: +(r.headers.get('retry-after') || 0) }; }); })
+    .then(function (j) { clearTimeout(timer); return j; }, function () { clearTimeout(timer); throw ghErr('off', GH_OFF); })
+    .then(function (j) {
+      if (!j || !j.bad) return j; var s = j.bad, m = j.msg; tries = tries || 0;
+      if (s === 401) throw ghErr('key', GH_KEY);
+      if ((s === 403 || s === 429) && /rate limit|abuse|secondary/i.test(m)) { if (tries >= 4) throw ghErr('slow', 'GitHub asked the app to slow down. Try again in a few minutes.'); return ghWait((j.after || 20 * (tries + 1)) * (gh.pace || 1000)).then(function () { return ghAsk(method, path, body, raw, tries + 1); }); }
+      if (s === 403) throw ghErr('role', 'This key can read the repository but not save to it. Saving needs Contents set to Read and write.');
+      if (s >= 500) { if (tries >= 2) throw ghErr('off', 'GitHub is having trouble. '); return ghWait(2 * (gh.pace || 1000)).then(function () { return ghAsk(method, path, body, raw, tries + 1); }); }
+      var e = ghErr(s === 404 ? 'none' : s === 409 ? 'empty' : s === 422 ? 'moved' : 'other', s === 404 ? 'The repository was not found with this key. Check its name, and that the key was given that repository.' : 'GitHub answered: ' + (m || s)); throw e;
+    });
+}
+function ghMany(list, n, fn) {                                    // a few at a time, keeping order; stops at the first failure
+  var out = new Array(list.length), i = 0, stop = false, one = function () { if (stop || i >= list.length) return Promise.resolve(); var k = i++; return Promise.resolve(fn(list[k], k)).then(function (v) { out[k] = v; return one(); }, function (e) { stop = true; throw e; }); };
+  var w = []; for (var j = 0; j < n; j++) w.push(one()); return Promise.all(w).then(function () { return out; });
+}
+/* ---- bytes ---- */
+function ghBytes(s) { return new TextEncoder().encode(s); }
+function ghStr(b) { return new TextDecoder().decode(b); }
+function ghZip(b, back) { return new Response(new Blob([b]).stream().pipeThrough(back ? new DecompressionStream('gzip') : new CompressionStream('gzip'))).arrayBuffer().then(function (a) { return new Uint8Array(a); }); }
+function ghB64(b) { var s = ''; for (var i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); }
+function ghSha(b) {                                               // the name Git gives these bytes, or null where the browser can't work it out
+  if (!window.crypto || !crypto.subtle) return Promise.resolve(null); var h = ghBytes('blob ' + b.length + '\u0000'), a = new Uint8Array(h.length + b.length); a.set(h); a.set(b, h.length);
+  return crypto.subtle.digest('SHA-1', a).then(function (d) { return [].map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+}
+function gpRead(b) {                                              // a GeoPackage shape back to GeoJSON
+  if (!b) return null; var d = new DataView(b.buffer, b.byteOffset, b.byteLength), at = 8 + (b[3] & 14 ? 32 : 0), u = function () { var v = d.getUint32(at, true); at += 4; return v; }, c = function () { var v = [d.getFloat64(at, true), d.getFloat64(at + 8, true)]; at += 16; return v; }, run = function (f) { for (var n = u(), o = [], i = 0; i < n; i++) o.push(f()); return o; };
+  at++; var t = u(); if (t === 1) return { type: 'Point', coordinates: c() }; return { type: t === 5 ? 'MultiLineString' : 'MultiPolygon', coordinates: run(function () { at += 5; return t === 5 ? run(c) : run(function () { return run(c); }); }) };
+}
+/* ---- layers as files ---- */
+function ghCols(S) { return S.fields.filter(function (f) { return !/^(OID|Geometry|Blob|Raster)$/.test(f.type) && !/^shape_(length|area)$/i.test(f.name); }); }
+function ghTyped(v, type) {                                       // one form for a value, however it was typed or exported
+  if (v == null || v === '') return null;
+  if (/Integer$/.test(type)) return isFinite(+v) ? Math.round(+v) : null; if (type === 'Double' || type === 'Single') return isFinite(+v) ? +v : null;
+  if (type === 'Date') { if (typeof v === 'number') return v; var n = Date.parse(v.length === 10 ? v + 'T00:00:00Z' : /Z$/.test(v) ? v : v + 'Z'); return isFinite(n) ? n : null; }
+  return type === 'DateOnly' ? (typeof v === 'number' ? new Date(v).toISOString() : String(v)).slice(0, 10) : String(v);
+}
+function ghNorm(F, S) {                                           // a kept layer with just the schema's fields, in its order
+  var cs = ghCols(S), at = {}; F.cols.forEach(function (c, i) { at[c] = i; });
+  return { cols: cs.map(function (f) { return f.name; }), ids: F.ids.slice(), geo: F.geo.slice(), oid: S.oid, vals: F.vals.map(function (v) { return cs.map(function (f) { return ghTyped(at[f.name] == null ? null : v[at[f.name]], f.type); }); }) };
+}
+function ghBlock(id, n) { return ('000' + Math.floor(id / n)).slice(-4); }
+function ghPaths(k, S, id) { var p = ['layers/' + k + '/' + ghBlock(id, GH_ROWS) + '.json']; if (GH_SHAPES[S.shape]) p.push('shapes/' + k + '/' + ghBlock(id, GH_SHAPES[S.shape]) + '.json.gz'); return p; }
+function ghFiles(k, F, S, only) {                                 // {path: bytes, or null for a file that is now empty}; only: just these paths
+  var cs = ghCols(S), by = {}, shp = !!GH_SHAPES[S.shape]; if (only) only.forEach(function (p) { by[p] = []; });
+  F.ids.forEach(function (id, i) { ghPaths(k, S, id).forEach(function (p) { if (only ? by[p] : (by[p] = by[p] || [])) by[p].push(i); }); });
+  return ghMany(Object.keys(by), 1, function (p) {
+    var ix = by[p].sort(function (a, b) { return F.ids[a] - F.ids[b]; }), s; if (!ix.length) return null;
+    if (/^shapes/.test(p)) { s = '[' + ix.map(function (i) { var g = gpRead(F.geo[i]); return JSON.stringify([F.ids[i], g ? g.coordinates : null]); }).join(',\n') + ']\n'; return ghZip(ghBytes(s)); }
+    s = '[\n' + ix.map(function (i) { var o = { '#': F.ids[i] }, g = shp ? null : gpRead(F.geo[i]); if (g) o['@'] = g.coordinates; cs.forEach(function (f, j) { var v = F.vals[i][j]; if (v != null) o[f.name] = f.type === 'Date' ? new Date(v).toISOString().replace('.000Z', '').replace('Z', '') : v; }); return JSON.stringify(o); }).join(',\n') + '\n]\n';
+    return ghBytes(s);
+  }).then(function (out) { var r = {}; Object.keys(by).forEach(function (p, i) { r[p] = out[i]; }); return r; });
+}
+function ghMerge(k, F, S, files) {                                // put downloaded blocks into a layer; files: {path: bytes or null}
+  var cs = ghCols(S), shp = !!GH_SHAPES[S.shape], row = {}, geo = {}, rb = {}, sb = {}, n = GH_SHAPES[S.shape], p = Promise.resolve();
+  Object.keys(files).forEach(function (path) {
+    var b = path.split('/')[2].slice(0, 4), s = /^shapes/.test(path); (s ? sb : rb)[b] = 1; if (!files[path]) return;
+    p = p.then(function () { return s ? ghZip(files[path], true) : files[path]; }).then(function (x) { JSON.parse(ghStr(x)).forEach(function (r) { if (s) geo[r[0]] = r[1] ? gpGeom({ type: S.shape === 'Polyline' ? 'MultiLineString' : 'MultiPolygon', coordinates: r[1] }) : null; else row[r['#']] = r; }); });
+  });
+  return p.then(function () {
+    var old = {}, out = { cols: cs.map(function (f) { return f.name; }), ids: [], vals: [], geo: [], oid: S.oid }, ids = {}; if (F) F.ids.forEach(function (id, i) { old[id] = i; if (!rb[ghBlock(id, GH_ROWS)]) ids[id] = 1; }); Object.keys(row).forEach(function (id) { ids[id] = 1; });
+    Object.keys(ids).map(Number).sort(function (a, b) { return a - b; }).forEach(function (id) {
+      var r = row[id], i = old[id]; out.ids.push(id); out.vals.push(r ? cs.map(function (f) { return ghTyped(r[f.name], f.type); }) : F.vals[i]);
+      out.geo.push(!shp ? (r ? (r['@'] ? gpGeom({ type: 'Point', coordinates: r['@'] }) : null) : F.geo[i]) : sb[ghBlock(id, n)] ? geo[id] || null : i == null ? null : F.geo[i]);
+    }); return out;
+  });
+}
+function ghApply(k, F, S, log, next) {                            // a layer with the edits put in. {F, ids: touched, map: app id -> new OBJECTID, n: counts, pts: spots of added rows}
+  var L0 = ED_LAYERS[k], cs = ghCols(S), col = {}, out = { cols: F.cols, ids: [], vals: [], geo: [], oid: F.oid }, R = { F: out, ids: [], shp: [], map: {}, n: { edited: 0, added: 0, deleted: 0 }, pts: [], next: next }, now = ed.layer;
+  cs.forEach(function (f, i) { col[f.name] = i; }); ed.layer = k;
+  var put = function (id, vals, geo, G) {
+    var own = {}; Object.keys(G).forEach(function (f) { if (col[f] != null) { own[f] = 1; vals[col[f]] = ghTyped(G[f].v, cs[col[f]].type); } });
+    Object.keys(G).forEach(function (f) { var e = G[f]; if (L0.also[f] && !edNil(e.v) && (f === '_ROW' ? e.v === 'NEW' : !edSame(e.v, e.w))) { var al = L0.also[f](e.v); Object.keys(al).forEach(function (x) { if (col[x] != null && !own[x]) vals[col[x]] = ghTyped(al[x], cs[col[x]].type); }); } });
+    if (G._LOC && G._LOC.v && col.LOC_FROM != null) vals[col.LOC_FROM] = G._LOC.v;     // moved to where Google has it, so not a spot placed by hand
+    if (G.SHAPE && G.SHAPE.v) geo = gpGeom({ type: 'Point', coordinates: G.SHAPE.v }); if (G.LINE && /^ln:/.test(G.LINE.v || '')) { R.shp.push(id); geo = gpGeom({ type: 'MultiLineString', coordinates: edLnParts(G.LINE.v).map(function (P) { return P.map(function (c) { return [c[1], c[0]]; }); }) }); }
+    out.ids.push(id); out.vals.push(vals); out.geo.push(geo); R.ids.push(id);
+  };
+  F.ids.forEach(function (id, i) { if (id >= R.next) R.next = id + 1; var G = log[id]; if (G && G._ROW && G._ROW.v === 'DELETE') { R.n.deleted++; R.ids.push(id); R.shp.push(id); return; } if (G) { R.n.edited++; put(id, F.vals[i].slice(), F.geo[i], G); } else { out.ids.push(id); out.vals.push(F.vals[i]); out.geo.push(F.geo[i]); } });
+  Object.keys(log).map(Number).filter(function (o) { return o < 0 && log[o]._ROW && log[o]._ROW.v === 'NEW'; }).sort(function (a, b) { return b - a; }).forEach(function (o) { var id = R.next++; R.map[o] = id; R.n.added++; if (GH_SHAPES[S.shape]) R.shp.push(id); put(id, cs.map(function () { return null; }), null, log[o]); if (log[o].SHAPE && log[o].SHAPE.v) R.pts.push(log[o].SHAPE.v); });
+  ed.layer = now; return R;
+}
+function ghFound(F, S, pts) {                                     // counties holding a new find become Found, as Close Out Trip does. Returns the OBJECTIDs changed.
+  var g = -1, hit = []; ghCols(S).forEach(function (f, i) { if (f.name === 'GEOCACHE') g = i; });
+  F.ids.forEach(function (id, i) {
+    var v = F.vals[i][g], b = F.geo[i]; if ((v !== 0 && v !== 2) || !b) return; var x = [1e9, 1e9, -1e9, -1e9]; gpBox(b, x); var near = pts.filter(function (p) { return p[0] >= x[0] && p[0] <= x[2] && p[1] >= x[1] && p[1] <= x[3]; }); if (!near.length) return;
+    var C = gpRead(b).coordinates; if (near.some(function (p) { return C.some(function (P) { var on = false; P.forEach(function (R) { for (var a = 0, z = R.length - 1; a < R.length; z = a++) if ((R[a][1] > p[1]) !== (R[z][1] > p[1]) && p[0] < (R[z][0] - R[a][0]) * (p[1] - R[a][1]) / (R[z][1] - R[a][1]) + R[a][0]) on = !on; }); return on; }); })) { F.vals[i] = F.vals[i].slice(); F.vals[i][g] = 1; hit.push(id); }
+  }); return hit;
+}
+/* ---- the small files the map screens use, the same as Export App Data makes ---- */
+var GH_CT = { 'Capitol Region': '09110', 'Connecticut Metropolitan': '09120', 'Lower Connecticut River Valley': '09130', 'Naugatuck Valley': '09140', 'Northeastern Connecticut': '09150', 'Northwest Hills': '09160', 'South Central Regional': '09170', 'Southeastern Connecticut': '09180', 'Western Connecticut': '09190' };
+var GH_VIEW = { Breweries: 'breweries', Routes: 'routes', Geocaches_Found: 'found', Guster_Venues: 'guster', Hikes_Completed: 'hikes', Parks_Gardens: 'parks', Geocache_Counties: 'counties_us', Geocache_Counties_Canada: 'counties_ca' };
+function ghThin(P, tol) {                                         // Douglas-Peucker in meters on [lon, lat]
+  if (P.length < 3) return P; var n = P.length, keep = new Uint8Array(n), st = [0, n - 1], c = Math.cos(P.reduce(function (s, p) { return s + p[1]; }, 0) / n * Math.PI / 180), X = P.map(function (p) { return p[0] * 111320 * c; }), Y = P.map(function (p) { return p[1] * 110540; }); keep[0] = keep[n - 1] = 1;
+  while (st.length) { var j = st.pop(), i = st.pop(); if (j - i < 2) continue; var dx = X[j] - X[i], dy = Y[j] - Y[i], l = dx * dx + dy * dy, m = -1, at = 0; for (var k = i + 1; k < j; k++) { var sx = X[k] - X[i], sy = Y[k] - Y[i], t = l ? Math.max(0, Math.min(1, (sx * dx + sy * dy) / l)) : 0, d = (sx - t * dx) * (sx - t * dx) + (sy - t * dy) * (sy - t * dy); if (d > m) { m = d; at = k; } } if (m > tol * tol) { keep[at] = 1; st.push(i, at, at, j); } }
+  return P.filter(function (p, q) { return keep[q]; });
+}
+function ghEnc(P) {                                               // [lon, lat] to an encoded polyline at 5 decimals
+  var s = '', px = 0, py = 0, n = 0, e = function (v) { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } s += String.fromCharCode(v + 63); };
+  P.forEach(function (p) { var x = Math.round(p[0] * 1e5), y = Math.round(p[1] * 1e5); if (n && x === px && y === py) return; e(y - py); e(x - px); px = x; py = y; n++; }); return n > 1 ? s : null;
+}
+function ghView(k, F) {
+  var at = {}, S = function (v) { return v == null ? null : String(v).trim() || null; }, R = function (v, n) { if (v == null || v === '') return null; var m = Math.pow(10, n == null ? 1 : n); return Math.round(v * m) / m; }, day = function (v) { return v == null ? null : typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : String(v).slice(0, 10); }; F.cols.forEach(function (c, i) { at[c.toLowerCase()] = i; });
+  var get = function (i) { return function (f) { return at[f] == null ? null : F.vals[i][at[f]]; }; }, slim = function (o) { var r = {}; Object.keys(o).forEach(function (x) { if (o[x] != null && o[x] !== false && o[x] !== '') r[x] = o[x]; }); return r; };
+  var pts = function (ok, fn) { var out = []; F.ids.forEach(function (id, i) { var a = get(i), g; if (!F.geo[i] || (ok && !ok(a))) return; g = gpRead(F.geo[i]).coordinates; var d = fn(a); d.x = R(g[0], 5); d.y = R(g[1], 5); out.push(slim(d)); }); return out; };
+  if (k === 'Breweries') return {
+    brews: pts(function (a) { return a('visited') !== 1 && a('dup_of') == null && a('status') !== 1 && a('status') !== 3; }, function (a) { var rt = R(a('ut_rating'), 2), ut = S(a('ut_link')); return { name: S(a('name')) || 'Brewery', kind: S(a('brewery_type')), city: S(a('city')), st: S(a('state')), addr: S(a('address')), rt: rt, want: a('want') === 1 ? 1 : null, top: a('want') === 1 || (rt != null && rt >= 3.9) ? 1 : null, tmp: a('status') === 2 ? 1 : null, ut: ut && ut.indexOf('untappd.com/search') < 0 ? ut : null, url: S(a('gmaps_link')), web: S(a('website')) }; }),
+    hbrew: pts(function (a) { return a('visited') === 1 && a('dup_of') == null; }, function (a) { return { name: S(a('name')), city: S(a('city')), st: S(a('state')), ctry: S(a('country')), addr: S(a('address')), note: S(a('visit_notes') || a('comment')), closed: a('status') === 1, moved: a('status') === 3, mto: S(a('moved_to')), url: S(a('gmaps_link')), vd: day(a('visit_date')) }; }) };
+  if (k === 'Routes') { var out = []; F.ids.forEach(function (id, i) { var a = get(i), g = gpRead(F.geo[i]); if (g) g.coordinates.forEach(function (P) { var l = P.length > 1 ? ghEnc(ghThin(P, 30)) : null; if (l) out.push(slim({ trip: S(a('trip')), date: day(a('date')), mi: R(a('distance')) || null, notes: S(a('notes')), l: l })); }); }); return { hroutes: out }; }
+  if (k === 'Geocaches_Found') return { hfound: pts(null, function (a) { return { code: S(a('code')), name: S(a('name')), type: S(a('type')), d: a('difficulty'), t: a('terrain'), size: S(a('container')), fd: day(a('myfounddate2')) || (edFoundAt(a('myfounddate')) || '').slice(0, 10), st: S(a('state')), ctry: S(a('country')), fav: a('favoritepoints'), arch: a('archived') || null, url: S(a('url')) }; }) };
+  if (k === 'Guster_Venues') return { hguster: pts(null, function (a) { return { name: S(a('name')), city: S(a('city')), st: S(a('state')), date: day(a('concert_date')), note: S(a('comment')), url: S(a('google_maps_url')) }; }) };
+  if (k === 'Hikes_Completed') return { hhikes: pts(null, function (a) { return { name: S(a('name')), mi: a('trail_len'), kind: ['Loop', 'Out and back', 'Point to point'][a('trail_typ')], rt: R(a('at_rating')), url: S(a('url')), vd: day(a('visit_date')) }; }) };
+  if (k === 'Parks_Gardens') return { hparks: pts(null, function (a) { return { name: S(a('name')), rt: R(a('g_rating')), url: S(a('url')), vd: day(a('visit_date')) }; }) };
+  var st = {}; F.ids.forEach(function (id, i) { var a = get(i), v = a('geocache'), c = k === 'Geocache_Counties' ? a('geoid') || (a('statefp') && a('countyfp') ? a('statefp') + a('countyfp') : GH_CT[a('name')]) : a('cduid'); if (v != null && c) st[c] = v; }); return { status: st };
+}
+/* ---- reading ---- */
+function ghHead() {                                               // the newest version: {commit, tree: {path: sha}, date, msg}, or null while the repository is empty
+  var c = ghCfg(); return ghAsk('GET', '/git/ref/heads/' + encodeURIComponent(c.branch)).then(function (r) { return ghAsk('GET', '/git/commits/' + r.object.sha); }, function (e) { if (e.kind === 'empty') return null; if (e.kind === 'none') return ghAsk('GET', '').then(function () { return null; }); throw e; });   // none: is the branch missing, or the whole repository out of reach?
+}
+function ghTree(C) { return ghAsk('GET', '/git/trees/' + C.tree.sha + '?recursive=1').then(function (t) { if (t.truncated) throw ghErr('other', 'The repository has too many files to read safely'); var m = {}; t.tree.forEach(function (x) { if (x.type === 'blob') m[x.path] = x.sha; }); return m; }); }
+function ghGet(sha) { return ghAsk('GET', '/git/blobs/' + sha, null, true).then(function (a) { return new Uint8Array(a); }); }
+function ghDiff(old, now, re) { var a = []; Object.keys(now).forEach(function (p) { if (re.test(p) && old[p] !== now[p]) a.push(p); }); Object.keys(old).forEach(function (p) { if (re.test(p) && !now[p]) a.push(p); }); return a; }
+function ghFetch(paths, tree, say) { var n = 0; return ghMany(paths, 6, function (p) { return tree[p] ? ghGet(tree[p]).then(function (b) { n++; if (say && paths.length > 5) say('Getting your data (' + Math.round(100 * n / paths.length) + '%)…'); return b; }) : null; }).then(function (a) { var m = {}; paths.forEach(function (p, i) { m[p] = a[i]; }); return m; }); }
+function ghLoad() { if (!gh.ready) gh.ready = Promise.all(['gh/data', 'gh/view', 'gh/conf', 'gh/pend'].map(idbGet)).then(function (v) { gh.data = v[0] || null; gh.view = v[1] || null; gh.conf = v[2] || []; gh.pend = v[3] || null; }); return gh.ready; }
+var GH_BIG = /^(layers|shapes|schema\.json|meta\.json)/;
+/* The map screens: at opening, fetch the small files that changed. True when something new was stored. */
+function ghPullView(C, T) {
+  return ghLoad().then(function () { return C || ghHead(); }).then(function (c) {
+    if (!c || (gh.view && gh.view.commit === c.sha)) return false;
+    return (T ? Promise.resolve(T) : ghTree(c)).then(function (tree) {
+      var ch = ghDiff(gh.view ? gh.view.tree : {}, tree, /^app\//), want = ch.filter(function (p) { return tree[p]; }); if (want.some(function (p) { return /counties/.test(p); })) ['app/counties_us.json', 'app/counties_ca.json'].forEach(function (p) { if (tree[p] && want.indexOf(p) < 0) want.push(p); });
+      return ghFetch(want, tree).then(function (F) {
+        var put = {}, keep = {}; want.forEach(function (p) { var j = JSON.parse(ghStr(F[p])); Object.keys(j).forEach(function (k) { put[k] = k === 'status' ? Object.assign(put.status || {}, j.status) : j[k]; }); }); Object.keys(tree).forEach(function (p) { if (/^app\//.test(p)) keep[p] = tree[p]; });
+        if (want.length) put.built = c.committer.date.slice(0, 10); gh.view = put['gh/view'] = { commit: c.sha, tree: keep, at: c.committer.date }; return idbPut(put).then(function () { return want.length > 0; });
+      });
+    });
+  });
+}
+/* The editor: bring this browser's full copy up to date, and compare what changed with the edits waiting here. */
+function ghPull(say) {
+  var C, T; return ghLoad().then(ghLanded).then(ghHead).then(function (c) {
+    C = c; if (!c) return false; if (gh.data && gh.data.commit === c.sha) return false;
+    return ghTree(c).then(function (t) {
+      T = t; var ch = ghDiff(gh.data ? gh.data.tree : {}, t, GH_BIG); if (!t['schema.json']) return false; if (!ch.length) { gh.data = { commit: c.sha, tree: ghBig(t), at: c.committer.date, meta: gh.data ? gh.data.meta : { next: {} } }; return idbPut({ 'gh/data': gh.data }).then(function () { return false; }); }
+      return ghFetch(ch, t, say).then(function (files) {
+        var put = {}, old = ed.src === 'gh' ? ed.schema : null, sch = files['schema.json'] ? JSON.parse(ghStr(files['schema.json'])) : null, meta = files['meta.json'] ? JSON.parse(ghStr(files['meta.json'])) : gh.data ? gh.data.meta : { next: {} };
+        return Promise.all([sch || idbGet('gh/edit:schema'), idbGet('gh/full:index')].concat(Object.keys(ED_LAYERS).map(function (k) { return idbGet('gh/edit:' + k + ':log'); }))).then(function (v) {
+          var S = v[0], index = v[1] || {}, logs = {}, by = {}, p = Promise.resolve(), conf = []; if (old && sch) old = null; Object.keys(ED_LAYERS).forEach(function (k, i) { logs[k] = (ed.src === 'gh' && ed.logs ? ed.logs[k] : v[i + 2]) || {}; });
+          if (sch) put['gh/edit:schema'] = S; ch.forEach(function (x) { var q = x.split('/'); if (q[2]) (by[q[1]] = by[q[1]] || {})[x] = files[x]; });
+          Object.keys(by).forEach(function (k) {
+            if (!S.layers[k]) { put['gh/full:' + k] = null; delete index[k]; return; }
+            p = p.then(function () { return idbGet('gh/full:' + k); }).then(function (F) { return ghMerge(k, F, S.layers[k], by[k]).then(function (N) { if (ED_LAYERS[k]) conf = conf.concat(ghCheck(k, F, N, logs[k])); put['gh/full:' + k] = N; index[k] = { n: N.ids.length, when: c.committer.date }; }); });
+          });
+          return p.then(function () {
+            conf = gh.conf.filter(function (x) { return !by[x.k] && logs[x.k][x.o] && logs[x.k][x.o][x.f]; }).concat(conf); var d = { commit: c.sha, tree: ghBig(t), at: c.committer.date, meta: meta };
+            put['gh/full:index'] = index; put['gh/data'] = d; put['gh/conf'] = conf; Object.keys(by).forEach(function (k) { if (ED_LAYERS[k]) put['gh/edit:' + k + ':log'] = logs[k]; });
+            return idbPut(put).then(function () { gh.data = d; gh.conf = conf; if (ed.src === 'gh') { ed.schema = S; ed.whole = index; ghFresh(Object.keys(by)); } return true; });
+          });
+        });
+      });
+    });
+  }).then(function (n) { return C && T ? ghPullView(C, T).then(function () { return n; }) : n; });
+}
+function ghBig(t) { var m = {}; Object.keys(t).forEach(function (p) { if (GH_BIG.test(p)) m[p] = t[p]; }); return m; }
+function ghFresh(ks) {                                            // forget the loaded rows of these layers, so they are read again
+  ks.forEach(function (k) { delete edShelf[k]; if (k === 'Routes') ed.full = null; if (k === ed.layer) { edMoveEnd(); var c = ed.cur ? ed.cur.o : null; ed.loaded = false; ed.rows = []; ed.by = {}; ed.view = []; ed.cur = null; ed.pick = {}; ed.undo = []; ed.again = c; } });
+}
+function ghRow(F, i, k) {                                         // what the editor works with, from a kept layer
+  var L0 = ED_LAYERS[k], p = { OBJECTID: F.ids[i] }, g = gpRead(F.geo[i]), r; F.cols.forEach(function (c, j) { p[c] = F.vals[i][j]; }); r = { o: F.ids[i], p: p, x: null, y: null };
+  if (L0.geom === 'point') { if (g) { r.x = g.coordinates[0]; r.y = g.coordinates[1]; } return r; }
+  r.g = edGeom(g, L0.tol); if (L0.geom === 'line') { r.f = g ? edPrint(g.coordinates.map(function (P) { return P.map(function (q) { return [q[1], q[0]]; }); })) : null; ed.full[r.o] = edPack(g); } return r;
+}
+function ghRows(k) { return idbGet('gh/full:' + k).then(function (F) { if (!F) return []; if (ED_LAYERS[k].geom === 'line') ed.full = {}; return F.ids.map(function (id, i) { return ghRow(F, i, k); }); }); }
+function ghCheck(k, F, N, log) {                                  // edits waiting here against what another device saved: agreeing ones are finished, clashing ones are listed
+  var out = [], now = {}, was = {}, keep = ed.full, lay = ed.layer; N.ids.forEach(function (id, i) { now[id] = i; }); if (F) F.ids.forEach(function (id, i) { was[id] = i; }); ed.layer = k; ed.full = {};
+  Object.keys(log).forEach(function (o) {
+    if (o < 0) return; var G = log[o], b = now[o] == null ? null : ghRow(N, now[o], k), a = was[o] == null ? null : ghRow(F, was[o], k), nm = (a || b || { p: {} }).p[ED_LAYERS[k].name] || '';
+    if (!b) { if (G._ROW) delete log[o]; else out.push({ k: k, o: +o, f: '_ROW', nm: nm, gone: 1 }); return; }
+    Object.keys(G).forEach(function (f) {
+      var e = G[f]; if (f === '_ROW') { if (a && (!edSame(edRaw(a, 'SHAPE'), edRaw(b, 'SHAPE')) || !edSame(edRaw(a, 'LINE'), edRaw(b, 'LINE')) || N.cols.some(function (c) { return !edSame(a.p[c], b.p[c]); }))) out.push({ k: k, o: +o, f: f, nm: nm }); return; }
+      var v = edRaw(b, f); if (edSame(v, e.v)) { delete G[f]; return; } if (a && !edSame(v, edRaw(a, f))) out.push({ k: k, o: +o, f: f, nm: nm, now: v }); e.w = v;
+    }); if (!Object.keys(G).length) delete log[o];
+  }); ed.layer = lay; ed.full = keep; return out;
+}
+/* ---- writing ---- */
+function ghPush(files, base, parent, msg, say) {                  // files: {path: bytes or null}. Returns the new commit's id; nothing is visible to anyone until ghMove.
+  var ps = Object.keys(files), n = 0, up;
+  return idbGet('gh/up').then(function (u) { up = u || {}; return ghMany(ps, 3, function (p) {
+    var b = files[p]; if (!b) return null; return ghSha(b).then(function (s) {
+      if (s && ((base && base.map[p] === s) || up[s])) { n++; return s; }
+      var t0 = Date.now(); return ghAsk('POST', '/git/blobs', { content: ghB64(b), encoding: 'base64' }).then(function (r) { if (s && r.sha !== s) throw ghErr('other', 'A file did not arrive at GitHub intact. Nothing was changed there.'); up[r.sha] = 1; n++; if (ps.length > 5) say('Sending your data (' + Math.round(100 * n / ps.length) + '%)…'); var w = ps.length > 60 ? (gh.pace == null ? 2600 : 0) - (Date.now() - t0) : 0; return (n % 10 ? Promise.resolve() : idbPut({ 'gh/up': up })).then(function () { return w > 0 ? ghWait(w) : 0; }).then(function () { return r.sha; }); });   // a first upload stays under GitHub's 80 files a minute
+    });
+  }); }).then(function (shas) {
+    var tree = ps.map(function (p, i) { return { path: p, mode: '100644', type: 'blob', sha: shas[i] }; }).filter(function (x) { return x.sha ? !(base && base.map[x.path] === x.sha) : base && base.map[x.path]; });
+    return idbPut({ 'gh/up': up }).then(function () { return ghAsk('POST', '/git/trees', base ? { base_tree: base.sha, tree: tree } : { tree: tree }); });
+  }).then(function (t) { return ghAsk('POST', '/git/commits', { message: msg, tree: t.sha, parents: [parent] }); }).then(function (c) { return c.sha; }, function (e) { if (e.kind === 'moved') return idbPut({ 'gh/up': {} }).then(function () { throw e; }); throw e; });
+}
+function ghMove(sha) { return ghAsk('PATCH', '/git/refs/heads/' + encodeURIComponent(ghCfg().branch), { sha: sha, force: false }); }   // the one step that makes a version current; refused if someone saved first
+function ghLanded() {                                             // a save whose answer was lost: see whether GitHub has it
+  var P = gh.pend; if (!P) return; return ghHead().then(function (c) { if (!c) return false; return c.sha === P.commit ? true : ghAsk('GET', '/compare/' + P.commit + '...' + c.sha).then(function (r) { return r.status === 'ahead' || r.status === 'identical'; }, function (e) { if (e.kind === 'none') return false; throw e; }); }).then(function (yes) { return yes ? ghDone(P) : (gh.pend = null, idbPut({ 'gh/pend': null, 'gh/up': {} })); });
+}
+function ghDone(P) {                                              // the save is in: its edits are finished. Anything typed since stays, on the row's new number.
+  return Promise.all(Object.keys(ED_LAYERS).map(function (k) { return ed.src === 'gh' && ed.logs ? ed.logs[k] : idbGet('gh/edit:' + k + ':log'); })).then(function (v) {
+    var put = { 'gh/pend': null, 'gh/up': {} }, p2 = Promise.resolve(); Object.keys(ED_LAYERS).forEach(function (k, i) {
+      var log = v[i] || {}, map = P.map[k] || {}; P.edits.forEach(function (x) { if (x[0] !== k || !log[x[1]]) return; var e = log[x[1]][x[2]]; if (e && e.t === x[3]) delete log[x[1]][x[2]]; else if (e) e.w = x[4]; if (!Object.keys(log[x[1]]).length) delete log[x[1]]; });
+      Object.keys(map).forEach(function (o) { var G = log[o]; if (k === ed.layer) (gh.moved = gh.moved || {})[o] = map[o]; if (!G) return; if (G._ROW && G._ROW.v == null) { G._ROW.v = 'DELETE'; G._ROW.w = null; } log[map[o]] = G; delete log[o]; }); put['gh/edit:' + k + ':log'] = log;
+    }); if (P.rv && P.rv.length) p2 = (rv.src === 'gh' && rv.loaded ? Promise.resolve(rv.dec) : idbGet('gh/reviewDec')).then(function (D0) { D0 = D0 || {}; P.rv.forEach(function (x) { if (D0[x[0]] && D0[x[0]].t === x[1]) delete D0[x[0]]; }); return idbPut({ 'gh/reviewDec': D0 }); });
+    gh.pend = null; ed.undo = []; ed.imp = null; Object.keys(edShelf).forEach(function (k) { edShelf[k].undo = []; }); return p2.then(function () { return idbPut(put); });
+  });
+}
+function ghShort() {                                              // a new row that is not ready to be saved
+  var s = null; Object.keys(ED_LAYERS).forEach(function (k) { var G = ed.logs[k], nm = ED_LAYERS[k].name; Object.keys(G).forEach(function (o) { var R = G[o]; if (o < 0 && R._ROW && R._ROW.v === 'NEW' && !((R.SHAPE || R.LINE) && (R.SHAPE || R.LINE).v && R[nm] && R[nm].v)) s = s || [k, +o]; }); }); return s;
+}
+function ghSay(t) { $('editor').inert = true; gh.note = t; var e = $('edBusy'); if (e) e.textContent = t; toast(t); return ghWait(20); }
+function ghCommit(rvw, say, tries) {                               // rvw: null for the editor's changes, or {dec, pro} for decisions on candidates. Resolves once GitHub has it.
+  return say('Saving…').then(function () { return ghPull(say); }).then(function () { return ed.src === 'gh' && ed.schema ? ed.schema : idbGet('gh/edit:schema'); }).then(function (S) {
+    if (!rvw && gh.conf.length) throw ghErr('conf', ''); if (!gh.data || !S) throw ghErr('other', 'Your data is not on GitHub yet. Open Files to put it there.');
+    var meta = JSON.parse(JSON.stringify(gh.data.meta)), files = {}, P = { edits: [], map: {} }, what = [], full = {}, pts = [], touch = {}, X = { S: S, meta: meta, full: full, touch: touch, what: what }, out = [], p = Promise.resolve();
+    Object.keys(ED_LAYERS).forEach(function (k) {
+      var log = rvw ? {} : ed.logs[k]; if (!Object.keys(log).length) return;
+      p = p.then(function () { return idbGet('gh/full:' + k); }).then(function (F) { var R = ghApply(k, F, S.layers[k], log, meta.next[k] || 1), w = []; if (k === 'Breweries') out = ghSweep(F, R, S, log); Object.keys(log).forEach(function (o) { Object.keys(log[o]).forEach(function (f) { P.edits.push([k, o, f, log[o][f].t, log[o][f].v]); }); }); P.map[k] = R.map; meta.next[k] = R.next; full[k] = R.F; touch[k] = { r: R.ids, s: R.shp }; if (k === 'Geocaches_Found') pts = R.pts; if (R.n.added) w.push(R.n.added + ' added'); if (R.n.edited) w.push(R.n.edited + ' changed'); if (R.n.deleted) w.push(R.n.deleted + ' deleted'); if (k === 'Breweries' && out.length) w.push(out.length + ' moved to Excluded_Breweries'); if (w.length) what.push(ED_LAYERS[k].label + ': ' + w.join(', ')); });
+    });
+    p = p.then(function () { if (pts.length) return ghMany(['Geocache_Counties', 'Geocache_Counties_Canada'].filter(function (k) { return S.layers[k]; }), 1, function (k) { return (full[k] ? Promise.resolve(full[k]) : idbGet('gh/full:' + k)).then(function (F) { if (!F) return; F = Object.assign({}, F, { vals: F.vals.slice() }); var hit = ghFound(F, S.layers[k], pts); if (!hit.length) return; full[k] = F; touch[k] = touch[k] || { r: [], s: [] }; touch[k].r = touch[k].r.concat(hit); what.push(ED_LAYERS[k].label + ': ' + hit.length + ' now Found'); }); }); });
+    p = p.then(function () { return ghExcl(X, out); }); if (rvw) p = p.then(function () { return ghReview(X, rvw.dec, rvw.pro, P); });
+    return p.then(function () { if (rvw && !P.n) throw Object.assign(ghErr('left', ''), { left: P.left }); return ghMany(Object.keys(touch), 1, function (k) {
+      var only = {}; touch[k].r.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[0]] = 1; }); if (GH_SHAPES[S.layers[k].shape]) touch[k].s.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[1]] = 1; });
+      return ghFiles(k, full[k], S.layers[k], Object.keys(only)).then(function (m) { Object.assign(files, m); if (GH_VIEW[k]) files['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, full[k]))); });
+    }); }).then(function () {
+      files['meta.json'] = ghBytes(JSON.stringify(meta) + '\n'); return ghAsk('GET', '/git/commits/' + gh.data.commit);
+    }).then(function (c) { return ghPush(files, { sha: c.tree.sha, map: gh.data.tree }, c.sha, (what.join('; ') || 'No visible change') + '\n\nSaved on ' + (ghCfg().who || 'a computer'), say); })
+      .then(function (sha) { P.commit = sha; gh.pend = P; return idbPut({ 'gh/pend': P }).then(function () { return ghMove(sha); }); })
+      .then(function () { return ghDone(P).then(function () { return P; }); }, function (e) { if (e.kind !== 'moved' && e.kind !== 'empty') throw e; gh.pend = null; return idbPut({ 'gh/pend': null }).then(function () { if (tries >= 4) throw ghErr('other', 'Another device keeps saving at the same time. Try again in a minute.'); return ghCommit(rvw, say, tries + 1); }); });
+  });
+}
+function ghSave() {
+  edMoveEnd(); if (ed.busy) return; var short = ghShort(); if (short) { edGo(short[0]).then(function () { ed.tab = 'mod'; edRefresh(); edShow(ed.by[short[1]]); toast('Give this new ' + edL().one + (edL().geom === 'line' ? ' a trip name and a line' : ' a name and a location') + ' before saving'); }); return; }
+  ed.busy = true; edTop(); var n0 = edPending();
+  ghCommit(null, ghSay, 0).then(function () { return ghPull(ghSay).then(function () { gh.err = ''; ghEnd(); toast('Saved ' + pl(n0, 'change') + ' to GitHub'); }, function () { gh.err = 'Your changes were saved to GitHub, but this copy was not refreshed afterwards. Click Check for changes.'; ed.files = true; ghEnd(true); toast(gh.err); }); }).catch(ghFail);
+}
+function ghEnd(files) {                                           // redraw after GitHub work
+  ed.busy = false; gh.note = ''; $('editor').inert = false; var show = ed.files || files || (ed.src === 'gh' && gh.conf.length); if (!ed.open) return; var again = ed.again; ed.again = null; if (gh.moved && gh.moved[again]) again = gh.moved[again]; gh.moved = null;
+  return edReady().then(function () { if (ed.tab === 'mod' && !Object.keys(ed.log).length) ed.tab = 'all'; edRefresh(); if (show) edFiles(); else edShow(ed.by[again] || ed.cur || ed.view[0] || null, true); });
+}
+function ghFail(e) {
+  var m = e.kind === 'conf' ? '' : e.kind === 'off' ? e.message + (edPending() ? 'Your edits are kept in this browser. Save again when you are back online.' : 'The app is using its saved copy.') : (e && e.message) || 'Something went wrong';
+  if (!e.kind) m = 'Not saved: ' + m; gh.err = m; ed.files = true; ghEnd(true); toast(e.kind === 'conf' ? 'Another device changed the same things. Choose which to keep.' : m);
+}
+function ghCheckNow() { if (ed.busy) return; ed.busy = true; gh.err = ''; gh.list = null; ghSay('Checking GitHub…').then(function () { return ghPull(ghSay); }).then(function (n) { ghEnd(true); toast(gh.conf.length ? 'Another device changed the same things. Choose which to keep.' : n ? 'Your copy is up to date' : 'Nothing new on GitHub'); }).catch(ghFail); }
+function ghSeedAsk() {                                            // before replacing: how many saves were made on the GitHub copy since Pro was last put there
+  if (ed.busy) return; if (!ghHas()) { ghSeed(); return; } ed.busy = true; gh.err = '';
+  ghSay('Checking GitHub…').then(function () { return ghAsk('GET', '/commits?per_page=100&sha=' + encodeURIComponent(ghCfg().branch)); }).then(function (a) { var n = 0, m = 0; while (n < a.length && a[n].commit.message.indexOf('All layers from Pro') && a[n].commit.message !== 'Start') { if (a[n].commit.message.indexOf(GH_MADE)) m++; n++; } return ghHead().then(ghTree).then(function (t) { return t['meta.json'] ? ghGet(t['meta.json']) : null; }).then(function (b) { gh.sureSeed = { n: m, master: !!b && JSON.parse(ghStr(b)).master === 'github' }; ghEnd(true); }); }).catch(ghFail);
+}
+/* Put the layers loaded from Pro (with any edits made to them) into the repository, as a new version. */
+function ghSeed() {
+  if (ed.busy) return; var st = gpState(); if (ed.src === 'gh' || !st.all.length || st.short.length) { toast('Load every file from the Export_For_App.py folder first'); return; } edMoveEnd(); if (ghShort()) { toast('Finish or discard the new row that has no name or location first'); return; }
+  ed.busy = true; gh.err = ''; var c = ghCfg(), S = ed.schema, files = {}, meta = { format: 1, next: {} }, C, T = {};
+  ghSay('Preparing your data…').then(ghLoad).then(ghHead).then(function (h) { if (h) return h; return ghAsk('PUT', '/contents/README.md', { message: 'Start', content: ghB64(ghBytes('# Geocations data\n\nWritten by the Geocations app. Please do not edit these files by hand.\n')) }).then(ghHead); })
+    .then(function (h) { C = h; return ghTree(h); }).then(function (t) { T = t; return t['meta.json'] ? ghGet(t['meta.json']).then(function (b) { var o = JSON.parse(ghStr(b)); meta.next = o.next || {}; if (o.master) meta.master = o.master; }) : null; })
+    .then(function () { return ghMany(st.all, 1, function (k) { return ghSay('Preparing ' + k + '…').then(function () { return idbGet('full:' + k); }).then(function (F) { F = ghNorm(F, S.layers[k]); var R = ED_LAYERS[k] ? ghApply(k, F, S.layers[k], ed.logs[k] || {}, meta.next[k] || 1) : { F: F, next: F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, meta.next[k] || 1) }; meta.next[k] = R.next; return ghFiles(k, R.F, S.layers[k]).then(function (m) { Object.assign(files, m); if (GH_VIEW[k]) files['app/' + GH_VIEW[k] + '.json'] = ghBytes(JSON.stringify(ghView(k, R.F))); }); }); }); })
+    .then(function () {
+      files['schema.json'] = ghBytes(JSON.stringify(S, null, 1) + '\n'); files['meta.json'] = ghBytes(JSON.stringify(meta) + '\n'); Object.keys(T).forEach(function (p) { if ((GH_BIG.test(p) || /^app\//.test(p)) && !(p in files)) files[p] = null; });
+      return ghPush(files, { sha: C.tree.sha, map: T }, C.sha, 'All layers from Pro, exported ' + String(S.made || '').slice(0, 10) + '\n\nSaved on ' + (c.who || 'a computer'), ghSay);
+    }).then(ghMove).then(function () { gh.has = true; return idbPut({ 'gh/up': {} }); }).then(function () { return ghPullView().catch(function () {}); }).then(function () { ghEnd(true); toast('Your Pro data is on GitHub. Your other devices get it the next time the app opens there.'); }).catch(ghFail);
+}
+/* ---- GitHub as the master ---- */
+function ghMaster() { return !!(ghCfg() && gh.data && gh.data.meta && gh.data.meta.master === 'github'); }
+var GH_MADE = 'GitHub is now the master copy';
+function ghMasterAsk() {                                          // say what is and is not in this copy before switching
+  if (ed.busy) return; Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet('edit:' + k + ':log'); })).then(function (v) { var n = 0; v.forEach(function (G) { edEntries(G || {}).forEach(function (x) { if (!x[2].done) n++; }); }); gh.sureMaster = { n: n }; edFiles(); });
+}
+function ghMakeMaster() {
+  if (ed.busy) return; ed.busy = true; gh.err = ''; gh.sureMaster = null; var again = 0, go = function () {
+    return ghPull(ghSay).then(function () { return ghAsk('GET', '/git/commits/' + gh.data.commit); }).then(function (c) { var m = JSON.parse(JSON.stringify(gh.data.meta)); m.master = 'github'; return ghPush({ 'meta.json': ghBytes(JSON.stringify(m) + '\n') }, { sha: c.tree.sha, map: gh.data.tree }, c.sha, GH_MADE + '\n\nSaved on ' + (ghCfg().who || 'a computer'), ghSay); }).then(ghMove).catch(function (e) { if (e.kind === 'moved' && ++again < 4) return go(); throw e; });
+  };
+  ghSay('Saving…').then(go).then(function () { return ghPull(ghSay); }).then(function () { ed.files = true; ghEnd(true); toast('GitHub is the master now. Pro was not changed.'); }).catch(ghFail);
+}
+/* ---- moving rows between Breweries, Excluded_Breweries and New_Brewery_Candidates ----
+   X: {S: schema, meta, full: changed layers, touch: OBJECTIDs whose files change, what: words for the version list} */
+function ghGetL(X, k) { return X.full[k] ? Promise.resolve(X.full[k]) : idbGet('gh/full:' + k).then(function (F) { if (!F) throw ghErr('other', k + ' is not in the GitHub copy'); return X.full[k] = { cols: F.cols, oid: F.oid, ids: F.ids.slice(), vals: F.vals.slice(), geo: F.geo.slice() }; }); }
+function ghTouch(X, k, ids) { X.touch[k] = X.touch[k] || { r: [], s: [] }; X.touch[k].r = X.touch[k].r.concat(ids); }
+function ghRec(F, i) { var o = { _g: F.geo[i], _o: F.ids[i] }; F.cols.forEach(function (c, j) { o[c.toLowerCase()] = F.vals[i][j]; }); return o; }
+function ghNow() { var t = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return isoToday() + 'T' + z(t.getHours()) + ':' + z(t.getMinutes()) + ':' + z(t.getSeconds()); }     // local time, as Pro writes it
+function ghAdd(X, k, recs) {                                      // new rows from {field in small letters: value, _g: shape}
+  return ghGetL(X, k).then(function (F) {
+    var cs = ghCols(X.S.layers[k]), next = Math.max(X.meta.next[k] || 1, F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, 1)), ids = [], pt = X.S.layers[k].shape === 'Point';
+    recs.forEach(function (r) { ids.push(next); F.ids.push(next++); F.geo.push(pt ? r._g || null : null); F.vals.push(cs.map(function (f) { var v = r[f.name.toLowerCase()]; return ghTyped(f.type === 'String' && f.length && v != null ? String(v).slice(0, f.length) : v, f.type); })); }); X.meta.next[k] = next; ghTouch(X, k, ids); return ids;
+  });
+}
+function ghDrop(X, k, ids) { return ghGetL(X, k).then(function (F) { var no = {}, N = { cols: F.cols, oid: F.oid, ids: [], vals: [], geo: [] }; ids.forEach(function (id) { no[id] = 1; }); F.ids.forEach(function (id, i) { if (no[id]) return; N.ids.push(id); N.vals.push(F.vals[i]); N.geo.push(F.geo[i]); }); X.full[k] = N; ghTouch(X, k, ids); }); }
+function ghExcl(X, recs) {                                        // recs: {why, note, and the row's own values}
+  if (!recs.length) return Promise.resolve(); if (!X.S.layers.Excluded_Breweries) return Promise.reject(ghErr('other', 'Excluded_Breweries is not in the GitHub copy, so nothing was saved. Load a full export from Pro first.')); var now = ghNow();
+  return ghAdd(X, 'Excluded_Breweries', recs.map(function (r) { var g = gpRead(r._g); return { name: r.name, city: r.city, state: r.state, address: r.address, source: r.source, source_id: r.source_id, gmaps_link: r.gmaps_link, lon: g ? g.coordinates[0] : null, lat: g ? g.coordinates[1] : null, reason: r.why, excluded: now, notes: r.note || r.notes }; }));
+}
+function ghSweep(F0, R, S, log) {                                 // breweries leaving the list with this save: excluded by hand, or closed or duplicate and never visited
+  if (!S.layers.Excluded_Breweries) return []; var out = [], touched = {}; R.ids.forEach(function (id) { touched[id] = 1; });
+  F0.ids.forEach(function (id, i) { var G = log[id]; if (G && G._ROW && G._ROW.v === 'DELETE' && G._WHY && G._WHY.v) { var a = ghRec(F0, i); a.why = G._WHY.v; out.push(a); R.n.deleted--; } });
+  var N = { cols: R.F.cols, oid: R.F.oid, ids: [], vals: [], geo: [] };
+  R.F.ids.forEach(function (id, i) { if (touched[id]) { var a = ghRec(R.F, i), why = a.visited === 1 ? '' : a.dup_of != null ? 'Duplicate' : a.status === 1 ? 'Closed' : ''; if (why) { a.why = why; out.push(a); if (log[id]) R.n.edited--; else R.n.added--; return; } } N.ids.push(id); N.vals.push(R.F.vals[i]); N.geo.push(R.F.geo[i]); });
+  R.F = N; return out;
+}
+/* The decisions made in Review new breweries. The same rules as Apply_Candidate_Decisions.py followed by Review New Breweries. */
+var RV_COLS = { NAME: 'name', ADDRESS: 'address', CITY: 'city', STATE: 'state', BREWERY_TYPE: 'brewery_type', STATUS: 'status', GMAPS_LINK: 'gmaps_link', UT_LINK: 'ut_link' };
+function ghReview(X, dec, pro, P) {
+  var K = 'New_Brewery_Candidates', B = 'Breweries', left = [], add = [], out = [], gone = [], n = [0, 0, 0, 0]; P.rv = [];
+  return Promise.all([ghGetL(X, K), ghGetL(X, B)]).then(function (v) {
+    var C = v[0], F = v[1], at = {}, bi = {}, ids = {}, used = {}, cs = ghCols(X.S.layers[B]); cs.forEach(function (f, i) { at[f.name.toLowerCase()] = i; }); F.ids.forEach(function (id, i) { bi[id] = i; var s = F.vals[i][at.source_id]; if (s) ids[s] = id; });
+    C.ids.forEach(function (id, i) {
+      var c = ghRec(C, i), k = c.source_id || 'oid:' + id, d = dec[k], a = c.add_ !== undefined ? c.add_ : c.add; if (d && d.a == null) { P.rv.push([k, d.t]); if (a === 0 || a === 1) { C.vals[i] = C.vals[i].slice(); C.cols.forEach(function (f, q) { if (/^(add_?|reason)$/i.test(f)) C.vals[i][q] = null; }); ghTouch(X, K, [id]); n[3]++; } return; } if (!d && pro && (a === 0 || a === 1)) d = { a: a, r: c.reason, pro: 1 }; if (!d) return;
+      var no = function (t) { left.push((d.n || c.name) + (c.city ? ' (' + c.city + ')' : '') + ': ' + t); }, ok = function () { gone.push(id); if (!d.pro) P.rv.push([k, d.t]); };
+      if (d.a === 0) { c.why = d.r || 'Not interested'; if (!d.pro) c.note = d.no; out.push(c); n[1]++; ok(); return; }
+      if (d.a === 1) {
+        if (c.source_id && ids[c.source_id]) { no('already in Breweries as #' + ids[c.source_id] + '. Exclude it or update that row.'); return; }
+        delete c._o; c.visited = c.visited || 0; c.want = c.want || 0; if (c.status == null) c.status = 0;
+        if (!d.pro) { c.name = d.n || c.name; c.brewery_type = d.ty || c.brewery_type; c.want = d.w ? 1 : 0; c.ut_link = d.ut || c.ut_link; if (d.gm && !rvPasted(c.gmaps_link)) c.gmaps_link = d.gm; c.notes = d.no || null; }
+        if (c.brewery_type === 'not a brewery?') c.brewery_type = null; if (c.source_id) ids[c.source_id] = 'new'; add.push(c); n[0]++; ok(); return;
+      }
+      var j = bi[d.b]; if (j == null) { no('brewery #' + d.b + ' is no longer there'); return; } if (used[d.b]) { no('another candidate already updates #' + d.b); return; }
+      var b = ghRec(F, j), g = gpRead(b._g), cg = gpRead(c._g), spot = g ? g.coordinates : null, far = function (p, q) { return !p !== !q || (p && q && gdist({ lat: p[1], lng: p[0] }, { lat: q[1], lng: q[0] }) > 5); };
+      if ((b.name || '') !== (d.bn || '') || far(spot, d.bx == null ? null : [d.bx, d.by])) { no('#' + d.b + ' was renamed or moved since you decided. Look at it again.'); return; }
+      var w = F.vals[j].slice(), take = { NAME: d.n, ADDRESS: c.address, CITY: c.city, STATE: c.state, BREWERY_TYPE: d.ty, STATUS: c.status, GMAPS_LINK: d.gm || c.gmaps_link, UT_LINK: d.ut };
+      d.take.forEach(function (t) {
+        if (t === 'LOCATION') { if (cg && b.loc_from !== 'Breweries visited' && b.status !== 3) { F.geo[j] = c._g; if (at.loc_from != null) w[at.loc_from] = c.loc_from || 'Google'; } return; }
+        var x = take[t]; if (x == null || x === '' || (t === 'GMAPS_LINK' && rvPasted(b.gmaps_link)) || (t === 'STATUS' && b.status === 3)) return; w[at[RV_COLS[t]]] = x; if (t === 'STATUS' && at.status_date != null) w[at.status_date] = c.status_date;
+      });
+      F.vals[j] = w; used[d.b] = 1; ghTouch(X, B, [d.b]); c.why = 'Already in Breweries'; c.note = 'Used to update Breweries #' + d.b; out.push(c); n[2]++; ok();
+    });
+    P.left = left; if (!gone.length && !n[3]) return; var w = []; if (n[0]) w.push(n[0] + ' added'); if (n[2]) w.push(n[2] + ' used to update a brewery'); if (n[1]) w.push(n[1] + ' excluded'); if (n[3]) w.push(n[3] + ' back to undecided'); X.what.push('New breweries: ' + w.join(', ')); P.n = n;
+    return (gone.length ? ghDrop(X, K, gone) : Promise.resolve()).then(function () { return add.length ? ghAdd(X, B, add) : 0; }).then(function () { return ghExcl(X, out); });
+  });
+}
+/* ---- earlier versions ---- */
+function ghList() { if (ed.busy) return; ed.busy = true; gh.err = ''; ghSay('Reading the list of versions…').then(function () { return ghAsk('GET', '/commits?per_page=30&sha=' + encodeURIComponent(ghCfg().branch)); }).then(function (a) { gh.list = a.filter(function (x) { return x.commit.message !== 'Start'; }); gh.sure = null; ghEnd(true); }).catch(ghFail); }
+function ghBack(sha) {                                            // an old version becomes the newest one; nothing is removed from the history
+  if (ed.busy) return; if (edPending()) { toast('Save or undo your unsaved edits first'); return; } if (gh.sure !== sha) { gh.sure = sha; edFiles(); return; } ed.busy = true; gh.err = '';
+  ghSay('Going back…').then(function () { return ghPull(ghSay); }).then(function () { return ghAsk('GET', '/git/commits/' + sha); }).then(function (o) { return ghAsk('POST', '/git/trees', { base_tree: o.tree.sha, tree: [{ path: 'meta.json', mode: '100644', type: 'blob', sha: gh.data.tree['meta.json'] }] }).then(function (t) { return ghAsk('POST', '/git/commits', { message: 'Back to the version of ' + o.committer.date.slice(0, 16).replace('T', ' ') + ' UTC\n\nSaved on ' + (ghCfg().who || 'a computer'), tree: t.sha, parents: [gh.data.commit] }); }); })   // numbering and who is master stay as they are now, so no OBJECTID is used twice
+    .then(function (c) { return ghMove(c.sha); })
+    .then(function () { gh.list = null; gh.sure = null; return ghPull(ghSay); }).then(function () { ghEnd(true); toast('That version is current again'); }).catch(ghFail);
+}
+function ghBar() {                                               // always on screen: where a save goes
+  if (!ghCfg()) return ''; var g = ed.src === 'gh', m = ghMaster(), b = function (v, t) { return ' <button class="link" type="button" data-gh="' + (v === 'master' ? v : 'src') + '" data-v="' + v + '">' + t + '</button>'; };
+  return '<p class="ed-src' + (m ? (g ? ' main' : ' old') : g ? ' on' : '') + '">' + (m ? (g ? '<b>GitHub is the master.</b> Saving here updates it.' : '<b>Old exports from Pro.</b> Nothing saved here reaches the master.' + b('gh', 'Back to the master')) : g ? '<b>GitHub copy.</b> Edits saved here do not reach Pro.' + b('master', 'Make this the master') + ' ·' + b('pro', 'Work on the Pro exports') : '<b>Pro exports.</b> Edits save to a CSV for Apply_Data_Edits.py.' + b('gh', 'Open the GitHub copy')) + '</p>';
+}
+/* ---- connecting ---- */
+function ghConnect(repo, key, who) {                              // checks everything before the key is kept
+  repo = String(repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/+$/g, ''); key = String(key || '').trim(); var old = ghCfg(); if (!key && old) key = old.key;
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return Promise.reject(ghErr('other', 'Type the repository as owner/name, for example yourname/geocations-data'));
+  if (/^gh[pousr]_/.test(key)) return Promise.reject(ghErr('other', 'That is a classic key, which can open all your repositories. Make a fine-grained one, limited to this repository.'));
+  if (!/^github_pat_\w{20,}$/.test(key)) return Promise.reject(ghErr('other', 'A fine-grained key starts with github_pat_. Copy all of it.'));
+  store.set('gh', { repo: repo, key: key, who: String(who || '').trim().slice(0, 40), branch: 'main' });
+  return ghAsk('GET', '').then(function (r) {
+    if (!r.private) throw ghErr('other', 'That repository is public, so anyone could read your data. Make it private in its Settings first.');
+    var c = ghCfg(); c.repo = r.full_name; c.branch = r.default_branch || 'main'; store.set('gh', c); if (old && old.repo === c.repo) return; gh.data = gh.view = gh.pend = null; gh.has = false; gh.conf = []; gh.ready = null; var put = { 'gh/data': null, 'gh/view': null, 'gh/pend': null, 'gh/conf': [], 'gh/up': {}, 'gh/full:index': {}, 'gh/edit:schema': null }; Object.keys(ED_LAYERS).forEach(function (k) { put['gh/edit:' + k + ':log'] = {}; }); return idbPut(put);
+  }).then(function () { gh.err = ''; }, function (e) { store.set('gh', old); if (e.kind === 'key') e.message = 'GitHub did not accept that key. Check that all of it was copied and that it has not expired.'; throw e; });
+}
+function ghForm(re, phone) {
+  var c = ghCfg() || {}; return '<div class="form gh-form">' + (re ? '' : '<label for="ghRepo">Repository</label><input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="yourname/geocations-data" value="' + esc(c.repo || '') + '">' + (phone ? '' : '<label for="ghWho">Name of this device</label><input id="ghWho" type="text" maxlength="40" placeholder="Office computer" value="' + esc(c.who || '') + '">')) +
+    '<label for="ghKey">Key</label><input id="ghKey" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><div class="rv-line row" style="margin-top:8px"><button class="btn primary" type="button" data-gh="' + (re ? 'rekey' : 'connect') + '">' + (re ? 'Replace the key' : 'Connect') + '</button></div></div>';
+}
+function ghVal(r, f, v) { var k = ed.layer; ed.layer = r; var t = edText(f, v); ed.layer = k; return esc(t) || '<i>blank</i>'; }
+function ghHtml() {                                               // the GitHub part of the editor's Files card
+  var c = ghCfg(), h = '<div class="ed-loc" style="margin-top:10px"><b>GitHub</b>' + (gh.err ? '<p class="sm rv-no">' + esc(gh.err) + '</p>' : ''); if (!c) return h + '<p style="margin:6px 0">Keep your data in a private repository that this app reads and saves to.</p>' + ghForm() + '</div>';
+  if (gh.conf.length && ed.src !== 'gh') h += '<p class="sm rv-no">Some edits waiting on the GitHub copy clash with a newer version. Switch to it to choose which to keep.</p>'; else if (gh.conf.length) h += '<p class="rv-no" style="margin:6px 0">Another device changed ' + (gh.conf.length === 1 ? 'something' : 'things') + ' you also changed here. Choose which to keep, then save.</p><ul class="rv-near">' + gh.conf.map(function (x, i) { var e = ed.logs && ed.logs[x.k][x.o] && ed.logs[x.k][x.o][x.f], K = ED_LAYERS[x.k], lab = ed.layer; ed.layer = x.k; var F = edLabel(x.f); ed.layer = lab; return '<li><b>' + esc(x.nm || '#' + x.o) + '</b> (' + K.label + '): ' + (x.gone ? 'deleted there, changed here' : x.f === '_ROW' ? 'changed there, deleted here' : esc(F) + ' is ' + ghVal(x.k, x.f, x.now) + ' there and ' + (e ? ghVal(x.k, x.f, e.v) : '') + ' here') + '<br>' + (x.gone ? '' : '<button class="link" type="button" data-gh="mine" data-v="' + i + '">' + (x.f === '_ROW' ? 'Delete it' : 'Keep mine') + '</button> · ') + '<button class="link" type="button" data-gh="theirs" data-v="' + i + '">' + (x.gone ? 'Leave it deleted' : x.f === '_ROW' ? 'Keep it' : 'Keep theirs') + '</button></li>'; }).join('') + '</ul>';
+  h += '<p style="margin:6px 0">Connected to ' + esc(c.repo) + (ed.src === 'gh' && gh.data ? '. This copy is the version of ' + esc(ago(gh.data.at)) : '') + '.</p>';
+  var M = ghMaster(); if (gh.sureMaster && ed.src === 'gh' && !M) h += '<div class="ed-loc" style="background:var(--panel)"><b>Make GitHub the master?</b><p style="margin:6px 0">From then on, edit and review here only. Pro is not changed, but anything you change in Pro afterwards stays out of the master. This copy came from the Pro export of ' + esc(ago(ed.schema && ed.schema.made)) + '. If Pro has newer changes, first choose Update from Pro below.' + (gh.sureMaster.n ? ' <span class="rv-no">' + pl(gh.sureMaster.n, 'change') + ' you made under Pro exports ' + (gh.sureMaster.n === 1 ? 'is' : 'are') + ' not in this copy.</span>' : '') + '</p><div class="rv-line"><button class="btn primary" type="button" data-gh="master2">Yes, make GitHub the master</button><button class="btn" type="button" data-gh="masterno">Not now</button></div></div>';
+  if (M && ed.src === 'gh') h += '<p style="margin:6px 0"><b>This is the master.</b> Your data in Pro is now an old copy.</p>'; else if (!M) h += '<div class="rv-line"><span>Working on</span><span class="rv-tabs" role="group" aria-label="Working on"><button type="button" data-gh="src" data-v="gh" aria-pressed="' + (ed.src === 'gh') + '">GitHub copy</button><button type="button" data-gh="src" data-v="pro" aria-pressed="' + (ed.src !== 'gh') + '">Exports from Pro</button></span></div>';
+  if (ed.src === 'gh') h += '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="check">Check for changes</button><button class="btn" type="button" data-gh="list">Earlier versions</button>' + (M ? '' : '<button class="btn" type="button" data-gh="src" data-v="pro">Update from Pro…</button><button class="btn" type="button" data-gh="master">Make this the master…</button>') + '</div>';
+  else { var st = gpState(), ok = st.all.length && !st.short.length; h += (ok ? gpNone(st, 'copy') : '') + '<p class="sm">' + (ok ? (ghHas() ? 'Bring the GitHub copy up to date with' : 'Put') + ' the ' + st.all.length + ' layers loaded here' + (ghHas() ? '' : ' in the repository') + (ed.schema.made ? ', exported from Pro ' + esc(ago(ed.schema.made)) : '') + (edPending() ? ', including the ' + pl(edPending(), 'change') + ' not yet in Pro' : '') + '. For newer data, run Export_For_App.py and load its files first.' : 'To put your data in the repository, first load every file from the Export_For_App.py folder.') + '</p>' + (ok && gh.sureSeed ? '<p class="sm rv-no">This replaces everything in the GitHub copy. ' + (gh.sureSeed.master ? '<b>GitHub is your master, so this would undo your work there.</b> ' : '') + (gh.sureSeed.n ? pl(gh.sureSeed.n, 'save') + ' made there since the last time ' + (gh.sureSeed.n === 1 ? 'is' : 'are') + ' not in Pro and will be replaced.' : 'Nothing was saved there since the last time.') + ' The version there now stays under Earlier versions.</p>' + (gh.sureSeed.master ? '<label for="ghWord">To go ahead, type REPLACE</label><input id="ghWord" type="text" autocomplete="off" style="width:140px">' : '') : '') + (ok ? '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="seed">' + (gh.sureSeed ? 'Yes, replace the ' + (gh.sureSeed.master ? 'master' : 'GitHub copy') : M ? 'Replace the master with these…' : ghHas() ? 'Update GitHub from Pro' : 'Put my data on GitHub') + '</button></div>' : ''); }
+  if (gh.list && ed.src === 'gh') h += '<ul class="rv-near" style="margin-top:8px">' + gh.list.map(function (x, i) { var m = x.commit.message.split('\n\n'), on = gh.data && x.sha === gh.data.commit; return '<li>' + esc(ago(x.commit.committer.date)) + ': ' + esc(m[0]) + (m[1] ? ' <span class="sm">(' + esc(m[1].replace('Saved on ', '')) + ')</span>' : '') + (on ? ' <b>current</b>' : ' <button class="link" type="button" data-gh="back" data-v="' + x.sha + '">' + (gh.sure === x.sha ? 'Yes, make this version current' : 'Go back to this') + '</button>') + '</li>'; }).join('') + '</ul>';
+  if (M && ed.src === 'gh') h += '<details style="margin-top:8px"><summary>Bringing data in from Pro</summary><p class="sm">Only for going back to Pro and returning, for example after running a toolbox tool there on a restored backup. It replaces everything in the master. <button class="link" type="button" data-gh="src" data-v="pro">Open the Pro exports</button></p></details>';
+  return h + '<details' + (/key/i.test(gh.err || '') ? ' open' : '') + ' style="margin-top:8px"><summary>Key and connection</summary>' + ghForm(true) + '<p class="sm">The key is kept only in this browser. <button class="link" type="button" data-gh="off">Disconnect</button> removes it from here.</p></details></div>';
+}
+function ghSheet() {                                              // the same connection on a phone, in the Layers panel
+  var c = ghCfg(); return '<h3 class="sub">Map data from GitHub</h3>' + (c ? '<p class="note">Connected to ' + esc(c.repo) + '. ' + (gh.view ? 'Showing the version of ' + esc(ago(gh.view.at)) + '.' : 'Nothing loaded yet.') + (gh.err ? ' <b>' + esc(gh.err) + '</b>' : '') + '</p><div class="row"><button class="btn" type="button" data-gh="view">Check for changes</button><button class="btn" type="button" data-gh="off">Disconnect</button></div><details><summary>Replace the key</summary>' + ghForm(true) + '</details>' : '<p class="note">Reads your layers from your private repository each time the app opens, so you don\'t have to load a data file after every change.</p><details><summary>Connect</summary>' + ghForm(false, true) + '</details>');
+}
+function ghPick(i, mine) {                                        // settle one clash
+  var x = gh.conf[i]; if (!x) return; var G = ed.logs[x.k], R = G[x.o]; if (!mine) { if (x.gone) delete G[x.o]; else if (R) { delete R[x.f]; if (x.f === '_ROW') delete R._WHY; if (!Object.keys(R).length) delete G[x.o]; } }
+  gh.conf.splice(i, 1); var put = { 'gh/conf': gh.conf }; put['gh/edit:' + x.k + ':log'] = G; idbPut(put).catch(function () {}); edRefresh(); edFiles();
+}
+function edSource(src) {                                          // switch between the exports from Pro and the GitHub copy; each keeps its own edits
+  edMoveEnd(); if (ed.src !== src) { ed.src = src; store.set('edSrc', src); var k = ed.layer; Object.assign(ed, edFresh()); ed.layer = k; edShelf = {}; ed.logs0 = ed.logs = null; ed.log = {}; ed.schema = null; ed.whole = {}; ed.full = null; ed.imp = null; clearHi(); }
+  ed.files = false; gh.sureSeed = gh.sureMaster = null; if (src !== 'gh') return edGo(ed.layer).then(function () { edFiles(); });
+  ed.busy = true; $('editor').inert = true; return ghLoad().then(ckLoad).then(edLogs).then(function () { return ghSay('Checking GitHub…'); }).then(function () { return ghPull(ghSay); }).then(function () { gh.err = ''; }, function (e) { gh.err = e.kind === 'off' ? e.message + 'Using the copy saved here.' : e.message; toast(gh.err); }).then(function () { return ghEnd(!!gh.err); }).then(function () { if (!ed.open) return; if (!ed.rows.length) edFiles(); else if (!gh.err && !gh.conf.length) edZoom(); });
+}
+function ghStart() {                                              // at opening: look for newer map data in the background
+  if (IN_PREVIEW || !ghCfg()) return; var t0 = Date.now(); ghPullView().then(function (n) { gh.err = ''; if (!n) return; if (!ed.open && !rv.open && Date.now() - t0 < 8000 && !sheet.classList.contains('open') && $('itin').hidden) { store.set('flash', 'Your map data was updated'); location.reload(); } else toast('Newer map data is ready. It shows the next time you open the app.'); }).catch(function (e) { gh.err = e.kind === 'off' ? '' : e.message; if (gh.err) toast(gh.err); });
+}
+function ghWire() {
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-gh]'); if (!b) return; var a = b.getAttribute('data-gh'), v = b.getAttribute('data-v'), inEd = !!b.closest('#editor'), wrap = b.closest('.gh-form'), val = function (id) { var i = wrap && wrap.querySelector('#' + id); return i ? i.value : null; };
+    if (a === 'connect' || a === 'rekey') {
+      var c = ghCfg() || {}; b.disabled = true; ghConnect(a === 'rekey' ? c.repo : val('ghRepo'), val('ghKey'), a === 'rekey' ? c.who : val('ghWho')).then(function () {
+        if (!inEd) { toast('Connected. Getting your map data…'); return ghPullView().then(function (n) { if (n) { store.set('flash', 'Your map data was loaded'); location.reload(); } else showLayers(); }); }
+        toast('Connected'); return ghLoad().then(ghHead).then(function (h) { return h ? ghTree(h) : {}; }).then(function (t) { gh.has = !!t['schema.json']; return t['meta.json'] ? ghGet(t['meta.json']).then(function (b) { return JSON.parse(ghStr(b)).master === 'github'; }) : false; }).then(function (m) { if (gh.has && (m || !Object.keys(ed.whole).length)) return edSource('gh').then(function () { edFiles(); }); edFiles(); });
+      }).catch(function (e) { b.disabled = false; toast(e.message); });
+    } else if (a === 'off') { store.set('gh', null); gh.err = ''; toast('Disconnected. The key was removed from this browser.'); if (inEd) { if (ed.src === 'gh') edSource('pro'); else edFiles(); } else showLayers(); }
+    else if (a === 'view') { toast('Checking GitHub…'); ghPullView().then(function (n) { gh.err = ''; if (n) { store.set('flash', 'Your map data was updated'); location.reload(); } else toast('Nothing new on GitHub'); }).catch(function (e) { toast(e.message + (e.kind === 'off' ? 'The app is using its saved copy.' : '')); }); }
+    else if (a === 'src') { if (!ed.busy) edSource(v); } else if (a === 'check') ghCheckNow(); else if (a === 'list') ghList(); else if (a === 'back') ghBack(v);
+    else if (a === 'master') ghMasterAsk(); else if (a === 'master2') ghMakeMaster(); else if (a === 'masterno') { gh.sureMaster = null; edFiles(); }
+    else if (a === 'seed') { if (!gh.sureSeed) ghSeedAsk(); else if (gh.sureSeed.master && $('ghWord').value.trim() !== 'REPLACE') { toast('Type REPLACE in capitals to go ahead'); $('ghWord').focus(); } else { gh.sureSeed = null; ghSeed(); } }
+    else if (a === 'mine' || a === 'theirs') ghPick(+v, a === 'mine');
+  });
+}
+/* ---- checks by hand: a Manual_Checks CSV worked through on the GitHub copy ----
+   The list and what is finished stay in this browser. The edits themselves are ordinary edits, saved with the rest. */
+var ck = { rows: [], done: {}, loc: {}, by: {}, all: false, when: null };       // loc: where Google has each place, from the answers the tools saved
+function ckLoad() { return ck.loaded ? Promise.resolve() : idbGet('gh/checks').then(function (v) { if (v) { ck.rows = v.rows || []; ck.done = v.done || {}; ck.loc = v.loc || {}; ck.when = v.when; } ck.loaded = true; }); }
+function ckKeep() { return idbPut({ 'gh/checks': { rows: ck.rows, done: ck.done, loc: ck.loc, when: ck.when } }).catch(function () { toast('This browser is not keeping your place in the list'); }); }
+function ckIs(q) { var h = Object.keys(q[0] || {}).map(function (x) { return x.toLowerCase(); }); return h.indexOf('task') >= 0 && h.indexOf('objectid') >= 0; }
+function ckRead(q) {
+  var at = {}; Object.keys(q[0]).forEach(function (h) { at[h.toLowerCase().replace(/[_ ]+/g, ' ')] = h; }); var g = function (r, h) { return at[h] ? r[at[h]] || '' : ''; }, out = [];
+  q.forEach(function (r) { var o = +g(r, 'objectid'); if (!o) return; out.push({ o: o, nm: g(r, 'name'), c: g(r, 'city'), z: g(r, 'status'), task: g(r, 'task'), say: g(r, 'google says'), conf: g(r, 'confidence'), why: g(r, 'why'), dec: g(r, 'decision'), nn: g(r, 'new name'), d: g(r, 'done') && !/^(0|n|no|false)$/i.test(g(r, 'done')) ? 1 : 0 }); });
+  if (!out.length) throw new Error('none of its rows has an OBJECTID'); ck.rows = out; ck.done = {}; ck.when = new Date().toISOString(); ck.loaded = true; ck.fresh = true; return ckKeep();
+}
+function ckBuild() {                                              // match the list to the breweries on screen
+  ck.by = {}; ck.gone = 0; if (ed.layer !== 'Breweries' || ed.src !== 'gh') return;
+  ck.rows.forEach(function (x) {
+    var r = ed.by[x.o]; if (!r || (rvKey(r.p.Name) !== rvKey(x.nm) && rvKey(r.p.Name) !== rvKey(x.nn) && x.c && String(r.p.City || '').toLowerCase() !== x.c.toLowerCase())) { ck.gone++; return; }
+    var b = ck.by[x.o] = ck.by[x.o] || { l: [], auto: true }; b.l.push(x); if (!(x.d || (x.z !== '' && r.p.Status != null && +x.z !== r.p.Status))) b.auto = false;
+  });
+}
+function ckOpen(o) { var b = ck.by[o]; return !!b && !ck.done[o] && (ck.all || !b.auto); }
+function ckCount(auto) { return Object.keys(ck.by).filter(function (o) { return auto ? ck.by[o].auto && !ck.done[o] : ckOpen(o); }).length; }
+function ckPlace(s) {                                             // 'Name | address | Open | 2.5 km | link', as the annotated list gives it
+  var p = String(s || '').split(' | '), u = p[p.length - 1], id = /^https:\/\/maps\.google\.com\/\?cid=(\d+)/.exec(u); if (!id || p.length < 5) return null; p = [p.slice(0, -4).join(' | ')].concat(p.slice(-4));
+  var z = { open: 0, 'permanently closed': 1, 'temporarily closed': 2 }[p[2].toLowerCase()], km = parseFloat(p[3]), a = p[1].replace(/, (USA|Canada)$/, '').split(', '), m = /^([A-Z]{2})( |$)/.exec(a[a.length - 1] || '');
+  return { n: p[0], ad: p[1], z: z, km: isFinite(km) ? km : null, u: id[0], xy: ck.loc[id[1]] || null, id: id[1], c: m && a.length > 1 ? a[a.length - 2] : null, s: m ? m[1] : null };
+}
+function ckNear(r, G) { var f = function (s) { return String(s || '').toLowerCase().replace(/[^a-z]/g, ''); }; return !!G && G.z !== 1 && G.km > 25 && rvInside(rvKey(rvBrand(r.p.Name)), rvKey(G.n)) > 0 && !(ed.log[r.o] && ed.log[r.o].SHAPE) && !!G.c && f(G.c) === f(r.p.City) && G.s === r.p.State; }     // the same name and town, yet far from our point: the point is wrong, not the brewery
+function ckAnswers(t) {                                           // google_answers.jsonl, which the tools keep in %APPDATA%\\Geocations: only the places on the list are kept
+  var want = {}, n = 0; ck.rows.forEach(function (x) { var p = ckPlace(x.say); if (p) want[p.id] = 1; });
+  t.split('\n').forEach(function (l) { if (l.indexOf('cid=') < 0) return; var j; try { j = JSON.parse(l); } catch (e) { return; } ((j.v && j.v.places) || []).forEach(function (p) { var m = /[?&]cid=(\d+)/.exec(p.googleMapsUri || ''), q = p.location; if (!m || !want[m[1]] || !q) return; if (!ck.loc[m[1]]) n++; ck.loc[m[1]] = [q.longitude, q.latitude]; }); });
+  return ckKeep().then(function () { return n; });
+}
+function ckFind(ad) {                                             // the spot of a street address, from OpenRouteService with your key
+  if (!orsKey()) return Promise.resolve(null);
+  return fetch('https://api.openrouteservice.org/geocode/search?api_key=' + encodeURIComponent(orsKey()) + '&size=1&boundary.country=US,CA&text=' + encodeURIComponent(ad)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var f = j && j.features && j.features[0]; return f && /^(address|venue|street)$/.test(f.properties.layer) ? { x: +f.geometry.coordinates[0], y: +f.geometry.coordinates[1], street: f.properties.layer === 'street' } : null; }).catch(function () { return null; });
+}
+function ckMi(km) { var m = km * 0.621371; return (m < 100 ? m.toFixed(1) : Math.round(m).toLocaleString()) + ' mi'; }
+function ckWhy(id, act) { return '<select id="' + id + '" aria-label="Reason">' + RV_WHY.map(function (w) { return '<option>' + w + '</option>'; }).join('') + '</select><button class="btn" type="button" data-ed="' + act + '">Exclude</button>'; }
+function ckHtml(r) {
+  if (ed.tab !== 'chk' || !ck.by[r.o]) return ''; var b = ck.by[r.o], G = null, was = function (d) { return /^DUP_OF/i.test(d) ? 'duplicate of #' + d.split(':')[1] : { LOOK: '', ACCEPT: 'use Google\'s place', RESTORE: 'put it back', KEEP: 'leave as is', STATUS1: 'permanently closed', CHECK50: 'checked again in Pro' }[d.toUpperCase()] || (d.toUpperCase() === 'LOOK' ? '' : d); };
+  var h = '<div class="ed-loc ed-chk">' + b.l.map(function (x) {
+    var p = ckPlace(x.say); G = G || p; var s = was(x.dec.trim()); return '<p><b>' + esc(x.task) + '</b>' + (x.why && !ckNear(r, p) ? '. ' + esc(x.why) : '') + (s && !ckNear(r, p) ? '. Suggested: <b>' + esc(s) + '</b>' + (x.nn ? ', named ' + esc(x.nn) : '') : '') + '</p>' +
+      (p ? '<p>Google has <a id="edLM" href="' + esc(p.u) + '" target="_blank" rel="noopener">' + esc(p.n) + '</a>, ' + esc(p.ad) + (p.z != null ? ', ' + ['open', 'permanently closed', 'temporarily closed'][p.z] : '') + (p.km != null ? ', ' + ckMi(p.km) + ' from where our point was' : '') + '</p>' : x.say ? '<p>' + esc(x.say) + '</p>' : '');
+  }).join('');
+  var near = ckNear(r, G); if (near) h += '<p class="rv-no"><b>Google has it in the same town, so our point is probably in the wrong place.</b> Use Google\'s place instead of closing it.</p>';
+  if (ck.done[r.o]) return h + '<div class="rv-line"><b class="rv-yes" style="flex:1">Checked</b><button class="btn" type="button" data-ed="ckundone">Back on the list</button></div></div>';
+  if (ed.mv) return h + '</div>';
+  return h + '<div class="rv-line"><button class="btn' + (near ? '' : ' primary') + '" type="button" data-ed="ck" data-v="open">It\'s open<kbd>O</kbd></button><button class="btn" type="button" data-ed="ck" data-v="shut">Closed for good<kbd>C</kbd></button>' + (G ? '<button class="btn' + (near ? ' primary' : '') + '" type="button" data-ed="ck" data-v="use">Use Google\'s place<kbd>P</kbd></button>' : '') + '<button class="btn" type="button" data-ed="ck" data-v="done">Done, next<kbd>D</kbd></button></div>' +
+    '<div class="rv-line"><input type="text" id="ckDup" style="width:104px" placeholder="#OBJECTID" aria-label="Duplicate of"><button class="btn" type="button" data-ed="ck" data-v="dup">Duplicate of this</button><span class="sm">or</span>' + ckWhy('ckWhy', 'ckex') + '</div></div>';
+}
+function ckAct(what) {
+  var r = ed.cur; if (!r || !ck.by[r.o]) return; var l = [], b = ck.by[r.o], G = null, nn = '', t = edTitle(r); b.l.forEach(function (x) { G = G || ckPlace(x.say); nn = nn || x.nn; });
+  if (what === 'open') l = [[r, 'Status', 0]]; else if (what === 'shut') l = [[r, 'Status', 1]];
+  else if (what === 'dup') { var v; try { v = edParse(edF('DUP_OF'), $('ckDup').value, r); if (v == null) throw new Error('Type the OBJECTID of the row to keep'); if (ed.by[v].o < 0 || edGone(ed.by[v])) throw new Error('That row is not staying in Breweries'); } catch (e) { toast(e.message); $('ckDup').focus(); return; } l = [[r, 'DUP_OF', v]]; }
+  else if (what === 'use' && G) {
+    if (nn) l.push([r, 'Name', nn]); l.push([r, 'Address', G.ad]); if (G.c) l.push([r, 'City', G.c]); if (G.s) l.push([r, 'State', G.s]); if (G.z != null && edVal(r, 'Status') !== 3) l.push([r, 'Status', G.z]); if (!rvPasted(edVal(r, 'GMAPS_LINK'))) l.push([r, 'GMAPS_LINK', G.u]);
+    var keep = edVal(r, 'LOC_FROM') === 'Breweries visited' || edVal(r, 'VISITED') === 1 || edVal(r, '_LOC') === 'Google' || !!(ed.log[r.o] && ed.log[r.o].SHAPE), what2 = 'using Google\'s place for ' + t;
+    if (keep) { edDo(l, what2); edAfter(); toast('Filled in. The point was left where it is, because you visited, placed or already moved it.'); return; }
+    if (G.xy) { l.push([r, 'SHAPE', G.xy], [r, '_LOC', 'Google']); edDo(l, what2); edAfter(); edGoTo(r); toast('Filled in and moved to Google\'s spot. Check it, then click Done.'); return; }
+    edDo(l, what2); edAfter(); if (G.km != null && G.km < 0.15) { toast('Filled in. Check it, then click Done.'); return; }
+    ckFind(G.ad).then(function (f) {
+      if (ed.cur !== r || ed.mv || !ed.open) return; edMoveStart(); if (f) { edMoveAt(L.latLng(f.y, f.x)); map.setView([f.y, f.x], 16, { animate: false }); toast((f.street ? 'The pin is on that street. ' : 'The pin is at that address. ') + 'Drag it if needed, then click Keep this spot.'); return; }
+      toast('Google\'s spot is ' + (G.km == null ? 'somewhere else' : ckMi(G.km) + ' away') + '. In Google Maps, right-click the place, click its coordinates to copy them, and paste them here.');
+    }); return;
+  }
+  ckDone(r, l, what === 'done' ? 'checking ' + t : 'your answer for ' + t);
+}
+function ckDone(r, l, what) {
+  var at = ed.view.indexOf(r); if (!edDo(l, what)) ed.undo.push({ what: what, b: [] }); ed.undo[ed.undo.length - 1].ck = r.o; ck.done[r.o] = 1; ckKeep(); edMoveEnd(); edRefresh();
+  edShow(ed.view[Math.min(Math.max(at, 0), ed.view.length - 1)] || null); if (!ed.view.length && !ed.q && !ed.sql) toast('That was the last one. Save to GitHub when you are ready.');
+}
+/* ---- taking breweries out for good: they go to Excluded_Breweries, so no tool offers them again ---- */
+function exOk() { return ed.src === 'gh' && ed.layer === 'Breweries' && !!(ed.schema && ed.schema.layers.Excluded_Breweries); }
+function exSoon(r) { return exOk() && edVal(r, 'VISITED') !== 1 && (!edNil(edVal(r, 'DUP_OF')) || edVal(r, 'Status') === 1); }     // what the toolbox sweeps out
+function exList(rows, why) { var l = []; rows.forEach(function (r) { if (r.o > 0 && edVal(r, 'VISITED') !== 1) l.push([r, '_WHY', why], [r, '_ROW', 'DELETE']); }); return l; }
+function exOne(why, chk) {
+  var r = ed.cur; if (!r) return; var l = exList([r], why); if (!l.length) { toast(r.o < 0 ? 'Discard this new brewery instead' : 'You visited this one, so it stays in Breweries. Set its Status instead.'); return; }
+  if (chk) ckDone(r, l, 'excluding ' + edTitle(r)); else { edMoveEnd(); edDo(l, 'excluding ' + edTitle(r)); edAfter(); }
+}
+function exMany(why) { var rows = edBulkRows(), l = exList(rows, why), n = l.length / 2; if (!n) { toast('Breweries you visited stay in the list'); return; } edDo(l, 'excluding ' + pl(n, 'row')); ed.pick = {}; edRefresh(); edShow(ed.view.indexOf(ed.cur) >= 0 ? ed.cur : ed.view[0] || null, true); toast(pl(n, 'row') + ' to exclude' + (rows.length > n ? '; ' + (rows.length - n) + ' visited or new left alone' : '') + '. Z undoes it.'); }
 /* ---- files ---- */
 function edLogs() {                                               // changes to every layer, loaded once
-  if (!ed.logs0) ed.logs0 = Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet('edit:' + k + ':log'); }).concat([idbGet('edit:schema'), idbGet('full:index')])).then(function (v) { ed.whole = v.pop() || {}; ed.schema = v.pop() || null; ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k, i) { ed.logs[k] = v[i] || {}; }); }, function () { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k) { ed.logs[k] = {}; }); toast('This browser is blocking storage, so edits will not be kept.'); }).then(function () { ed.log = ed.logs[ed.layer]; });
+  if (!ed.logs0) ed.logs0 = Promise.all(Object.keys(ED_LAYERS).map(function (k) { return idbGet(edK('edit:' + k + ':log')); }).concat([idbGet(edK('edit:schema')), idbGet(edK('full:index'))])).then(function (v) { ed.whole = v.pop() || {}; ed.schema = v.pop() || null; ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k, i) { ed.logs[k] = v[i] || {}; }); }, function () { ed.logs = {}; Object.keys(ED_LAYERS).forEach(function (k) { ed.logs[k] = {}; }); toast('This browser is blocking storage, so edits will not be kept.'); }).then(function () { ed.log = ed.logs[ed.layer]; });
   return ed.logs0;
 }
 function edReady() {                                              // the layer on screen, as last loaded
   var k = ed.layer;
   return edLogs().then(function () {
-    if (ed.loaded) return; return Promise.all([idbGet('edit:' + k + ':rows'), idbGet('edit:' + k + ':when')]).then(function (v) { if (ed.layer !== k || ed.loaded) return; edRows(v[0] || []); ed.when = v[1] || null; ed.loaded = true; }, function () { ed.loaded = true; });
+    if (ed.loaded) return; return Promise.all(ed.src === 'gh' ? [ghRows(k), (ed.whole[k] || {}).when] : [idbGet('edit:' + k + ':rows'), idbGet('edit:' + k + ':when')]).then(function (v) { if (ed.layer !== k || ed.loaded) return; edRows(v[0] || []); ed.when = v[1] || null; ed.loaded = true; }, function () { ed.loaded = true; });
   });
 }
 function edRows(rows) {
   var slim = edL().slim; ed.rows = rows; ed.by = {}; rows.forEach(function (r) { ed.by[r.o] = r; if (slim) r.p = slim(r.p); });
   Object.keys(ed.log).forEach(function (o) { if (o < 0) { if (ed.log[o]._ROW) edBlank(+o); else delete ed.log[o]; } });      // new rows live only in the list of changes
+}
+function edTaps(q) {                                               // county_changes_*.csv from the phone: the latest tap on each county, put in as edits
+  var last = {}, was = ed.layer, n = 0, p = Promise.resolve(); q.forEach(function (r) { var k = r.LAYER, id = r.ID_FIELD + ':' + (r.ID_FIELD === 'GEOID' ? ('0000' + r.ID).slice(-5) : r.ID); if (!/^Geocache_Counties(_Canada)?$/.test(k) || !/^[012]$/.test(r.GEOCACHE)) return; last[k] = last[k] || {}; if (!last[k][id] || (r.EDITED || '') >= last[k][id].t) last[k][id] = { g: +r.GEOCACHE, t: r.EDITED || '' }; });
+  Object.keys(last).forEach(function (k) {
+    p = p.then(function () { return idbGet('gh/full:' + k); }).then(function (F) {
+      var ids = {}; F.ids.forEach(function (o, i) { var a = ghRec(F, i); if (a.geocache == null) return; if (k !== 'Geocache_Counties') ids['CDUID:' + a.cduid] = o; else { ids['GEOID:' + (a.geoid || (a.countyfp ? a.statefp + a.countyfp : ''))] = o; if (!a.countyfp) ids['NAME:' + a.name] = o; } });
+      edSwitch(k); return edReady().then(function () { var l = []; Object.keys(last[k]).forEach(function (id) { var r = ed.by[ids[id]]; if (r) l.push([r, 'GEOCACHE', last[k][id].g]); }); var m = edDo(l, 'county changes from the phone'); n += m; if (m) was = k; });
+    });
+  }); return p.then(function () { edSwitch(was); return n; });
 }
 function edBlank(o) {
   var r = { o: o, p: {}, x: null, y: null }, like = ed.rows[0] ? ed.rows[0].p : {}; Object.keys(like).forEach(function (f) { r.p[f] = null; });
@@ -5822,38 +6395,42 @@ function edTake(gj, k) {                                          // a fresh exp
   });
 }
 function edLoad(files) {                                          // one file at a time: the county and route files are large
-  if (!files.length) return; edMoveEnd(); var done = [], bad = [], p = edLogs(), csv = function (f) { return /\.csv$/i.test(f.name) ? 1 : 0; }; var rank = function (f) { return /schema.*\.json$/i.test(f.name) ? -1 : csv(f); }, kept = 0; files.sort(function (a, b) { return rank(a) - rank(b); });    // field types first; finds after the layer they update
+  if (!files.length) return; edMoveEnd(); var done = [], bad = [], p = edLogs(), csv = function (f) { return /\.jsonl$/i.test(f.name) ? 2 : /\.csv$/i.test(f.name) ? 1 : 0; }; var rank = function (f) { return /schema.*\.json$/i.test(f.name) ? -1 : csv(f); }, kept = 0; files.sort(function (a, b) { return rank(a) - rank(b); });    // field types first; finds after the layer they update
   var say = function (t) { var e = $('edBusy'); if (e) e.textContent = t; toast(t); return new Promise(function (r) { setTimeout(r, 40); }); };
   files.forEach(function (f) {
     p = p.then(function () { return say('Reading ' + f.name + '…'); }).then(function () { return f.text(); }).then(function (t) {
       if (csv(f)) {
-        var q = parseCSV(t); if (!q.length || !('code' in q[0]) || !('latitude' in q[0])) throw new Error('it is not an iCaching finds CSV (it needs code, latitude and longitude columns)');
+        if (csv(f) === 2) { if (!ck.rows.length) throw new Error('load your manual checks list first'); return ckAnswers(t).then(function (n) { done.push("Google's location for " + pl(n, 'place')); }); }
+        var q = parseCSV(t); if (q.length && 'ID_FIELD' in q[0] && 'GEOCACHE' in q[0]) { if (ed.src !== 'gh') throw new Error('county changes go to the GitHub copy here. Open that first, or use Import County Changes in Pro'); return edTaps(q).then(function (n) { done.push(pl(n, 'county change')); }); }
+        if (ckIs(q)) { if (ed.src !== 'gh') throw new Error('checks are worked through on the GitHub copy. Open that first'); return ckRead(q).then(function () { done.push('the checks'); }); } if (!q.length || !('code' in q[0]) || !('latitude' in q[0])) throw new Error('it is not an iCaching finds CSV (code, latitude and longitude columns), a manual checks list (Task and OBJECTID columns) or a county_changes file');
         return edFinds(q, f.name).then(function (s) { done.push(pl(s.add, 'new find')); });
       }
+      if (ed.src === 'gh') throw new Error('it is a layer file. Under GitHub, choose Exports from Pro first');
       var j, k; try { j = JSON.parse(t.replace(/^\ufeff/, '')); } catch (e) { throw new Error('it is not valid GeoJSON'); }
       if (j && j.geocations === 'schema') { ed.schema = j; kept++; return idbPut({ 'edit:schema': j }).then(function () { done.push('field types for ' + pl(Object.keys(j.layers).length, 'layer')); }); }
       var nm = edName(f.name), known = ed.schema && ed.schema.layers[nm]; if (!j || !Array.isArray(j.features)) throw new Error('it is not GeoJSON');
       if (known && !ED_LAYERS[nm]) return edWhole(j, nm).then(function () { kept++; done.push(nm + ' (' + j.features.length.toLocaleString() + ')'); });
-      k = edKind(j); if (k === 'Breweries' && /exclu|closed/i.test(nm)) throw new Error('it looks like ' + nm + ', not Breweries. Load it together with geocations_schema.json');
+      k = edKind(j) || (known && !j.features.length ? nm : null); if (k === 'Breweries' && /exclu|closed/i.test(nm)) throw new Error('it looks like ' + nm + ', not Breweries. Load it together with geocations_schema.json');
       if (known && k !== nm && j.features.length) throw new Error('its fields are not those of ' + ED_LAYERS[nm].label); if (!k) throw new Error('it is not an export of a layer this editor knows');
       if (k === 'Breweries') { rv.brews = rvFromGeo(j).rows; idbPut({ reviewBrews: rv.brews }).catch(function () {}); }
       return edWhole(j, k).then(function () { return edTake(j, k); }).then(function (n) { done.push(ED_LAYERS[k].label + ' (' + n.toLocaleString() + ')'); });
     }).catch(function (e) { bad.push(f.name + ' was not loaded: ' + ((e && e.message) || 'it could not be read')); });
   });
-  p.then(function () { ed.files = files.length > 1 || !!bad.length || !!kept || files.some(csv); return edReady(); }).then(function () { edRefresh(); if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length && ed.rows.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
+  p.then(function () { ed.files = files.length > 1 || !!bad.length || !!kept || files.some(csv); if (ck.fresh && !bad.length) { edSwitch('Breweries'); ed.tab = 'chk'; ed.sql = ''; ed.q = ''; ed.files = false; } return edReady(); }).then(function () { edRefresh(); if (ck.fresh) { ck.fresh = false; var cn = ckCount(); done = []; if (!ed.files) { edShow(ed.view[0] || null); toast(pl(cn, 'row') + ' to check' + (ckCount(true) ? '. ' + ckCount(true) + ' were already handled' : '') + (ck.gone ? '. ' + ck.gone + ' are no longer in Breweries' : '') + '.'); return; } } if (ed.files) edFiles(bad); else edShow(ed.view[0] || null, true); if (!bad.length && ed.rows.length) edZoom(); toast(done.length ? 'Loaded ' + done.join(', ') : bad[0]); });
 }
 function edFiles(bad) {
   var el = $('edCard'), ks = Object.keys(ED_LAYERS), n = 0; ks.forEach(function (k) { n += edEntries(ed.logs[k]).length; }); el.hidden = false; ed.files = true;
   var html = function (when) {
     el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Files</h3>' + (ed.rows.length ? '<button class="btn" type="button" data-ed="nofiles">Back to editing</button>' : '') + '</div>' + (bad || []).map(function (x) { return '<p class="sm rv-no">' + esc(x) + '</p>'; }).join('') + (ed.layer === 'Geocaches_Found' ? edImpHtml() : '') +
-      '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('')+ '</ul>' + gpHtml() +
-      '<p class="sm" style="margin-top:8px">In Pro, run Export_For_App.py, then load all the files in the folder it makes. Files from Features To JSON (Output to GeoJSON, Project to WGS_1984) work for editing too, but have no field types for a backup. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p><p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p><p class="sm" id="edBusy"></p>' +
-      '<div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">Load files</button>' + (n ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
+      '<ul class="rv-near">' + ks.map(function (k, i) { var m = edPending(k); return '<li><button class="link" type="button" data-ed="layer" data-v="' + k + '">' + ED_LAYERS[k].label + '</button>: ' + (when[i] ? 'loaded ' + esc(ago(when[i])) : 'not loaded') + (m ? ' · <b class="ed-mod">' + pl(m, 'change') + ' to save</b>' : '') + '</li>'; }).join('')+ '</ul>' + gpHtml() + ghHtml() + (ed.src === 'gh' ? '<p class="sm" style="margin-top:8px">' + (ghMaster() ? 'Everything you save here goes to the master on GitHub. A monthly Back up everything keeps a copy on your computer.' : 'You are working on the GitHub copy. Your layers in Pro are not changed by anything you save here.') + '</p>' :
+      '<p class="sm" style="margin-top:8px">In Pro, run Export_For_App.py, then load all the files in the folder it makes. Files from Features To JSON (Output to GeoJSON, Project to WGS_1984) work for editing too, but have no field types for a backup. Your edits stay in this browser and go back to Pro as one CSV for Apply_Data_Edits.py. After you apply them, load a fresh export of the layers you changed.</p>') + '<p class="sm"><b>New geocache finds:</b> load the iCaching finds CSV here too. It is matched on the GC code, so you can load your whole list every time.</p>' + (ed.src === 'gh' ? '<p class="sm"><b>County taps from a phone:</b> load its county_changes CSV here.</p><p class="sm"><b>Manual checks:</b> load your Manual_Checks CSV here. Breweries then has a To check tab. If you load google_answers.jsonl after it (type %APPDATA%\\Geocations in the file window), Use Google\'s place can also move the point. Your place in it stays in this browser.' + (ck.rows.length ? ' <button class="link" type="button" data-ed="cktab">Open the list</button>' : '') + '</p>' : '') + '<p class="sm" id="edBusy">' + esc(gh.note) + '</p>' +
+      '<div class="rv-line" style="margin-top:10px"><button class="btn' + (ed.rows.length ? '' : ' primary') + '" type="button" data-ed="pick">' + (ed.src === 'gh' ? 'Load a CSV' : 'Load files') + '</button>' + (n && ed.src !== 'gh' ? '<button class="btn" type="button" data-ed="saveall">Save all ' + pl(n, 'change') + ' again</button>' : '') + '</div>';
   };
-  Promise.all(ks.map(function (k) { return k === ed.layer ? ed.when : idbGet('edit:' + k + ':when'); })).then(function (w) { if (ed.files) html(w); }, function () { html([]); });
+  Promise.all(ks.map(function (k) { return ed.src === 'gh' ? (ed.whole[k] || {}).when : k === ed.layer ? ed.when : idbGet('edit:' + k + ':when'); })).then(function (w) { if (ed.files) html(w); }, function () { html([]); });
 }
 function edCsvVal(f, v) { return edNil(v) ? '' : f === 'SHAPE' ? v[0].toFixed(8) + ',' + v[1].toFixed(8) : f === 'LINE' ? v : edF(f) && edF(f).t === 'time' ? edTime(v) : edIsDate(f) ? edDay(v) : String(v); }
 function edSave(all) {
+  if (ed.src === 'gh') { ghSave(); return; }
   edMoveEnd();
   var q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, out = ['LAYER,OBJECTID,ROW_NAME,FIELD,WAS,SAVED_BEFORE,NEW,ALSO,EDITED'], es = [], here = ed.layer, short = null;
   Object.keys(ED_LAYERS).forEach(function (k) {
@@ -5889,7 +6466,14 @@ function edOpen() {
   ed.open = true; document.body.classList.add('rv-open'); $('editor').hidden = false; map.invalidateSize(); applyLayers();
   if (!$('edTop')) edLnWire();
   if (!$('edTop')) { $('editor').innerHTML = '<div class="rv-top" id="edTop"></div><div class="rv-row rv-hd" id="edHd"></div><div class="rv-body" id="edBody"></div><div class="rv-card" id="edCard" hidden></div>'; $('edBody').addEventListener('scroll', edBody); }
-  var k = store.get('edLayer', 'Breweries'); edLogs().then(function () { if (ED_LAYERS[k] && !ed.loaded) edSwitch(k); return edGo(ed.layer); });
+  var k = store.get('edLayer', 'Breweries'); edOne().then(function (ok) {
+    if (!ok) { edClose(); toast('The editor is already open in another tab. Use that one, or close it first.'); return; }
+    return ghLoad().catch(function () {}).then(function () { if (ghMaster() && ed.src !== 'gh') { ed.src = 'gh'; store.set('edSrc', 'gh'); ed.logs0 = ed.logs = null; Object.assign(ed, edFresh()); edShelf = {}; } return edLogs(); }).then(function () { if (ED_LAYERS[k] && !ed.loaded) edSwitch(k); return ed.src === 'gh' ? edSource('gh') : edGo(ed.layer); });
+  });
+}
+function edOne() {                                                // two tabs would save over each other's list of edits. The first one keeps the editor until it is closed.
+  if (ed.mine || !navigator.locks) return Promise.resolve(true);
+  return new Promise(function (res) { navigator.locks.request('geocations-editor', { signal: AbortSignal.timeout(1500) }, function () { ed.mine = true; res(true); return new Promise(function () {}); }).catch(function () { res(false); }); });
 }
 function edClose() { if (!ed.open) return; edMoveEnd(); ed.open = false; document.body.classList.remove('rv-open'); $('editor').hidden = true; clearHi(); edDots(); applyLayers(); map.invalidateSize(); }
 function edApplySql() { ed.sql = $('edSql').value; ed.pick = {}; $('edBody').scrollTop = 0; edRefresh(); if (ed.err) { $('edSql').focus(); return; } edShow(ed.view[0] || null, true); edZoom(); }
@@ -5899,6 +6483,7 @@ function edZoom() {
 }
 function edStep(n) { var i = ed.view.indexOf(ed.cur); if (ed.view.length) edShow(ed.view[Math.max(0, Math.min(ed.view.length - 1, i < 0 ? 0 : i + n))]); }
 function edWire() {
+  ghWire();
   var el = $('editor'), pick = $('edPick');
   $('btnEdit').addEventListener('click', function () { if (ed.open) edClose(); else edOpen(); });
   pick.addEventListener('change', function () { var f = [].slice.call(pick.files || []); pick.value = ''; edLoad(f); });
@@ -5920,6 +6505,7 @@ function edWire() {
     else if (act === 'files') { edMoveEnd(); edFiles(); }
     else if (act === 'nofiles') { ed.files = false; edCard(); }
     else if (act === 'pick') pick.click();
+    else if (act === 'cktab') edGo('Breweries').then(function () { ed.tab = 'chk'; edRefresh(); edShow(ed.view[0] || null); });
     else if (act === 'save') edSave(false);
     else if (act === 'saveall') edSave(true);
     else if (act === 'undo') { if (ed.imp && !ed.ln && ed.undo.length && ed.undo[ed.undo.length - 1].what.indexOf('the finds file') === 0) ed.imp = null; edUndo(); }
@@ -5940,8 +6526,14 @@ function edWire() {
     else if (act === 'lnmode') { ed.ln.mode = v; ed.ln.path = []; ed.ln.sel = null; edLnDraw(); edCard(); }
     else if (act === 'gcnew') { ed.files = false; ed.tab = 'mod'; ed.sql = ''; ed.q = ''; edRefresh(); edShow(ed.view[0] || null, true); edZoom(); }
     else if (act === 'gcgone') { ed.files = false; ed.tab = 'all'; ed.q = ''; $('edQ').value = ''; $('edSql').value = 'code IN (' + ed.imp.gone.map(function (x) { return "'" + x + "'"; }).join(', ') + ')'; edApplySql(); }
-    else if (act === 'back' && c && v === 'LINE') { var lb = c.o; (ed.log[lb].LINE.h.length ? (ed.full ? Promise.resolve(ed.full) : idbGet('edit:Routes:full')).then(function (m) { return edLnText(m[lb].map(function (a) { var P = []; for (var i = 0; i < a.length; i += 2) P.push([a[i + 1] / 1e7, a[i] / 1e7]); return P; })); }) : Promise.resolve(edRaw(c, 'LINE'))).then(function (s) { edDo([[c, 'LINE', s], [c, 'DISTANCE', edRaw(c, 'DISTANCE')]], 'putting back the line'); edAfter(); }); }
-    else if (act === 'back' && c) { edDo([[c, v, edRaw(c, v)]], 'putting back ' + edLabel(v)); edAfter(); }
+    else if (act === 'back' && c && v === 'LINE') { var lb = c.o; (ed.log[lb].LINE.h.length ? (ed.full ? Promise.resolve(ed.full) : idbGet(edK('edit:Routes:full'))).then(function (m) { return edLnText(m[lb].map(function (a) { var P = []; for (var i = 0; i < a.length; i += 2) P.push([a[i + 1] / 1e7, a[i] / 1e7]); return P; })); }) : Promise.resolve(edRaw(c, 'LINE'))).then(function (s) { edDo([[c, 'LINE', s], [c, 'DISTANCE', edRaw(c, 'DISTANCE')]], 'putting back the line'); edAfter(); }); }
+    else if (act === 'ck') ckAct(v);
+    else if (act === 'ckex') exOne($('ckWhy').value, true);
+    else if (act === 'ex') exOne($('exWhy').value);
+    else if (act === 'exm') exMany($('exWhys').value);
+    else if (act === 'ckundone' && c) { delete ck.done[c.o]; ckKeep(); edRefresh(); edCard(); }
+    else if (act === 'back' && c && v === '_ROW') { edDo([[c, '_WHY', null], [c, '_ROW', edRaw(c, '_ROW')]], 'keeping ' + edTitle(c)); edAfter(); }
+    else if (act === 'back' && c) { edDo([[c, v, edRaw(c, v)]].concat(v === 'SHAPE' ? [[c, '_LOC', null]] : []), 'putting back ' + edLabel(v)); edAfter(); }
     else if (act === 'tidy' && c) { edDo([[c, v, rvTidy(edVal(c, v))]], edLabel(v)); edAfter(); }
     else if (act === 'mv') edMoveStart();
     else if (act === 'mvno') { edMoveEnd(); edCard(); }
@@ -5959,6 +6551,8 @@ function edWire() {
     if (t.id === 'edPre') { if (t.value !== '') { $('edSql').value = edL().presets[+t.value][1]; edApplySql(); } return; }
     if (t.id === 'edLayer') { edGo(t.value); return; }
     if (t.id === 'edRoad') { if (t.checked && !orsKey()) { t.checked = false; toast('Following roads needs your OpenRouteService key in this copy. Add it under Drive times setup, at the bottom of the itinerary.'); } ed.ln.road = t.checked; store.set('edRoad', t.checked); return; }
+    if (t.id === 'ckAll') { ck.all = t.checked; $('edBody').scrollTop = 0; edRefresh(); edShow(ed.view[0] || null, true); return; }
+    if (/^(ckDup|ckWhy|exWhys?|ghWord)$/.test(t.id)) return;
     if (t.id === 'edX') { ed.extra = t.value; edBody(); return; }
     if (t.id === 'edLL') { edTyped(); return; }
     if (t.id === 'edBf') { ed.bulk = { f: t.value, how: 'set', v: '', a: '' }; edCard(); return; }
@@ -5977,7 +6571,7 @@ function edWire() {
   });
   window.addEventListener('resize', function () { if (ed.open) edBody(); });
   document.addEventListener('keydown', function (ev) {
-    if (!ed.open || !el.offsetWidth) return;
+    if (!ed.open || !el.offsetWidth || ed.busy) return;
     var t = ev.target, k = ev.key, typing = /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'checkbox');
     if (k === 'Escape' && ed.mv) { edMoveEnd(); edCard(); return; }
     if (typing) { if (k === 'Enter' && t.id === 'edSql') { ev.preventDefault(); edApplySql(); } else if (k === 'Enter' && t.closest('#edCard') && t.tagName === 'INPUT') { ev.preventDefault(); t.blur(); } return; }
@@ -5985,7 +6579,9 @@ function edWire() {
     if (ed.files || ed.mv) return;
     if (k.toLowerCase() === 'z' && !ev.altKey) { ev.preventDefault(); edUndo(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || Object.keys(ed.pick).length) return;
+    var cks = ed.tab === 'chk' && !ev.repeat && { o: 'open', c: 'shut', p: 'use', d: 'done' }[k.toLowerCase()], ckb = cks && $('edCard').querySelector('[data-ed=ck][data-v=' + cks + ']'); if (ckb) { ev.preventDefault(); ev.stopPropagation(); ckAct(cks); return; }
     var a = /^[a-z]$/i.test(k) && $('edL' + k.toUpperCase());
+    if (/^g$/i.test(k) && ed.tab === 'chk' && $('edLM')) a = $('edLM');
     if (k === 'ArrowDown') edStep(1); else if (k === 'ArrowUp') edStep(-1); else if (a && !ev.repeat) a.click(); else return;
     ev.preventDefault(); ev.stopPropagation();
   }, true);
@@ -6006,6 +6602,7 @@ function start2(data) {
   for (var k in edits) { var c = byId(k); if (c && edits[k].g === c.g) delete edits[k]; }
   setMode(mode); buildMap(); scInit(); if (location.hostname === 'localhost') window.__tpm = { map: map, D: D, scCompact: scCompact, scDraw: scDraw, evPlan: evPlan, evAutoPlan: evAutoPlan }; refreshChrome(); $('loading').hidden = true;
   var flash = store.get('flash', null); if (flash) { store.set('flash', null); toast(flash); }
+  ghStart();
   if (!IN_PREVIEW && !D.counties.length && !D.caches.length && !D.route.length && !D.hist.hfound.length) showWelcome();
 }
 function boot() {
