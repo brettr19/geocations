@@ -1018,6 +1018,12 @@ body.drag-stop, body.drag-stop * { -webkit-user-select: none !important; user-se
 .pg-l small { display: block; color: var(--muted); font-size: 12.5px; } .pg-l i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #8a5a1c; display: grid; place-items: center; }
 .pg-l i.y { background: #2f8527; border-color: #2f8527; } .pg-l i.y::after { content: '\2713'; color: #fff; font: 700 13px/1 var(--ui); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tripvis { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; } .tripvis input { width: 18px; height: 18px; margin: 0; }
+.al-f { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .al-f label:first-child { grid-column: 1 / -1; } .al-f select { width: 100%; }
+.al-k { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .al-k button { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 17px; background: none; color: var(--muted); font-size: 13px; opacity: .6; } .al-k button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); opacity: 1; font-weight: 600; } .al-k span { font-weight: 400; }
+.al-k i, .al-l i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.al-l { list-style: none; margin: 8px 0 0; padding: 0; } .al-l li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); } .al-n { flex: 1; min-width: 0; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--fg); text-align: left; } .al-n b { display: block; font-weight: 600; } .al-n small { display: block; color: var(--muted); font-size: 12.5px; } .al-in { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.bb-l { list-style: none; margin: 8px 0; padding: 0; max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; } .bb-l li + li { border-top: 1px solid var(--line); } .bb-l label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; cursor: pointer; } .bb-l small { display: block; color: var(--muted); } .bb-l input { margin: 3px 0 0; }
 .tots { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 12px; }
 .tots div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tots span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -1980,7 +1986,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Keep the app open until they are on GitHub.'); drawVisits(); pgAgain(); refreshChrome(); mkSoon(); }
-var APP_VERSION = '20.12';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.13';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['pg', 'np', 'sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hpg', 'hnp', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc', 'np', 'pg'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound', 'hnp', 'hpg'] };
@@ -2580,9 +2586,9 @@ function chooseHit(hits) {
 /* ---------- sheet ---------- */
 var sheet = null;
 var GRAB = '<div class="grab" data-grab="1" role="button" tabindex="0" aria-label="Drag down to see the map, up for the full window"><i></i></div>';
-function openSheet(html) { clearHi(); sheet._export = false; sheet._trips = false; sheet.innerHTML = GRAB + html; sheet.classList.remove('peek'); sheet.classList.add('open'); sheet.scrollTop = 0; }
+function openSheet(html) { clearHi(); alDraw(true); sheet._along = false; sheet._export = false; sheet._trips = false; sheet.innerHTML = GRAB + html; sheet.classList.remove('peek'); sheet.classList.add('open'); sheet.scrollTop = 0; }
 function sheetTop(html) { var g = sheet.querySelector('.grab'); if (g) g.insertAdjacentHTML('afterend', html); else sheet.insertAdjacentHTML('afterbegin', html); }
-function closeSheet() { sheet.classList.remove('open'); clearHi(); if (hereMark && toolLayer && !tool) { toolLayer.removeLayer(hereMark); hereMark = null; } }
+function closeSheet() { sheet.classList.remove('open'); clearHi(); al.run++; sheet._along = false; alDraw(true); if (hereMark && toolLayer && !tool) { toolLayer.removeLayer(hereMark); hereMark = null; } }
 /* ---- yellow highlight of what the open window is about (drawn just under the map's points and lines) ---- */
 var hiLayer = null, hiRend = null, HI = '#ffd400';
 function clearHi() { if (hiLayer) hiLayer.clearLayers(); }
@@ -2946,7 +2952,7 @@ function showLayers() {
     ['hparks', 'Parks, gardens and viewpoints', n(Hh.hparks), STOPS[4][1]]
   ].concat(pgItems('h')));
   else items = items.concat([
-    ['itin', 'Itinerary routes', D.itin.days.length + ' days · solid = drive times, dotted = estimate', '<span class="ln" style="background:var(--itin)"></span>'],
+    ['itin', 'Trip: ' + (D.itin.name || 'untitled'), D.itin.days.length + ' days · solid = drive times, dotted = estimate', '<span class="ln" style="background:var(--itin)"></span>'],
     ['caches', 'Planned geocaches', D.caches.length.toLocaleString() + ' · blue county, red special', '<span class="pt" style="background:var(--cache)"></span>'],
     ['labs', 'Lab stops', D.labs.length.toLocaleString() + ' stops', '<span class="tri"></span>'],
     ['sc', 'Tesla Superchargers', D.sc ? D.sc.filter(scOpen).length.toLocaleString() + ' open \u00b7 appear at state level \u00b7 faded = coming soon or temporarily closed' : (scMeta.busy ? 'Loading the list\u2026' : 'Turn on to load the list (needs a signal once a week)'), STOPS[10][1]],
@@ -3803,20 +3809,13 @@ function searchPlaces(q) {
   if (!orsKey()) { box.innerHTML = '<p class="note">Search uses your OpenRouteService key. Add it under Drive times setup below.</p>'; return; }
   box.innerHTML = '<p class="note">Searching…</p>';
   var c = map.getCenter();
-  var url = 'https://api.openrouteservice.org/geocode/search?api_key=' + encodeURIComponent(orsKey()) + '&text=' + encodeURIComponent(q) +
-    '&size=8&boundary.country=US,CA&focus.point.lat=' + c.lat.toFixed(4) + '&focus.point.lon=' + c.lng.toFixed(4);
-  fetch(url).then(function (r) {
-    if (r.status === 401 || r.status === 403) throw new Error('OpenRouteService did not accept the key.');
-    if (r.status === 429) throw new Error('Search limit reached for today. Drop a pin instead.');
-    if (!r.ok) throw new Error('Search failed (' + r.status + ').');
-    return r.json();
-  }).then(function (j) {
+  orsFind(q, { n: 8, home: true, at: c }).then(function (j) {
     lastResults = (j.features || []).map(function (f) {
       var p = f.properties || {}, g = f.geometry.coordinates;
       return { name: p.name || p.label, addr: p.label, x: +g[0].toFixed(5), y: +g[1].toFixed(5), stop: guessType(p.name, p.category) };
     });
     renderResults();
-  }).catch(function (e) { box.innerHTML = '<p class="note">' + esc(e && e.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the search. Check your connection, or drop a pin instead.') + '</p>'; });
+  }).catch(function (e) { box.innerHTML = '<p class="note">' + esc(e.status === undefined ? 'Search failed.' : orsWhy(e)) + ' You can also drop a pin.</p>'; });
 }
 function renderResults() {
   var box = $('plResults'); if (!box) return;
@@ -3858,16 +3857,15 @@ function tripSpan(I) {
 function cleanTrip(I) { var c = JSON.parse(JSON.stringify(I)); (c.days || []).forEach(function (d) { delete d._rt; }); return c; }
 /* the open trip goes to the list, another becomes the open one; both are written at once */
 function putTrips() { D.itin.curDay = curDay; tsSoon(); return idbPut(tsAll()).catch(function () { toast('The trips could not be saved on this device.'); }); }
-function openTrip(next, msg) {
+function openTrip(next, msg, quiet) {
   D.itin.curDay = curDay;
   if (tripHasContent(D.itin)) D.others.push(D.itin);
   D.itin = next; fixCacheStops(D.itin);
   if (!D.itin.days.length) { curDay = 0; addDay(); }
   curDay = Math.min(D.itin.curDay || 0, Math.max(0, D.itin.days.length - 1));
-  itinSel = null; putTrips(); closeSheet(); drawItin(); renderItin();
+  tripOn(!quiet); itinSel = null; putTrips(); closeSheet(); drawItin(); renderItin(); if (msg) toast(msg); if (quiet) return;     // choosing a trip shows it; deleting one does not bring up another
   var w = []; D.itin.days.forEach(function (d) { waypoints(d).forEach(function (p) { w.push([p.y, p.x]); }); });
   if (w.length) map.fitBounds(L.latLngBounds(w), { padding: [40, 40], maxZoom: 11 });
-  if (msg) toast(msg);
 }
 function switchTrip(id) {
   var i = D.others.findIndex(function (t) { return t.id === id; }); if (i < 0) return;
@@ -3885,7 +3883,7 @@ function deleteTrip(id) {
     var nm = D.itin.name || 'the trip';
     var next = D.others.length ? D.others.pop() : { id: newTripId(), name: '', days: [] };
     D.itin = { id: 'gone', days: [] };                     // nothing to keep
-    openTrip(next, 'Deleted ' + nm);
+    openTrip(next, 'Deleted ' + nm + (D.others.length || tripHasContent(next) ? '. Pick another under Trips to see it on the map.' : ''), true);
   } else {
     var i = D.others.findIndex(function (t) { return t.id === id; }); if (i < 0) return;
     var t = D.others.splice(i, 1)[0]; putTrips(); showTrips(); toast('Deleted ' + (t.name || 'the trip'));
@@ -3898,9 +3896,9 @@ function showTrips() {
       '<small>' + esc(tripSpan(t).text) + '</small></div>' +
       '<button class="x small" type="button" data-act="tripdel" data-id="' + esc(t.id) + '" aria-label="Delete ' + esc(t.name || 'this trip') + '" title="Delete">×</button></li>';
   };
-  var h = head('Trips', (D.others.length + 1) + ((D.others.length + 1) === 1 ? ' trip' : ' trips')) + '<ul class="trips">' + li(D.itin, true) + list.map(function (t) { return li(t, false); }).join('') + '</ul>' +
+  var h = head('Trips', (D.others.length + 1) + ((D.others.length + 1) === 1 ? ' trip' : ' trips')) + tripSwitch('trVis', 'list') + '<ul class="trips">' + li(D.itin, true) + list.map(function (t) { return li(t, false); }).join('') + '</ul>' +
     '<div class="row two"><button class="btn primary" type="button" data-act="tripnew">New trip</button><button class="btn" type="button" data-act="tripdup">Duplicate this trip</button></div>' +
-    '<p class="note">Tap a trip to open it. Planned caches and lab stops are shared by all trips. A duplicate keeps the days, stops and bookings, without expenses or found marks.</p>' + tsHtml();
+    '<p class="note">Tap a trip to open it and see it on the map. Untick the box above to see no trip at all. Planned caches and lab stops are shared by all trips. A duplicate keeps the days, stops and bookings, without expenses or found marks.</p>' + tsHtml();
   sheet._point = null; openSheet(h); sheet._trips = true; if (tsOn() && !ts.busy && Date.now() - ts.at > 5000) tsSoon(0);
 }
 function saveItin() {
@@ -3990,6 +3988,32 @@ function zoneSet(day) { var z = {}; waypoints(day).forEach(function (p) { var o 
 
 /* ---------- routing ---------- */
 function orsKey() { return store.get('orsKey', ''); }
+/* ================= OpenRouteService =================
+   Its old address, api.openrouteservice.org, was closed in November 2026. The same key works at the new one.
+   Address search moves again on March 31, 2027 (from "pelias" to "photon"), so photon is asked whenever pelias does not answer. */
+var ORS_API = 'https://api.heigit.org/openrouteservice/v2', ORS_FIND = 'https://api.heigit.org/pelias/v1/search', ORS_PHOTON = 'https://api.heigit.org/photon/v1/api', ORS_MOVE = '2027-03-31';
+function orsPhoton(j) {                                           // photon's answers in the form the app already reads
+  return { features: ((j && j.features) || []).map(function (f) {
+    var p = f.properties || {}, st = [p.housenumber, p.street].filter(Boolean).join(' '), named = p.name && p.name !== p.street, layer = p.type === 'house' ? (named ? 'venue' : 'address') : p.type === 'street' ? 'street' : p.type || 'other';
+    var town = p.type === 'city' ? '' : p.city || p.town || p.village || '', name = p.name || st, L = [name].concat([st, town, p.state].filter(function (x) { return x && x !== name; }));
+    return { geometry: f.geometry, properties: { name: name, label: L.join(', '), layer: layer, housenumber: p.housenumber, category: [p.osm_key, p.osm_value].filter(Boolean) } };
+  }) };
+}
+function orsFind(t, o) {                                          // o: {n: how many, home: US and Canada only, at: {lat, lng}}. Resolves to {features}; an error carries its status, 0 when nothing answered
+  var key = 'api_key=' + encodeURIComponent(orsKey()), ask = function (u, own) {     // photon takes the key only as a header, pelias in the address
+    var c = new AbortController(), timer = setTimeout(function () { c.abort(); }, 15000);
+    return fetch(u, { signal: c.signal, referrerPolicy: 'no-referrer', headers: own ? { 'Authorization': orsKey() } : {} }).then(function (r) { clearTimeout(timer); if (!r.ok) throw Object.assign(new Error('status'), { status: r.status }); return r.json(); }, function () { clearTimeout(timer); throw Object.assign(new Error('unreachable'), { status: 0 }); });
+  };
+  var pelias = function () { return ask(ORS_FIND + '?' + key + '&size=' + o.n + (o.home ? '&boundary.country=US,CA' : '') + (o.at ? '&focus.point.lon=' + o.at.lng.toFixed(3) + '&focus.point.lat=' + o.at.lat.toFixed(3) : '') + '&text=' + encodeURIComponent(t)); };
+  var photon = function () { return ask(ORS_PHOTON + '?limit=' + o.n + (o.home ? '&countrycode=US&countrycode=CA' : '') + (o.at ? '&lon=' + o.at.lng.toFixed(3) + '&lat=' + o.at.lat.toFixed(3) : '') + '&q=' + encodeURIComponent(t), true).then(orsPhoton); };
+  var gone = function (e) { return navigator.onLine !== false && (!e.status || e.status === 404 || e.status === 410 || e.status >= 500); };
+  if (isoToday() >= ORS_MOVE) return photon();
+  return pelias().catch(function (e) { if (!gone(e)) throw e; return photon().catch(function () { throw e; }); });
+}
+function orsWhy(e) {
+  return e.status === 401 || e.status === 403 ? 'OpenRouteService did not accept your key.' : e.status === 429 ? 'OpenRouteService has had enough searches for now. Try again in a few minutes.' :
+    e.status ? 'OpenRouteService did not answer (' + e.status + '). Try again.' : navigator.onLine === false ? 'No connection just now.' : 'OpenRouteService could not be reached. Try again.';
+}
 
 /* ---------- directions in Google Maps or Apple Maps ---------- */
 var NAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 2.3a1 1 0 0 0-1.1-.2l-18 8a1 1 0 0 0 .1 1.9l7.4 2 2 7.4a1 1 0 0 0 1.9.1l8-18a1 1 0 0 0-.3-1.2z"/></svg>';
@@ -4411,7 +4435,7 @@ function routeDay(day, force) {
   }
   var ask = function (grp) {
     var ctrl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
-    return fetch('https://api.openrouteservice.org/v2/directions/' + MODES[grp.mode].profile + '/geojson', {
+    return fetch(ORS_API + '/directions/' + MODES[grp.mode].profile + '/geojson', {
       method: 'POST', signal: ctrl ? ctrl.signal : undefined,
       headers: { 'Authorization': k, 'Content-Type': 'application/json', 'Accept': 'application/geo+json, application/json' },
       body: JSON.stringify({ coordinates: grp.pts.map(function (p) { return [p.x, p.y]; }), radiuses: grp.pts.map(function () { return 2000; }) })
@@ -4584,6 +4608,137 @@ function legNote(leg) {
   return nf.length + ' Not Found ' + (nf.length === 1 ? 'county' : 'counties') + ': ' + nf.map(shortName).join(', ') + (nc ? ' · ' + nc + ' planned caches' : ' · no planned caches');
 }
 
+/* ================= Trips on the map: shown only when wanted ================= */
+function tripOn(on) { show.itin = !!on; store.set('show', show); applyLayers(); }
+function tripSwitch(id, where) { return '<label class="tripvis"><input type="checkbox" id="' + id + '" data-tripvis="' + where + '"' + (show.itin ? ' checked' : '') + '> Show this trip on the map</label>'; }
+document.addEventListener('change', function (ev) {
+  if (!ev.target.getAttribute || !ev.target.getAttribute('data-tripvis')) return; tripOn(ev.target.checked);
+  document.querySelectorAll('[data-tripvis]').forEach(function (x) { x.checked = show.itin; }); toast(show.itin ? 'The trip shows on the map' : 'The trip is hidden. Nothing in it was changed.');
+});
+/* ================= What's along my route =================
+   Everything within a chosen distance of the open trip that is still to do: Want to Go breweries, national parks, pass gardens
+   and counties without a find. Works from what the app already holds, so it needs no lookups. */
+var AL_K = { brew: ['Want to Go breweries', '#7a4a12'], np: ['National parks', '#2f8527'], pg: ['Pass gardens', '#a03c78'], cty: ['Counties to find', '#d9534f'] };
+var al = { mi: store.get('alMi', 10), off: store.get('alOff', {}), day: 'all', res: [], g: null, run: 0 };
+function alWays(d) {                                              // a day as short straight pieces: {a, b: [lat, lon], leg, m: miles from the day's start}
+  var w = waypoints(d), out = [], real = !!(d.route && d.route.line && d.route.key === wkey(d)), m = 0;
+  var add = function (P, leg) { for (var i = 1; i < P.length; i++) { out.push({ a: P[i - 1], b: P[i], leg: leg, m: m }); m += haversineKm(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]) / 1.609344; } };
+  if (w.length === 1) out.push({ a: [w[0].y, w[0].x], b: [w[0].y, w[0].x], leg: 0, m: 0 });
+  else if (real) d.route.legs.forEach(function (l, i) { var P = d.route.line.slice(l.a, l.b + 1); if (P.length < 2) return; add(ghThin(P.map(function (c) { return [c[1], c[0]]; }), 100).map(function (c) { return [c[1], c[0]]; }), i); });
+  else w.slice(1).forEach(function (p, i) { add([[w[i].y, w[i].x], [p.y, p.x]], i); });
+  return { d: d, w: w, segs: out, est: w.length > 1 && (!real || d.route.src !== 'ors') };
+}
+function alIndex(ways) {                                          // the pieces in groups with their box, so most can be passed over
+  var G = []; ways.forEach(function (W, n) { for (var i = 0; i < W.segs.length; i += 24) { var S = W.segs.slice(i, i + 24), b = [90, 180, -90, -180]; S.forEach(function (s) { [s.a, s.b].forEach(function (c) { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); }); }); G.push({ n: n, S: S, b: b }); } }); return G;
+}
+function alNear(G, y, x, lim) {                                   // the nearest spot on the route within lim miles, or null
+  var kx = Math.cos(y * Math.PI / 180) * 69.17, ky = 69.05, best = null, d2 = lim * lim;
+  G.forEach(function (g) {
+    var ex = Math.max(g.b[1] - x, 0, x - g.b[3]) * kx, ey = Math.max(g.b[0] - y, 0, y - g.b[2]) * ky; if (ex * ex + ey * ey > d2) return;
+    g.S.forEach(function (s) {
+      var ax = (s.a[1] - x) * kx, ay = (s.a[0] - y) * ky, dx = (s.b[1] - s.a[1]) * kx, dy = (s.b[0] - s.a[0]) * ky, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0, px = ax + t * dx, py = ay + t * dy, d = px * px + py * py;
+      if (d <= d2 && (!best || d < best.d2 - 1e-9)) { d2 = d; best = { d2: d, d: Math.sqrt(d), n: g.n, leg: s.leg, at: s.m + t * Math.sqrt(l), q: [s.a[0] + t * (s.b[0] - s.a[0]), s.a[1] + t * (s.b[1] - s.a[1])] }; }
+    });
+  }); return best;
+}
+function alEdge(G, P, lim) {                                      // the same for an outline [[lat, lon], …], looking along its sides too
+  var best = null; for (var i = 0; i < P.length; i++) {
+    var a = P[i], b = P[i + 1] || a, n = Math.min(60, Math.ceil(Math.max(Math.abs(b[0] - a[0]) * 69, Math.abs(b[1] - a[1]) * 55) / 1.5)) || 1;
+    for (var k = 0; k < n; k++) { var y = a[0] + (b[0] - a[0]) * k / n, x = a[1] + (b[1] - a[1]) * k / n, r = alNear(G, y, x, best ? best.d : lim); if (r && (!best || r.d < best.d)) { best = r; best.p = [y, x]; } }
+  } return best;
+}
+function alSpots(ways, fn) {                                      // walk the whole route, a spot about every mile
+  ways.forEach(function (W, n) { W.segs.forEach(function (s) { var l = haversineKm(s.a[0], s.a[1], s.b[0], s.b[1]) / 1.609344, k = Math.floor(l) + 1; for (var i = 0; i < k; i++) fn(s.a[0] + (s.b[0] - s.a[0]) * i / k, s.a[1] + (s.b[1] - s.a[1]) * i / k, n, s.leg, s.m + l * i / k); if (s === W.segs[W.segs.length - 1]) fn(s.b[0], s.b[1], n, s.leg, s.m + l); }); });
+}
+function alFind(days, mi) {                                       // [{k, f, name, sub, d: miles off, n: day, leg, at: miles along, y, x}]
+  var ways = days.map(alWays), G = alIndex(ways), out = [], box = [90, 180, -90, -180], put = function (k, f, r, name, sub, y, x, more) { out.push(Object.assign({ k: k, f: f, name: name, sub: sub, d: r.d, n: r.n, leg: r.leg, at: r.at, y: y, x: x }, more)); };
+  G.forEach(function (g) { box = [Math.min(box[0], g.b[0]), Math.min(box[1], g.b[1]), Math.max(box[2], g.b[2]), Math.max(box[3], g.b[3])]; }); if (!G.length) return { ways: ways, list: out };
+  var py = mi / 69, px = mi / 69.17 / Math.max(0.2, Math.cos(Math.max(Math.abs(box[0]), Math.abs(box[2])) * Math.PI / 180)), near = function (s, w, n, e) { return n >= box[0] - py && s <= box[2] + py && e >= box[1] - px && w <= box[3] + px; }, r;
+  D.brewTop.forEach(function (f) { if (near(f.y, f.x, f.y, f.x) && (r = alNear(G, f.y, f.x, mi))) put('brew', f, r, f.name, [f.city, f.st].filter(Boolean).join(', ') + (f.rt ? ' \u00b7 ' + f.rt.toFixed(2) : '') + (f.tmp ? ' \u00b7 temporarily closed' : ''), f.y, f.x); });
+  D.pg.forEach(function (f) { if (!f.done && near(f.y, f.x, f.y, f.x) && (r = alNear(G, f.y, f.x, mi))) put('pg', f, r, f.name, f.city + ', ' + f.st + (f.near ? ' \u00b7 spot is approximate' : ''), f.y, f.x); });
+  var parks = D.np.filter(function (p) { return !p.done && near(p.b[0], p.b[1], p.b[2], p.b[3]); }), inP = {}, need = D.counties.map(function (c) { return { c: c, b: [unmy(c.b[3]), c.b[0] * 360 - 180, unmy(c.b[1]), c.b[2] * 360 - 180] }; }).filter(function (e) { return eff(e.c) !== 1 && near.apply(null, e.b); }), inC = {};
+  if (parks.length || need.length) alSpots(ways, function (y, x, n, leg, at) {
+    parks.forEach(function (p, i) { if (!inP[i] && pgIn(p, y, x)) inP[i] = { d: 0, n: n, leg: leg, at: at }; });
+    var X = mx(x), Y = my(y); need.forEach(function (e, i) { if (inCounty(e.c, X, Y)) { var h = inC[i] = inC[i] || []; if (!h.length || (h[0].n === n && h[0].leg === leg)) h.push({ d: 0, n: n, leg: leg, at: at, y: y, x: x }); } });
+  });
+  parks.forEach(function (p, i) { r = inP[i]; if (!r) p.polys.forEach(function (P) { var e = alEdge(G, P[0], r ? r.d : mi); if (e && (!r || e.d < r.d)) r = e; }); if (r) put('np', p, r, p.name + ' National Park', p.st, p.y, p.x); });
+  need.forEach(function (e, i) {
+    var c = e.c, h = inC[i], y, x, plan = cachesIn(c.id), best = null; r = h ? h[Math.floor(h.length / 2)] : null;
+    if (r) { y = r.y; x = r.x; }
+    else {
+      c.rings.forEach(function (R) { var P = []; for (var j = 0; j < R.a.length; j += 2) P.push([unmy(R.a[j + 1]), R.a[j] * 360 - 180]); var q = alEdge(G, P, r ? r.d : mi); if (q && (!r || q.d < r.d)) r = q; }); if (!r) return;
+      var ty = unmy(c.ly), tx = c.lx * 360 - 180; for (var s = 1; s <= 40; s++) { y = r.p[0] + (ty - r.p[0]) * s / 40; x = r.p[1] + (tx - r.p[1]) * s / 40; if (inCounty(c, mx(x), my(y)) && haversineKm(r.p[0], r.p[1], y, x) > 1.6) break; }     // just inside the line
+    }
+    plan.forEach(function (q) { var d = alNear(G, q.y, q.x, 60); if (d && (!best || d.d < best.d)) best = { d: d.d, f: q }; });
+    put('cty', best ? best.f : c, r, fullName(c), best ? 'planned cache: ' + (best.f.name || best.f.code) : 'no cache planned yet', best ? best.f.y : y, best ? best.f.x : x, { c: c, plan: !!best });
+  });
+  out.sort(function (a, b) { return a.n - b.n || a.at - b.at || a.d - b.d; }); return { ways: ways, list: out };
+}
+function alStop(e) {                                              // the stop of this trip that already covers it
+  var hit = null; D.itin.days.forEach(function (d) { waypoints(d).forEach(function (s) { if (hit) return; if (e.k === 'cty' ? isGeocacheStop(s) && inCounty(e.c, mx(s.x), my(s.y)) : goDist([s.x, s.y], [e.x, e.y]) < 60 && (s.stop === (e.k === 'brew' ? 1 : 4) || s.name === e.name)) hit = { d: d, s: s }; if (!hit && e.sid && s.id === e.sid) hit = { d: d, s: s }; }); }); return hit;
+}
+function alDays() { var n = D.itin.days.length; if (al.day !== 'all' && !D.itin.days.some(function (d) { return d.id === al.day; })) al.day = 'all'; return al.day === 'all' ? D.itin.days : D.itin.days.filter(function (d) { return d.id === al.day; }); }
+function showAlong(keep) {                                        // keep: only the list is worked out again
+  var top = keep ? sheet.scrollTop : 0, O = function (v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }, trips = [D.itin].concat(D.others), days = alDays();
+  if (!keep) { if (!show.itin) tripOn(true); if (window.innerWidth < 900 && !$('itin').hidden) closeItin(); }
+  sheet._point = null; openSheet(head('Planning', 'What\u2019s along my route') + '<div class="form al-f"><label>Trip<select id="alTrip">' + trips.map(function (t) { return O(t.id, t.name || 'Untitled trip', t === D.itin); }).join('') + '</select></label>' +
+    '<label>Day<select id="alDay">' + O('all', 'Whole trip', al.day === 'all') + D.itin.days.map(function (d, i) { return O(d.id, dayLabel(d, i), al.day === d.id); }).join('') + '</select></label><label>Within<select id="alMi">' + [2, 5, 10, 15, 25, 50].map(function (m) { return O(m, m + ' miles', m === al.mi); }).join('') + '</select></label></div>' +
+    '<div class="al-k" role="group" aria-label="Show">' + Object.keys(AL_K).map(function (k) { return '<button type="button" data-al="kind" data-v="' + k + '" aria-pressed="' + !al.off[k] + '"><i style="background:' + AL_K[k][1] + '"></i>' + AL_K[k][0] + '<span id="alN' + k + '"></span></button>'; }).join('') + '</div><div id="alOut"><p class="note">Looking\u2026</p></div>');
+  sheet._along = true; sheet.scrollTop = top; var run = ++al.run;
+  setTimeout(function () { if (run !== al.run) return; al.f = alFind(days, al.mi); al.days = days.map(function (d) { return d.id; }); alRows(); sheet.scrollTop = top; if (!keep) alRoads(days); }, 30);
+}
+function alRoads(days) {                                          // days that still have straight-line guesses get their real roads first
+  var L = days.filter(function (d) { return waypoints(d).length > 1 && !(d.route && d.route.src === 'ors' && d.route.key === wkey(d)); }); if (!L.length || !orsKey() || navigator.onLine === false || IN_PREVIEW) return; var run = al.run, p = Promise.resolve();
+  L.forEach(function (d) { p = p.then(function () { return run === al.run ? routeDay(d) : null; }); }); p.then(function () { if (run === al.run && sheet._along && sheet.classList.contains('open') && L.some(function (d) { return d.route && d.route.src === 'ors'; })) showAlong(true); });
+}
+function alRows() {
+  var F = al.f, many = al.days.length > 1, el = $('alOut'); if (!el) return; Object.keys(AL_K).forEach(function (k) { $('alN' + k).textContent = F.list.filter(function (e) { return e.k === k; }).length; });
+  var far = function (m) { return m < 0.15 ? 'on your route' : (m < 10 ? m.toFixed(1) : Math.round(m)) + ' mi off'; }, L = F.list.filter(function (e) { return !al.off[e.k]; }), h = '';
+  if (!F.ways.some(function (w) { return w.segs.length; })) h = '<p class="note">This trip has no places yet. Add a start and an end, or some stops, and come back.</p>';
+  else {
+    if (F.ways.some(function (w) { return w.est; })) h += '<p class="note"><span><b>Some of this route is a straight line, not the road</b>, so the list is rough.' + (orsKey() ? '' : ' Add your OpenRouteService key under Drive times setup.') + '</span></p>';
+    if (!L.length) h += '<p class="note">Nothing you still need is within ' + al.mi + ' miles. Try a longer distance.</p>';
+    F.ways.forEach(function (W, n) {
+      var R = L.filter(function (e) { return e.n === n; }); if (!R.length) return; if (many) h += '<h3 class="sub">' + esc(dayLabel(W.d, D.itin.days.indexOf(W.d))) + '</h3>';
+      h += '<ul class="al-l">' + R.map(function (e) { var i = F.list.indexOf(e), s = alStop(e); return '<li><i style="background:' + AL_K[e.k][1] + '" title="' + AL_K[e.k][0] + '"></i><button type="button" class="al-n" data-al="go" data-i="' + i + '"><b>' + esc(e.name) + '</b><small>' + esc((e.sub ? e.sub + ' \u00b7 ' : '') + 'mile ' + Math.round(e.at) + ' \u00b7 ' + far(e.d)) + '</small></button>' + (s ? '<span class="al-in">' + (e.sid ? '<button class="link" type="button" data-al="drop" data-i="' + i + '" aria-label="Take ' + esc(e.name) + ' out of the trip">Added \u00b7 Undo</button>' : 'In the trip') + '</span>' : '<button class="btn" type="button" data-al="add" data-i="' + i + '" aria-label="Add ' + esc(e.name) + '">Add</button>') + '</li>'; }).join('') + '</ul>';
+    });
+    h += '<p class="note">Miles off are in a straight line from the route' + (L.some(function (e) { return e.k === 'np'; }) ? ', to the edge of a park' : '') + '. Add puts the stop where it fits in the day.' + (L.some(function (e) { return e.k === 'cty' && !e.plan; }) ? ' A county with no cache planned gets a pin just inside it, to swap for a cache later.' : '') + '</p>';
+  }
+  el.innerHTML = h; alDraw();
+}
+function alDraw(off) {
+  if (!map || !visitCanvas) return; if (!al.g) al.g = L.layerGroup(); al.g.clearLayers(); if (off || !al.f) { map.removeLayer(al.g); return; }
+  al.f.list.forEach(function (e) {
+    if (al.off[e.k]) return; if (e.k === 'cty') { al.g.addLayer(L.polygon(e.c.rings.map(function (R) { var P = []; for (var j = 0; j < R.a.length; j += 2) P.push([unmy(R.a[j + 1]), R.a[j] * 360 - 180]); return P; }), { renderer: visitCanvas, color: AL_K.cty[1], weight: 2, fill: false, interactive: false })); return; }
+    al.g.addLayer(L.circleMarker([e.y, e.x], { renderer: visitCanvas, radius: 9, color: '#ffffff', weight: 2.5, fillColor: AL_K[e.k][1], fillOpacity: 1, interactive: false }));
+  }); if (!map.hasLayer(al.g)) al.g.addTo(map);
+}
+function alAdd(e) {
+  var W = al.f.ways[e.n], day = D.itin.days.filter(function (d) { return d.id === W.d.id; })[0]; if (!day) { showAlong(); return; }
+  var next = W.w[e.leg + 1], at = next ? day.stops.findIndex(function (s) { return s === next || (next.id && s.id === next.id); }) : -1; if (at < 0) at = day.stops.length;
+  while (at > 0) { var b = day.stops[at - 1], o = al.f.list.filter(function (x) { return x.sid && x.sid === b.id; })[0]; if (o && o.n === e.n && o.leg === e.leg && o.at > e.at) at--; else break; }      // among those just added on the same stretch, in driving order
+  curDay = D.itin.days.indexOf(day); if (e.k === 'cty' && e.plan) addToItin('caches', e.f); else if (e.k === 'cty') addToItin('pin', { name: e.name, x: +e.x.toFixed(5), y: +e.y.toFixed(5), stop: 6, notes: 'Find a geocache in this county' }); else addToItin(e.k, e.f);
+  var s = day.stops.pop(); while (day.stops.some(function (x) { return x.id === s.id; })) s.id++; day.stops.splice(at, 0, s); e.sid = s.id; saveItin(); drawItin(); renderItin(); alRows(); toast('Added ' + s.name + ' to ' + dayLabel(day, curDay));
+}
+function alDrop(e) {
+  D.itin.days.forEach(function (d, i) { var at = d.stops.findIndex(function (s) { return s.id === e.sid; }); if (at < 0) return; d.stops.splice(at, 1); curDay = i; scheduleRoute(d); }); e.sid = null; saveItin(); drawItin(); renderItin(); alRows(); toast('Taken out of the trip');
+}
+function alGo(e) {
+  var i = al.f.list.indexOf(e); if (e.k === 'cty') { showCounty(e.c); if (e.plan) showOnMap([[e.y, e.x]], 11); else showOnMap([[unmy(e.c.b[3]), e.c.b[0] * 360 - 180], [unmy(e.c.b[1]), e.c.b[2] * 360 - 180]], 11); }
+  else { showPoint(e.k, e.f); showOnMap([[e.y, e.x]], 13); }
+  sheetTop('<button class="link small" type="button" data-al="back">\u2039 Back to the list</button>'); alDraw();
+}
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('[data-al]'); if (!b) return; var a = b.getAttribute('data-al'), v = b.getAttribute('data-v'), e = b.hasAttribute('data-i') && al.f ? al.f.list[+b.getAttribute('data-i')] : null;
+  if (a === 'open') { al.day = D.itin.days.length > 1 && D.itin.days[curDay] ? D.itin.days[curDay].id : 'all'; showAlong(); }
+  else if (a === 'kind') { if (al.off[v]) delete al.off[v]; else al.off[v] = 1; store.set('alOff', al.off); b.setAttribute('aria-pressed', !al.off[v]); if (al.f) alRows(); }
+  else if (a === 'add' && e) alAdd(e); else if (a === 'drop' && e) alDrop(e); else if (a === 'go' && e) { al.at = sheet.scrollTop; alGo(e); }
+  else if (a === 'back') { var f = al.f, top = al.at || 0; showAlong(true); al.run++; al.f = f; alRows(); sheet.scrollTop = top; }
+});
+document.addEventListener('change', function (ev) {
+  var t = ev.target; if (t.id === 'alTrip') { al.day = 'all'; switchTrip(t.value); showAlong(); } else if (t.id === 'alDay') { al.day = t.value === 'all' ? 'all' : D.itin.days.filter(function (d) { return String(d.id) === t.value; })[0].id; showAlong(); } else if (t.id === 'alMi') { al.mi = +t.value; store.set('alMi', al.mi); showAlong(); }
+});
+
 /* ---------- itinerary on the map ---------- */
 function drawItin() {
   store.set('curDay', curDay); D.itin.curDay = curDay;
@@ -4629,11 +4784,11 @@ function addToItin(kind, f, where) {
   if (where === 'start') day.start = p;
   else if (where === 'end') day.end = p;
   else {
-    p.id = Date.now(); if (p.stop === 10) { p.stay = null; day.stops.push(p); saveItin(); drawItin(); scheduleRoute(day); toast('Added to ' + dayLabel(day, curDay) + ' \u00b7 charging time comes from the charge plan'); if (!$('itin').hidden) renderItin(); return; }
+    p.id = Date.now(); if (p.stop === 10) { p.stay = null; day.stops.push(p); if (!show.itin) tripOn(true); saveItin(); drawItin(); scheduleRoute(day); toast('Added to ' + dayLabel(day, curDay) + ' \u00b7 charging time comes from the charge plan'); if (!$('itin').hidden) renderItin(); return; }
     p.stay = STAY[kind === 'caches' ? 'cache' : kind === 'labs' ? 'lab' : p.stop] != null ? STAY[kind === 'caches' ? 'cache' : kind === 'labs' ? 'lab' : p.stop] : 30;
     p.notes = (kind === 'pois' || kind === 'pin' || kind === 'search') && f.notes ? f.notes : null; if (f.addr) p.addr = f.addr; day.stops.push(p);
   }
-  saveItin(); drawItin(); scheduleRoute(day);
+  if (!show.itin) tripOn(true); saveItin(); drawItin(); scheduleRoute(day);
   toast((where === 'start' ? 'Start of ' : where === 'end' ? 'End of ' : 'Added to ') + dayLabel(day, curDay));
   if (!$('itin').hidden) renderItin();
 }
@@ -4698,7 +4853,7 @@ function renderItin() {
   h += '<div class="itin-head"><input id="itinName" class="itin-name" type="text" placeholder="Trip name" value="' + esc(I.name || '') + '" aria-label="Trip name">' +
        '<button class="btn tripsbtn" type="button" data-it="trips" aria-label="Trips (' + (D.others.length + 1) + ')">Trips' + (D.others.length ? '<span class="tcount">' + (D.others.length + 1) + '</span>' : '') + '</button>' +
        '<button class="x" type="button" data-it="close" aria-label="Close itinerary">×</button></div>';
-  h += viewTabs();
+  h += tripSwitch('itVis', 'panel') + viewTabs();
   if (itinView === 'book' || itinView === 'cost') { el.innerHTML = GRAB + h + (itinView === 'book' ? renderBookings() : renderCosts()); return; }
   var SEARCH = '<div class="search"><input id="plSearch" type="search" placeholder="Search for a place to add" autocomplete="off" aria-label="Search for a place" value="' + esc(lastQuery) + '">' +
        '<button class="btn" type="button" data-it="search">Search</button>' +
@@ -4713,6 +4868,7 @@ function renderItin() {
     h += dayWxHtml(day);
     h += evDayHtml(day);
     h += dayCountiesHtml(day);
+    if (waypoints(day).length) h += '<div class="row tight"><button class="btn" type="button" data-al="open">What\u2019s along my route</button></div>';
     var today = new Date(), iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
     if (day.date === iso) {
       var now = today.getHours() * 60 + today.getMinutes(), nx = null, lastDone = -1, live = function (k) { var r = sc.stops[k]; return r && !r.note && !r.off; };
@@ -5896,7 +6052,7 @@ function edCols() { return [edL().name].concat(edL().cols, edL().bare ? [] : [ed
 function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + (edL().bare ? '' : ' minmax(0,1.2fr)'); }
 function edTop() {
   var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
-  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (dcOk() ? '<button class="btn" type="button" data-dc="open">Checks<span class="dc-n" id="dcN" hidden></span></button>' : '') + (trOk() ? '<button class="btn" type="button" data-tr="open">After a trip</button>' : '') + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
+  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (dcOk() ? '<button class="btn" type="button" data-dc="open">Checks<span class="dc-n" id="dcN" hidden></span></button>' : '') + (trOk() ? '<button class="btn" type="button" data-tr="open">After a trip</button>' : '') + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + (exOk() ? '<button class="btn" type="button" data-bb="open" title="Undo a closure or exclusion that is already saved">Bring back</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
     '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button>' + (Object.keys(ck.by).length ? '<button type="button" data-ed="tab" data-v="chk" aria-pressed="' + (ed.tab === 'chk') + '">To check ' + ckCount().toLocaleString() + '</button>' : '') + (dcCur() ? '<button type="button" data-ed="tab" data-v="dc" aria-pressed="' + (ed.tab === 'dc') + '">' + esc(dcCur().n) + ' ' + dcList(dc.on).length.toLocaleString() + '</button>' : '') + '</div>' +
     '<input type="search" id="edQ" placeholder="Search, or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '<span class="sm ed-n" id="edN" role="status"></span></div>' + (ed.tab === 'chk' && (ck.all || ckCount(true)) ? '<label class="sm" style="display:block;margin-top:6px"><input type="checkbox" id="ckAll"' + (ck.all ? ' checked' : '') + '> Also show the ' + ckCount(true).toLocaleString() + ' already handled in Pro or marked done</label>' : '') + '<p class="sm rv-no" id="edErr"></p>';
@@ -5980,12 +6136,13 @@ function edCount() {
   if (ed.tab === 'dc') dcFresh();                                             // rows stay listed after an edit, so say how many still fit
   var e = $('edN'); if (!e) return; if (!ed.rows.length || ed.err) { e.textContent = ''; return; }
   var n = ed.view.length, err = ed.err, left = ed.sql || ed.q.trim() || ed.tab !== 'all' ? ed.view.filter(edFit()).length : n; ed.err = err;
-  e.textContent = left < n ? left.toLocaleString() + ' left of ' + n.toLocaleString() : n.toLocaleString() + ' showing';
+  e.textContent = left < n ? left.toLocaleString() + ' left of ' + n.toLocaleString() : n.toLocaleString() + ' showing'; e.title = n < ed.rows.length && edL().geom === 'point' ? 'The rest are small gray dots on the map. Click one to open it.' : '';
 }
 function edCard() {
   if (dc.open && dcOk() && !ed.files) { dcCard(); return; }
   if (tr.open && trOk() && !ed.files) { trCard(); return; }
   if (go.open && goOk() && !ed.files) { goCard(); return; }
+  if (bb.open && bbOk() && !ed.files && !Object.keys(ed.pick).length) { bbCard(); return; }
   var el = $('edCard'), L = edL(), n = Object.keys(ed.pick).length, r = ed.cur;
   if (ed.files) { edFiles(); return; }
   if (n) { edBulkCard(el, n); return; }
@@ -5995,6 +6152,7 @@ function edCard() {
   var h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(edTitle(r)) + '</h3><p class="sm">' + (r.o < 0 ? (ed.src === 'gh' ? 'New, not saved yet' : 'New, not in Pro yet') : '#' + r.o) + (r.o > 0 && Object.keys(log).length ? ' · ' + pl(Object.keys(log).filter(function (f) { return !/^_(WHY|LOC)$/.test(f); }).length, 'change') + (Object.keys(log).every(function (f) { return log[f].done; }) ? ', saved for Pro' : '') : '') + '</p></div>' +
     Object.keys(L.links).map(function (k) { var u = edVal(r, L.links[k][1]); return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="edL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + L.links[k][0] + '<kbd>' + k + '</kbd></a>' : ''; }).join('') + '</div>';
   if (edGone(r)) { el.innerHTML = h + dcHtml(r) + '<div class="ed-loc"><div class="rv-line"><span style="flex:1"><b class="rv-no">Will be ' + (log._WHY ? 'moved to Excluded_Breweries: ' + esc(log._WHY.v) : 'deleted from ' + esc(ed.layer)) + '.</b></span><button class="btn" type="button" data-ed="back" data-v="_ROW">Keep it</button></div></div>'; return; }
+  if (L.geom === 'point' && r.o > 0 && ed.view.length && ed.view.indexOf(r) < 0) h += '<p class="sm">Not in the table, because the filter leaves it out. Edits here still count.</p>';
   h += ckHtml(r) + dcHtml(r);
   if (L.move) h += '<div class="ed-loc">' + (ed.mv ? '<b>Drag the pin, click the map, or type coordinates or a street address.</b><div class="rv-line" style="margin-top:6px"><input type="text" id="edLL" aria-label="Coordinates or a street address" style="flex:1" value="' + (ed.mv.ll ? ed.mv.ll.lat.toFixed(6) + ', ' + ed.mv.ll.lng.toFixed(6) : '') + '"><button class="btn primary" type="button" data-ed="mvok">Keep this spot</button><button class="btn" type="button" data-ed="mvno">Cancel</button></div>' + (edF('Address') && edHas('Address') ? '<div class="rv-line" style="margin-top:6px"><button class="btn" type="button" data-ed="mvad">Go to the address below</button></div>' : '') + '<p class="sm' + (ed.mv.say && ed.mv.say[1] ? ' rv-no' : '') + '" id="edAd" role="status">' + esc(ed.mv.say ? ed.mv.say[0] : '') + '</p>'
     : '<div class="rv-line"><span style="flex:1">' + (ll ? edText('SHAPE', ll) : 'No location') + (r.o > 0 ? was('SHAPE') : '') + '</span><button class="btn" type="button" data-ed="mv">' + (ll ? 'Move the point' : 'Place on the map') + '</button></div>') + '</div>';
@@ -6062,7 +6220,8 @@ function edDots() {
     var m = edShape(r); if (!m) return; var c = edGone(r) ? '#8a8a8a' : col(function (f) { return edVal(r, f); }), mod = !!ed.log[r.o], on = !!ed.pick[r.o];
     m.setStyle(L0.geom === 'area' ? { color: on || mod ? '#0b6bcb' : '#6b746e', weight: on ? 3 : mod ? 2 : 0.6, fillColor: c, fillOpacity: on ? 0.65 : 0.38 } : { color: c, weight: on ? 6 : 3, opacity: 0.9, dashArray: edGone(r) ? '4 6' : null }); ed.g.addLayer(m);
   });
-  else ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'), on = ed.pick[r.o]; if (ll) ed.g.addLayer(L.circleMarker([ll[1], ll[0]], { renderer: visitCanvas, radius: many ? 4 : 6, color: on || ed.log[r.o] ? '#0b6bcb' : '#ffffff', weight: on ? 4 : ed.log[r.o] ? 2.5 : 1, fillColor: edGone(r) ? '#ffffff' : col(function (f) { return edVal(r, f); }), fillOpacity: 1, interactive: false })); });
+  if (L0.geom === 'point') edRest().forEach(function (r) { var ll = edVal(r, 'SHAPE'); if (ll) ed.g.addLayer(L.circleMarker([ll[1], ll[0]], { renderer: visitCanvas, radius: 4, color: '#ffffff', weight: 1, fillColor: '#6f777e', fillOpacity: 0.9, interactive: false })); });
+  if (L0.geom === 'point') ed.view.forEach(function (r) { var ll = edVal(r, 'SHAPE'), on = ed.pick[r.o]; if (ll) ed.g.addLayer(L.circleMarker([ll[1], ll[0]], { renderer: visitCanvas, radius: many ? 4 : 6, color: on || ed.log[r.o] ? '#0b6bcb' : '#ffffff', weight: on ? 4 : ed.log[r.o] ? 2.5 : 1, fillColor: edGone(r) ? '#ffffff' : col(function (f) { return edVal(r, f); }), fillOpacity: 1, interactive: false })); });
   if (!map.hasLayer(ed.g)) ed.g.addTo(map);
 }
 function edHi() {
@@ -6077,7 +6236,7 @@ function edGoTo(r) {
 }
 function edRefresh() { edFilter(); edTop(); edHead(); edBody(); edDots(); }
 function edShow(r, still) {
-  edMoveEnd(); ed.cur = r || null; ed.files = false; tr.open = dc.open = false; if (dc.back && r && ed.view.indexOf(r) >= 0) dc.back = null; if (!go.run) go.open = false; edCard(); closeSheet();
+  edMoveEnd(); ed.cur = r || null; ed.files = false; bb.open = false; tr.open = dc.open = false; if (dc.back && r && ed.view.indexOf(r) >= 0) dc.back = null; if (!go.run) go.open = false; edCard(); closeSheet();
   var el = $('edBody'), i = ed.view.indexOf(r);
   if (i >= 0) { var t = i * RV_H; if (t < el.scrollTop) el.scrollTop = t; else if (t + RV_H > el.scrollTop + el.clientHeight) el.scrollTop = t + RV_H - el.clientHeight; }
   edBody(); edHi(); $('edCard').scrollTop = 0;
@@ -6097,15 +6256,13 @@ function adGo(t) {                                                // put the pin
   if (!t) { adSay('Type an address first.', true); return; } if (!/[a-z]{2}/i.test(t)) { adSay('That could not be read as coordinates or an address.', true); return; }
   if (!orsKey()) { adSay('Finding an address needs your OpenRouteService key on this computer. Add it under Drive times setup, at the bottom of the itinerary.', true); return; }
   var land = $('edfCountry') ? $('edfCountry').value.trim() : '', c = mv.ll, home = !land || /^(united states|usa?|canada)$/i.test(land); mv.busy = true; adSay('Looking for ' + t + '…');
-  fetch('https://api.openrouteservice.org/geocode/search?api_key=' + encodeURIComponent(orsKey()) + '&size=1' + (home ? '&boundary.country=US,CA' : '') + (c ? '&focus.point.lon=' + c.lng.toFixed(3) + '&focus.point.lat=' + c.lat.toFixed(3) : '') + '&text=' + encodeURIComponent(t)).then(function (q) {
-    if (q.status === 401 || q.status === 403) throw new Error('OpenRouteService did not accept your key.'); if (q.status === 429) throw new Error('OpenRouteService has had enough searches for now. Try again in a few minutes.'); if (!q.ok) throw new Error('OpenRouteService did not answer. Try again.'); return q.json();
-  }, function () { throw new Error(navigator.onLine === false ? 'No connection just now.' : 'OpenRouteService could not be reached. Try again.'); }).then(function (j) {
+  orsFind(t, { n: 1, home: home, at: c }).then(function (j) {
     if (ed.mv !== mv || ed.cur !== r) return; mv.busy = false; var f = j && j.features && j.features[0], p = f && f.properties, no = /^\s*(\d+)/.exec(t), at = f && f.geometry.coordinates;
     if (!f || !/^(address|venue|street)$/.test(p.layer)) { adSay('That address was not found' + (p && p.label ? ', only ' + p.label : '') + '. The pin has not moved.', true); return; }
     edMoveAt(L.latLng(+at[1], +at[0])); map.setView([+at[1], +at[0]], Math.max(map.getZoom(), p.layer === 'street' ? 16 : 18), { animate: false });
     var rough = p.layer === 'street' ? 'Only the street was found' : no && p.housenumber && String(p.housenumber) !== no[1] ? 'The nearest number found is ' + p.housenumber : '';
     adSay((rough ? rough + ': ' : 'Found ') + (p.label || t) + '. This can be off by a building or more, so check the imagery and drag the pin if needed.', !!rough);
-  }).catch(function (e) { if (ed.mv !== mv) return; mv.busy = false; adSay(e.message, true); });
+  }).catch(function (e) { if (ed.mv !== mv) return; mv.busy = false; adSay(e.status === undefined ? e.message : orsWhy(e), true); });
 }
 function edMoveStart() { var ll = edVal(ed.cur, 'SHAPE'); ed.mv = { ll: null, pin: null }; edCard(); edMoveAt(ll ? L.latLng(ll[1], ll[0]) : map.getCenter()); $('edCard').scrollTop = 0; }
 function edMoveEnd() { edLnKeep(); if (!ed.mv) return; if (ed.mv.pin) map.removeLayer(ed.mv.pin); ed.mv = null; }
@@ -6115,9 +6272,13 @@ function edMoveOk() {
 }
 function edDist(p, a, b) { var dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0; dx = a.x + t * dx - p.x; dy = a.y + t * dy - p.y; return dx * dx + dy * dy; }
 function edRing(R, y, x) { var c = false; for (var i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][0] > y) !== (R[j][0] > y) && x < (R[j][1] - R[i][1]) * (y - R[i][0]) / (R[j][0] - R[i][0]) + R[i][1]) c = !c; return c; }
-function edAt(ev) {                                               // the row under a click
+function edRest() {                                               // rows the filter leaves out of the table: small gray dots on the map
+  if (edL().geom !== 'point' || ed.view.length === ed.rows.length) return []; var on = {}; ed.view.forEach(function (r) { on[r.o] = 1; });
+  return ed.rows.filter(function (r) { return !on[r.o] && !edGone(r) && (r.o > 0 || edVal(r, '_ROW') === 'NEW'); });
+}
+function edAt(ev, rows) {                                         // the row under a click
   var best = null, c = ev.containerPoint, x = ev.latlng.lng, y = ev.latlng.lat, kind = edL().geom, bd = kind === 'line' ? 100 : 196, bb = map.getBounds().pad(0.05);
-  ed.view.forEach(function (r) {
+  (rows || ed.view).forEach(function (r) {
     var G = kind === 'point' ? null : edG(r), b = G && G.b, ll = kind === 'point' && edVal(r, 'SHAPE'), d = 1e9;
     if (ll) { if (!bb.contains([ll[1], ll[0]])) return; var p = map.latLngToContainerPoint([ll[1], ll[0]]); d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y); }
     else if (kind === 'area' && b) { if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return; var hit = false; G.a.forEach(function (P) { var n = false; P.forEach(function (R) { if (edRing(R, y, x)) n = !n; }); if (n) hit = true; }); if (hit) d = (b[2] - b[0]) * (b[3] - b[1]) / 1e6; }
@@ -6131,7 +6292,7 @@ function edAt(ev) {                                               // the row und
 function edTap(ev) {                                              // true when the editor used the click
   if (ed.ln) { edLnClick(ev); return true; }
   if (ed.mv) { edMoveAt(ev.latlng); return true; }
-  var r = edAt(ev), o = ev.originalEvent || {}; if (!r) return edL().geom !== 'point';
+  var r = edAt(ev), o = ev.originalEvent || {}; if (!r && !(o.ctrlKey || o.metaKey || o.shiftKey)) r = edAt(ev, edRest()); if (!r) return edL().geom !== 'point';
   if (o.ctrlKey || o.metaKey || o.shiftKey) { ed.files = false; if (ed.pick[r.o]) delete ed.pick[r.o]; else ed.pick[r.o] = 1; edHead(); edBody(); edDots(); edCard(); return true; }
   var had = Object.keys(ed.pick).length; ed.pick = {}; if (had) edDots(); edHead(); edShow(r, true); return true;
 }
@@ -6229,7 +6390,7 @@ function edLnOn(pt, max) {                                        // every place
 function edLnLeg(a, b) {                                          // the way from a to b: along roads when asked, else straight
   var n = ed.ln; if (!n.road) return Promise.resolve([a, b]);
   var ctrl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
-  return fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', { method: 'POST', signal: ctrl ? ctrl.signal : undefined, headers: { 'Authorization': orsKey(), 'Content-Type': 'application/json', 'Accept': 'application/geo+json, application/json' }, body: JSON.stringify({ coordinates: [[a[1], a[0]], [b[1], b[0]]], radiuses: [2000, 2000] }) })
+  return fetch(ORS_API + '/directions/driving-car/geojson', { method: 'POST', signal: ctrl ? ctrl.signal : undefined, headers: { 'Authorization': orsKey(), 'Content-Type': 'application/json', 'Accept': 'application/geo+json, application/json' }, body: JSON.stringify({ coordinates: [[a[1], a[0]], [b[1], b[0]]], radiuses: [2000, 2000] }) })
     .then(function (r) { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'OpenRouteService did not accept the key' : r.status === 429 ? 'OpenRouteService daily limit reached' : 'No road was found there'); return r.json(); })
     .then(function (j) { clearTimeout(timer); return j.features[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; }); })
     .catch(function (e) { clearTimeout(timer); toast((/OpenRoute|road/.test(e.message) ? e.message : 'Could not reach OpenRouteService') + '. Drew a straight line instead.'); return [a, b]; });
@@ -6721,7 +6882,7 @@ function ghCommit(rvw, say, tries) {                               // rvw: null 
       p = p.then(function () { return idbGet('gh/full:' + k); }).then(function (F) { if (S1) F = Object.assign({}, F, { cols: ghCols(S.layers[k]).map(function (f) { return f.name; }) }); var R = ghApply(k, F, S.layers[k], log, meta.next[k] || 1), w = []; if (k === 'Breweries') out = ghSweep(F, R, S, log); Object.keys(log).forEach(function (o) { Object.keys(log[o]).forEach(function (f) { P.edits.push([k, o, f, log[o][f].t, log[o][f].v]); }); }); P.map[k] = R.map; meta.next[k] = R.next; full[k] = R.F; touch[k] = { r: R.ids, s: R.shp }; if (k === 'Geocaches_Found') pts = R.pts; if (R.n.added) w.push(R.n.added + ' added'); if (R.n.edited) w.push(R.n.edited + ' changed'); if (R.n.deleted) w.push(R.n.deleted + ' deleted'); if (k === 'Breweries' && out.length) w.push(out.length + ' moved to Excluded_Breweries'); if (w.length) what.push(ED_LAYERS[k].label + ': ' + w.join(', ')); });
     });
     p = p.then(function () { if (pts.length) return ghMany(['Geocache_Counties', 'Geocache_Counties_Canada'].filter(function (k) { return S.layers[k]; }), 1, function (k) { return (full[k] ? Promise.resolve(full[k]) : idbGet('gh/full:' + k)).then(function (F) { if (!F) return; F = Object.assign({}, F, { vals: F.vals.slice() }); var hit = ghFound(F, S.layers[k], pts); if (!hit.length) return; full[k] = F; touch[k] = touch[k] || { r: [], s: [] }; touch[k].r = touch[k].r.concat(hit); what.push(ED_LAYERS[k].label + ': ' + hit.length + ' now Found'); }); }); });
-    p = p.then(function () { return ghExcl(X, out); }); if (rvw) p = p.then(function () { return rvw.tidy ? tyRun(X, P) : rvw.goog ? goAddCands(X, rvw.goog, P) : ghReview(X, rvw.dec, rvw.pro, P); });
+    p = p.then(function () { return ghExcl(X, out); }); if (rvw) p = p.then(function () { return rvw.back ? bbRun(X, rvw.back, P) : rvw.tidy ? tyRun(X, P) : rvw.goog ? goAddCands(X, rvw.goog, P) : ghReview(X, rvw.dec, rvw.pro, P); });
     return p.then(function () { if (rvw && !P.n) throw Object.assign(ghErr('left', ''), { left: P.left }); return ghMany(Object.keys(touch), 1, function (k) {
       var only = {}; touch[k].r.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[0]] = 1; }); if (GH_SHAPES[S.layers[k].shape]) touch[k].s.forEach(function (id) { only[ghPaths(k, S.layers[k], id)[1]] = 1; });
       return ghFiles(k, full[k], S.layers[k], Object.keys(only)).then(function (m) { Object.assign(files, m, ghViews(k, full[k])); });
@@ -6866,7 +7027,7 @@ function ghHtml() {                                               // the GitHub 
   h += '<p style="margin:6px 0">Connected to ' + esc(c.repo) + (ed.src === 'gh' && gh.data ? '. This copy is the version of ' + esc(ago(gh.data.at)) : '') + '.</p>';
   var M = ghMaster(); if (gh.sureMaster && ed.src === 'gh' && !M) h += '<div class="ed-loc" style="background:var(--panel)"><b>Make GitHub the master?</b><p style="margin:6px 0">From then on, edit and review here only. Pro is not changed, but anything you change in Pro afterwards stays out of the master. This copy came from the Pro export of ' + esc(ago(ed.schema && ed.schema.made)) + '. If Pro has newer changes, first choose Update from Pro below.' + (gh.sureMaster.n ? ' <span class="rv-no">' + pl(gh.sureMaster.n, 'change') + ' you made under Pro exports ' + (gh.sureMaster.n === 1 ? 'is' : 'are') + ' not in this copy.</span>' : '') + '</p><div class="rv-line"><button class="btn primary" type="button" data-gh="master2">Yes, make GitHub the master</button><button class="btn" type="button" data-gh="masterno">Not now</button></div></div>';
   if (M && ed.src === 'gh') h += '<p style="margin:6px 0"><b>This is the master.</b></p>'; else if (!M) h += '<div class="rv-line"><span>Working on</span><span class="rv-tabs" role="group" aria-label="Working on"><button type="button" data-gh="src" data-v="gh" aria-pressed="' + (ed.src === 'gh') + '">GitHub copy</button><button type="button" data-gh="src" data-v="pro" aria-pressed="' + (ed.src !== 'gh') + '">Exports from Pro</button></span></div>';
-  if (ed.src === 'gh') h += '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="check">Check for changes</button><button class="btn" type="button" data-gh="list">Earlier versions</button>' + (M ? '' : '<button class="btn" type="button" data-gh="src" data-v="pro">Update from Pro…</button><button class="btn" type="button" data-gh="master">Make this the master…</button>') + '</div>';
+  if (ed.src === 'gh') h += '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="check">Check for changes</button><button class="btn" type="button" data-gh="list">Earlier versions</button>' + (bbOk() ? '<button class="btn" type="button" data-bb="open">Bring back a brewery</button>' : '') + (M ? '' : '<button class="btn" type="button" data-gh="src" data-v="pro">Update from Pro…</button><button class="btn" type="button" data-gh="master">Make this the master…</button>') + '</div>';
   else { var st = gpState(), ok = st.all.length && !st.short.length; h += (ok ? gpNone(st, 'copy') : '') + '<p class="sm">' + (ok ? (ghHas() ? 'Bring the GitHub copy up to date with' : 'Put') + ' the ' + st.all.length + ' layers loaded here' + (ghHas() ? '' : ' in the repository') + (ed.schema.made ? ', exported from Pro ' + esc(ago(ed.schema.made)) : '') + (edPending() ? ', including the ' + pl(edPending(), 'change') + ' not yet in Pro' : '') + '. For newer data, run Export_For_App.py and load its files first.' : 'To put your data in the repository, first load every file from the Export_For_App.py folder.') + '</p>' + (ok && gh.sureSeed ? '<p class="sm rv-no">This replaces everything in the GitHub copy. ' + (gh.sureSeed.master ? '<b>GitHub is your master, so this would undo your work there.</b> ' : '') + (gh.sureSeed.n ? pl(gh.sureSeed.n, 'save') + ' made there since the last time ' + (gh.sureSeed.n === 1 ? 'is' : 'are') + ' not in Pro and will be replaced.' : 'Nothing was saved there since the last time.') + ' The version there now stays under Earlier versions.</p>' + (gh.sureSeed.master ? '<label for="ghWord">To go ahead, type REPLACE</label><input id="ghWord" type="text" autocomplete="off" style="width:140px">' : '') : '') + (ok ? '<div class="rv-line" style="margin-top:8px"><button class="btn" type="button" data-gh="seed">' + (gh.sureSeed ? 'Yes, replace the ' + (gh.sureSeed.master ? 'master' : 'GitHub copy') : M ? 'Replace the master with these…' : ghHas() ? 'Update GitHub from Pro' : 'Put my data on GitHub') + '</button></div>' : ''); }
   if (gh.list && ed.src === 'gh') h += '<ul class="rv-near" style="margin-top:8px">' + gh.list.map(function (x, i) { var m = x.commit.message.split('\n\n'), on = gh.data && x.sha === gh.cur; return '<li>' + esc(ago(x.commit.committer.date)) + ': ' + esc(m[0]) + (m[1] ? ' <span class="sm">(' + esc(m[1].replace('Saved on ', '')) + ')</span>' : '') + (on ? ' <b>current</b>' : ' <button class="link" type="button" data-gh="back" data-v="' + x.sha + '">' + (gh.sure === x.sha ? 'Yes, make this version current' : 'Go back to this') + '</button>') + '</li>'; }).join('') + '</ul>';
   return h + '<details' + (/key/i.test(gh.err || '') ? ' open' : '') + ' style="margin-top:8px"><summary>Key and connection</summary>' + ghForm(true) + '<p class="sm">The key is kept only in this browser. <button class="link" type="button" data-gh="off">Disconnect</button> removes it from here.</p></details></div>';
@@ -6939,7 +7100,7 @@ function ckAnswers(t) {                                           // google_answ
 }
 function ckFind(ad) {                                             // the spot of a street address, from OpenRouteService with your key
   if (!orsKey()) return Promise.resolve(null);
-  return fetch('https://api.openrouteservice.org/geocode/search?api_key=' + encodeURIComponent(orsKey()) + '&size=1&boundary.country=US,CA&text=' + encodeURIComponent(ad)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var f = j && j.features && j.features[0]; return f && /^(address|venue|street)$/.test(f.properties.layer) ? { x: +f.geometry.coordinates[0], y: +f.geometry.coordinates[1], street: f.properties.layer === 'street' } : null; }).catch(function () { return null; });
+  return orsFind(ad, { n: 1, home: true }).then(function (j) { var f = j && j.features && j.features[0]; return f && /^(address|venue|street)$/.test(f.properties.layer) ? { x: +f.geometry.coordinates[0], y: +f.geometry.coordinates[1], street: f.properties.layer === 'street' } : null; }).catch(function () { return null; });
 }
 function ckMi(km) { var m = km * 0.621371; return (m < 100 ? m.toFixed(1) : Math.round(m).toLocaleString()) + ' mi'; }
 function ckWhy(id, act) { return '<select id="' + id + '" aria-label="Reason">' + RV_WHY.map(function (w) { return '<option>' + w + '</option>'; }).join('') + '</select><button class="btn" type="button" data-ed="' + act + '">Exclude</button>'; }
@@ -7259,7 +7420,7 @@ function goSaveFind() {
 }
 /* ---- the panel ---- */
 function goOk() { return ed.src === 'gh' && ed.layer === 'Breweries' && ghMaster(); }
-function goOpen() { tr.open = false; go.open = true; ed.files = false; goDefaults(go.tab); go.plan = null; goCard(); if (go.run) return; goTidy().then(function (n) { go.kept = n; }).then(goLoadUse).then(function () { if (go.open && !go.run) { goCard(); if (goKeyG() && goReady() && go.tab !== 'find') goPlan(); } }); }
+function goOpen() { bb.open = tr.open = false; go.open = true; ed.files = false; goDefaults(go.tab); go.plan = null; goCard(); if (go.run) return; goTidy().then(function (n) { go.kept = n; }).then(goLoadUse).then(function () { if (go.open && !go.run) { goCard(); if (goKeyG() && goReady() && go.tab !== 'find') goPlan(); } }); }
 function goReady() { return !!go.use; }
 function goRead() {                                               // the settings as typed
   var S = go.set, num = function (id, lo, hi, d) { var e = $(id); if (!e) return d; var v = parseFloat(e.value); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }, on = function (id, d) { var e = $(id); return e ? e.checked : d; };
@@ -7496,7 +7657,7 @@ function trCard() {
   var s = el.scrollTop; el.innerHTML = h; el.scrollTop = s;
 }
 function trOpen() {                                               // with the places waiting from the phones
-  go.open = false; tr.open = true; ed.files = false; if (!tr.name && D.itin && D.itin.name) tr.name = D.itin.name; if (ed.busy) { trCard(); return; } ed.busy = true;
+  bb.open = go.open = false; tr.open = true; ed.files = false; if (!tr.name && D.itin && D.itin.name) tr.name = D.itin.name; if (ed.busy) { trCard(); return; } ed.busy = true;
   ghSay('Looking for places from your phones…').then(mkInbox).then(function (l) { tr.phone = tr.phone.filter(function (v) { return !v.box; }).concat(l.map(trVisit).filter(Boolean)); tr.box = l.length; }, function (e) { tr.bad = ['Places from your phones could not be read. ' + e.message]; }).then(function () { return tr.T || tr.phone.length || visits.length ? trWork() : null; }).catch(function (e) { tr.bad.push(e.message); }).then(function () { ed.busy = false; gh.note = ''; $('editor').inert = false; edRefresh(); trCard(); });
 }
 function trFiled() {                                              // after a save: which of the phones' places are dealt with
@@ -7790,6 +7951,76 @@ function tyGo() {
   ghCommit({ tidy: true }, ghSay, 0).then(function () { return ghPull(ghSay); }).then(function () { gh.tidy = null; ghEnd(true); toast('Cleaned up and saved to GitHub'); }).catch(function (e) { gh.tidy = null; ghFail(e.kind === 'left' ? ghErr('other', 'There was nothing left to clean up') : e); });
 }
 document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-ty]')) tyGo(); });
+/* ================= Bringing back breweries that were closed or excluded by mistake =================
+   Excluded_Breweries keeps only a few fields, so the full row is read from the version of the master just before it left.
+   Saves by itself, in one version, and leaves every other row and any unsaved edits alone. */
+var bb = { open: false, rows: [], q: '', pick: {}, as: '', note: [] };
+var BB_AS = { '': 'As it was before', 0: 'Open', 2: 'Temporarily closed', 3: 'Moved', 4: 'Not found on Google' };
+function bbOk() { return ed.src === 'gh' && !!(ed.schema && ed.schema.layers.Excluded_Breweries); }
+function bbTime(v) { var d = v == null ? null : new Date(v); return d && isFinite(d) ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()).getTime() : 0; }      // it is kept as local time
+function bbLoad() { return idbGet('gh/full:Excluded_Breweries').then(function (F) { bb.rows = F ? F.ids.map(function (id, i) { var a = ghRec(F, i); a.t = bbTime(a.excluded); return a; }).filter(function (a) { return a.reason !== 'Already in Breweries'; }).sort(function (a, b) { return b.t - a.t || b._o - a._o; }) : []; }); }
+function bbOpen() { if (ed.busy) return; edMoveEnd(); (ed.layer === 'Breweries' ? Promise.resolve() : edGo('Breweries')).then(bbLoad).then(function () { bb.pick = {}; bb.q = ''; bb.as = ''; bb.note = []; bb.open = true; ed.files = false; dc.open = tr.open = go.open = false; edCard(); $('edCard').scrollTop = 0; }); }
+function bbCard() {
+  var el = $('edCard'), n = Object.keys(bb.pick).length; el.hidden = false;
+  el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Bring back a brewery</h3><button class="btn" type="button" data-bb="close">Back to editing</button></div><p class="sm">Breweries that were closed, excluded or marked as duplicates, newest first. They come back with everything they had. This saves to GitHub right away and changes nothing else.' + (edPending() ? ' Your ' + pl(edPending(), 'unsaved change') + ' stay' + (edPending() === 1 ? 's' : '') + ' as ' + (edPending() === 1 ? 'it is' : 'they are') + '.' : '') + '</p>' +
+    bb.note.map(function (t) { return '<p class="sm rv-no">' + esc(t) + '</p>'; }).join('') +
+    '<div class="rv-line" style="margin-top:8px"><input type="search" id="bbQ" placeholder="Name, city or state" aria-label="Find an excluded brewery" style="flex:1" value="' + esc(bb.q) + '"></div><div id="bbOut"></div>' +
+    '<div class="rv-line bb-go"><label for="bbAs">Bring back as</label><select id="bbAs">' + ['', '0', '2', '3', '4'].map(function (k) { return '<option value="' + k + '"' + (bb.as === k ? ' selected' : '') + '>' + BB_AS[k] + '</option>'; }).join('') + '</select><button class="btn primary" type="button" data-bb="go" id="bbGo"' + (n ? '' : ' disabled') + '>Bring back' + (n ? ' ' + n : '') + '</button></div><p class="sm" id="edBusy">' + esc(gh.note) + '</p>';
+  bbRows();
+}
+function bbRows() {
+  var q = bb.q.trim().toLowerCase(), L = bb.rows.filter(function (a) { return bb.pick[a._o] || !q || [a.name, a.city, a.state, a.address].join(' ').toLowerCase().indexOf(q) >= 0; });
+  $('bbOut').innerHTML = (L.length ? '<ul class="bb-l">' + L.slice(0, 60).map(function (a) { return '<li><label><input type="checkbox" data-bbp="' + a._o + '"' + (bb.pick[a._o] ? ' checked' : '') + '><span><b>' + esc(a.name || '(no name)') + '</b> ' + esc([a.city, a.state].filter(Boolean).join(', ')) + '<small>' + esc([a.reason, a.t ? new Date(a.t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' \u00b7 ')) + '</small></span></label></li>'; }).join('') + '</ul>' + (L.length > 60 ? '<p class="sm">The newest 60 of ' + L.length.toLocaleString() + '. Type a name to find an older one.</p>' : '') : '<p class="sm" style="margin:10px 0">' + (bb.rows.length ? 'Nothing matches.' : 'Excluded_Breweries is empty.') + '</p>');
+}
+function bbSame(e, r) {                                           // is this earlier Breweries row the excluded one?
+  var g = r['@'], low = {}; Object.keys(r).forEach(function (k) { low[k.toLowerCase()] = r[k]; });
+  if (e.source_id && low.source_id) return e.source_id === low.source_id; if (e.gmaps_link && low.gmaps_link && e.gmaps_link === low.gmaps_link) return true;
+  var near = g && e.lon != null ? goDist(g, [e.lon, e.lat]) : null; return near != null ? near < 30 || (e.name === low.name && near < 5000) : e.name === low.name && (e.city || '') === (low.city || '');
+}
+function bbHistory(recs) {                                        // {excluded id: its last row in Breweries}. Looks only at saves that moved breweries out, nearest in time first
+  var min = Math.min.apply(null, recs.map(function (e) { return e.t || Date.now(); })) - 864e5, list = [], out = {}, seen = {}, trees = {};
+  var page = function (n) { return ghAsk('GET', '/commits?per_page=100&page=' + n + '&sha=' + encodeURIComponent(ghCfg().branch)).then(function (a) { a.forEach(function (c) { if (/moved to Excluded_Breweries/.test(c.commit.message) && c.parents[0]) list.push(c); }); if (a.length === 100 && n < 12 && new Date(a[99].commit.committer.date) > min) return page(n + 1); }); };
+  var tree = function (sha) { return trees[sha] = trees[sha] || ghAsk('GET', '/git/commits/' + sha).then(ghTree); };
+  var left = function (c) { return seen[c.sha] = seen[c.sha] || Promise.all([tree(c.parents[0].sha), tree(c.sha)]).then(function (T) { var ps = ghDiff(T[0], T[1], /^layers\/Breweries\//); return Promise.all([ghFetch(ps, T[0]), ghFetch(ps, T[1])]).then(function (F) { var now = {}, gone = []; ps.forEach(function (p) { if (F[1][p]) JSON.parse(ghStr(F[1][p])).forEach(function (r) { now[r['#']] = 1; }); }); ps.forEach(function (p) { if (F[0][p]) JSON.parse(ghStr(F[0][p])).forEach(function (r) { if (!now[r['#']]) gone.push(r); }); }); return gone; }); }); };
+  return page(1).then(function () { return ghMany(recs, 1, function (e) {
+    var near = list.map(function (c) { return [Math.abs(new Date(c.commit.committer.date) - e.t), c]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 10), i = 0;
+    var next = function () { if (i >= near.length) return null; return left(near[i++][1]).then(function (G) { var r = G.filter(function (x) { return bbSame(e, x); }); if (r.length > 1) r = r.filter(function (x) { return x.Name === e.name; }).concat(r); if (r[0]) out[e._o] = r[0]; else return next(); }); }; return next();
+  }); }).then(function () { return out; });
+}
+function bbRun(X, B, P) {                                         // part of a save. B: {ids, as, old}
+  return Promise.all([ghGetL(X, 'Excluded_Breweries'), ghGetL(X, 'Breweries')]).then(function (v) {
+    var E = v[0], F = v[1], cs = ghCols(X.S.layers.Breweries), next = Math.max(X.meta.next.Breweries || 1, F.ids.reduce(function (a, b) { return Math.max(a, b + 1); }, 1)), back = [], ids = [], names = [], here = {}; P.left = []; P.bare = [];
+    F.ids.forEach(function (id) { here[id] = 1; }); var now = F.ids.map(function (id, i) { return ghRec(F, i); });
+    E.ids.forEach(function (id, i) {
+      if (B.ids.indexOf(id) < 0) return; var e = ghRec(E, i), old = B.old[id], r = {}, at = old && old['@'] || (e.lon != null ? [e.lon, e.lat] : null), dup;
+      Object.keys(old || {}).forEach(function (k) { r[k.toLowerCase()] = old[k]; }); ['name', 'city', 'state', 'address', 'source', 'source_id', 'gmaps_link'].forEach(function (k) { if (e[k] != null && e[k] !== '') r[k] = e[k]; }); if (e.lon != null) at = [e.lon, e.lat]; if (!old) r.notes = e.notes;
+      dup = now.filter(function (b) { if (r.source_id && b.source_id) return r.source_id === b.source_id; var g = gpRead(b._g); return g && at && goKey(b.name) === goKey(r.name) && goDist(g.coordinates, at) < 300; })[0];
+      if (dup) { P.left.push((r.name || 'It') + ' is already in Breweries as #' + dup._o + '.'); return; }
+      if (B.as !== '') { r.status = +B.as; r.status_date = isoToday(); } else if (r.status === 1 || (!old && e.reason === 'Closed')) { P.left.push((r.name || 'It') + ' was already marked closed before that. Choose what to bring it back as.'); return; }
+      if (r.status == null) r.status = 0; r.dup_of = null; r.visited = r.visited || 0; r.want = r.want || 0; if (r.country == null && !old) r.country = 'United States';
+      var o = old && !here[old['#']] ? old['#'] : next++; here[o] = 1; if (o >= next) next = o + 1; F.ids.push(o); F.geo.push(at ? gpGeom({ type: 'Point', coordinates: at }) : null); F.vals.push(cs.map(function (f) { return ghTyped(r[f.name.toLowerCase()], f.type); })); back.push(o); ids.push(id); names.push(r.name); if (!old) P.bare.push(r.name);
+    });
+    P.n = back.length; P.back = back; P.names = names; if (!back.length) return; X.meta.next.Breweries = next; ghTouch(X, 'Breweries', back); X.what.push('Breweries: ' + back.length + ' brought back from Excluded_Breweries (' + names.slice(0, 5).join(', ') + (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : '') + ')');
+    return ghDrop(X, 'Excluded_Breweries', ids);
+  });
+}
+function bbGo() {
+  var ids = Object.keys(bb.pick).map(Number); if (ed.busy || !ids.length) return; ed.busy = true; gh.err = ''; var as = bb.as, P0 = null;
+  ghSay('Finding ' + (ids.length === 1 ? 'its' : 'their') + ' earlier details\u2026').then(function () { return bbHistory(bb.rows.filter(function (a) { return bb.pick[a._o]; })); }).then(function (old) { return ghCommit({ back: { ids: ids, as: as, old: old } }, ghSay, 0); })
+    .then(function (P) { P0 = P; return ghPull(ghSay).catch(function () {}); })
+    .then(function () {
+      bb.open = false; ed.files = false; ed.tab = 'all'; ed.q = ''; ed.pick = {}; ed.sql = 'OBJECTID IN (' + P0.back.join(', ') + ')'; ed.again = P0.back[0]; bb.pick = {}; return ghEnd();
+    }).then(function () {
+      if (P0.left.length || P0.bare.length) { bb.note = P0.left.concat(P0.bare.map(function (n) { return n + ' came back with its name, address, links and location only, because no earlier row was found for it.'; })); return bbLoad().then(function () { bb.open = true; edCard(); }); }
+      toast('Brought back ' + (P0.names.length === 1 ? P0.names[0] : P0.names.length + ' breweries') + (as === '3' ? '. Fill in Moved to if you know where.' : ''));
+    }).catch(function (e) { if (e.kind === 'left') { bb.note = e.left; bb.open = true; ed.busy = false; gh.note = ''; $('editor').inert = false; edCard(); $('edCard').scrollTop = 0; toast('Nothing was brought back'); return; } bb.open = false; ghFail(e); });
+}
+document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-bb]'); if (!b) return; var a = b.getAttribute('data-bb'); if (a === 'open') bbOpen(); else if (a === 'go') bbGo(); else { bb.open = false; edCard(); } });
+document.addEventListener('input', function (ev) { if (ev.target.id === 'bbQ') { bb.q = ev.target.value; bbRows(); } });
+document.addEventListener('change', function (ev) {
+  var t = ev.target, p = t.getAttribute && t.getAttribute('data-bbp'); if (t.id === 'bbAs') bb.as = t.value;
+  if (p) { if (t.checked) bb.pick[p] = 1; else delete bb.pick[p]; var n = Object.keys(bb.pick).length, g = $('bbGo'); g.disabled = !n; g.textContent = 'Bring back' + (n ? ' ' + n : ''); }
+});
 /* ================= Data checks: looks through every layer for rows worth a second look =================
    Nothing here changes data or asks Google. A row leaves a list when it is fixed, or when you say it is fine. What you
    called fine is kept with the values it was judged on, so it comes back only if those change. */
@@ -7932,7 +8163,7 @@ function dcList(k) { var by = dc.res[k] || {}; return Object.keys(by).filter(fun
 function dcHas(o) { var x = dc.on && (dc.res[dc.on] || {})[o]; return !!x && !dcIsFine(dc.on, x); }
 function dcTotal() { return DC.reduce(function (n, c) { return n + (c.g === 1 ? dcList(c.k).length : 0); }, 0); }
 function dcBadge() { var e = $('dcN'), n = dc.when ? dcTotal() : 0; if (e) { e.textContent = n.toLocaleString(); e.hidden = !n; } }
-function dcOpen() { if (go.run) { toast('Wait for the Google run to finish, or stop it.'); return; } edMoveEnd(); tr.open = go.open = false; ed.files = false; dc.open = true; dcCard(); if (!dc.when || dc.dirty) dcLoad().then(dcRun); }
+function dcOpen() { if (go.run) { toast('Wait for the Google run to finish, or stop it.'); return; } edMoveEnd(); bb.open = tr.open = go.open = false; ed.files = false; dc.open = true; dcCard(); if (!dc.when || dc.dirty) dcLoad().then(dcRun); }
 function dcCard() {
   var el = $('edCard'), row = function (c) { var n = dcList(c.k).length, f = Object.keys(dc.res[c.k] || {}).length - n; return '<li class="dc-row"><button class="btn' + (n ? '' : ' dc-0') + '" type="button" data-dc="go" data-v="' + c.k + '"' + (n ? '' : ' disabled') + ' aria-label="' + esc(c.n) + ', ' + n + '">' + (n ? n.toLocaleString() : '✓') + '</button><div><b>' + esc(c.n) + '</b><small>' + esc(c.d) + (f ? '. ' + f.toLocaleString() + ' marked fine <button class="link" type="button" data-dc="back" data-v="' + c.k + '">Show them again</button>' : '') + '</small></div></li>'; };
   el.hidden = false; el.innerHTML = '<div class="rv-line"><h3 style="flex:1">Data checks</h3><button class="btn" type="button" data-dc="run"' + (dc.busy ? ' disabled' : '') + '>Run checks</button><button class="btn" type="button" data-dc="close">Back to editing</button></div>' + (dc.err ? '<p class="sm rv-no">' + esc(dc.err) + '</p>' : '') +
