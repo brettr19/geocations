@@ -1034,6 +1034,11 @@ body.drag-stop, body.drag-stop * { -webkit-user-select: none !important; user-se
 .ln-tag { background: #0b6bcb; color: #fff; font: 700 11px/18px sans-serif; text-align: center; border-radius: 5px; }
 .ln-tag.ln-on { background: #d32f2f; }
 .ln-tag.ln-new { background: #7b2fbe; width: 30px !important; }
+/* ---- to a brewery's form and back ---- */
+.qe-b { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; margin: -2px 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.qe-b .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qe-b span { flex: 1; min-width: 200px; }
+.rv-near li { overflow-wrap: anywhere; }
+.review p.ed-src.qe-w { background: #fff1c2; color: #4a3600; } .review p.ed-src.qe-w .link { color: #7a2f00; font-weight: 700; }
 .tots { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 12px; }
 .tots div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tots span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -1996,7 +2001,7 @@ function poiKey(p) { return (p.name || '') + '|' + p.x + '|' + p.y; }
 function visitOf(p) { var k = poiKey(p); for (var i = 0; i < visits.length; i++) if (visits[i].pk === k) return visits[i]; return null; }
 function nowLocal() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 function saveVisits() { if (!store.set('visits', visits)) toast('This browser is not saving visits. Keep the app open until they are on GitHub.'); drawVisits(); pgAgain(); refreshChrome(); mkSoon(); }
-var APP_VERSION = '20.14';     // keep in step with the cache name in sw.js
+var APP_VERSION = '20.15';     // keep in step with the cache name in sw.js
 var BREW_BANDS = ['brew40', 'brew39', 'brew38', 'brewlow', 'brewnone'];      // rating bands, best first
 var MODE_LAYERS = { plan: ['pg', 'np', 'sc', 'brewnone', 'brewlow', 'brew38', 'brew39', 'brew40', 'brewtop', 'itin', 'labs', 'caches', 'pois', 'visits'], hist: ['hroutes', 'hpg', 'hnp', 'hfound', 'hhikes', 'hparks', 'hbrew', 'hguster'] };
 var POINT_LAYERS = { plan: ['pois', 'caches', 'labs', 'brewtop', 'brew40', 'brew39', 'brew38', 'brewlow', 'brewnone', 'sc', 'np', 'pg'], hist: ['hguster', 'hbrew', 'hhikes', 'hparks', 'hfound', 'hnp', 'hpg'] };
@@ -2551,7 +2556,7 @@ function onTap(ev) {
   if (tool) { toolTap(ev.latlng); return; }
   if (selMode) { var sc = countyAt(ev.latlng.lat, ev.latlng.lng); if (sc) { if (sel[sc.id]) delete sel[sc.id]; else sel[sc.id] = 1; drawSel(); } return; }
   sheet._tapLL = ev.latlng;
-  if (rv.open && rvTap(ev)) return;
+  var on = rv.open && rvTap(ev) ? rv.cur : null;
   if (ed.open && edTap(ev)) return;
   var hits = [], cp = ev.containerPoint, R2 = 22 * 22;
   function scan(arr, kind) {
@@ -2563,6 +2568,10 @@ function onTap(ev) {
   var src = { pois: D.pois, caches: D.caches, labs: D.labs, brewtop: D.brewTop, sc: D.sc || [], np: D.np, hnp: D.np, pg: D.pg, hpg: D.pg };
   BREW_BANDS.forEach(function (k) { src[k] = D.brewBand[k]; });
   POINT_LAYERS[mode].forEach(function (k) { if (show[k] && zoomOk(k)) scan(src[k] || D.hist[k], k); });
+  if (on) {
+    hits = hits.filter(function (h) { return /^brew/.test(h.kind) && gdist({ lat: on.y, lng: on.x }, { lat: h.f.y, lng: h.f.x }) <= 75; });
+    if (hits.length) { if (hits.length > 1) chooseHit(hits.slice(0, 15)); else openHit(hits[0]); hiPoint(on); } return;
+  }
   hits.sort(function (a, b) { return a.d - b.d; });
   var lp = map.latLngToLayerPoint(ev.latlng), seen = {};
   LINE_LAYERS[mode].forEach(function (key) {
@@ -2749,6 +2758,7 @@ function showPoint(kind, f) {
   var dl = D.itin.days.length ? dayLabel(D.itin.days[curDay], curDay) : 'Day 1';
   h += '<div class="kicker" style="margin-top:14px">Itinerary · ' + esc(dl) + '</div><div class="row" style="margin-top:6px"><button class="btn primary wide" type="button" data-act="itadd">Add stop</button></div>' +
        '<div class="row two" style="margin-top:8px"><button class="btn" type="button" data-act="itstart">Start day</button><button class="btn" type="button" data-act="itend">End day</button></div>';
+  if ((kind === 'brew' || kind === 'hbrew') && qeOk()) h = h.replace('</dl>', '</dl><div class="row"><button class="btn" type="button" data-qe="pt">Edit this brewery</button></div>');
   sheet._point = { kind: kind, f: f };
   openSheet(h); hiPoint(f); keepVisible(f);
 }
@@ -5496,7 +5506,7 @@ function rvTop() {
   var tab = function (k, t) { return '<button type="button" data-rv="tab" data-v="' + k + '" aria-pressed="' + (rv.tab === k) + '">' + t + ' ' + c[k].toLocaleString() + '</button>'; };
   $('rvTop').innerHTML = '<div class="rv-line"><h2>Review new breweries</h2><button class="btn" type="button" data-rv="files">Files</button>' +
     '<button class="btn primary" type="button" data-rv="save"' + (p || (rvGh() && rvSet().length) ? '' : ' disabled') + '>' + (rvGh() ? 'Save ' + (p ? p.toLocaleString() + ' ' : '') + 'to GitHub' : p ? 'Save ' + p.toLocaleString() + ' for Pro' : 'Nothing new to save') + '</button><button class="x" type="button" data-rv="close" aria-label="Close">×</button></div>' +
-    (rvGh() ? '<p class="ed-src ' + (ghMaster() ? 'main"><b>GitHub is the master.</b> Saving' : 'on"><b>GitHub copy.</b> Saving here does not reach Pro. It') + ' puts adds and updates in Breweries and the rest in Excluded_Breweries.</p>' : '') +
+    (rvGh() ? '<p class="ed-src ' + (ghMaster() ? 'main"><b>GitHub is the master.</b> Saving' : 'on"><b>GitHub copy.</b> Saving here does not reach Pro. It') + ' puts adds and updates in Breweries and the rest in Excluded_Breweries.</p>' : '') + qeWaits() +
     '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show">' + tab('todo', 'To decide') + tab('add', 'Add') + tab('up', 'Update') + tab('no', 'Exclude') + tab('all', 'All') + '</div>' +
     (rv.undo.length ? '<button class="link" type="button" data-rv="undo">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line"><select id="rvSt" aria-label="State">' + opt('', 'All states', rv.st) + Object.keys(sts).sort().map(function (s) { return opt(s, s + ' (' + sts[s] + ')', rv.st); }).join('') + '</select>' +
@@ -5527,13 +5537,13 @@ function rvCard() {
   el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
   if (rv.mg) { rvMergeCard(el, r); return; }
   var f = rv.draft, link = function (u, t, k) { return u && /^https?:\/\//i.test(u) ? '<a class="btn" id="rvL' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + t + '<kbd>' + k + '</kbd></a>' : ''; };
-  var item = function (x, what) { var b = x.b, z = { 1: 'closed', 2: 'temporarily closed', 3: 'moved', 4: 'not found on Google' }[b.z]; return '<li>' + (what ? '<b class="rv-tag ' + what[0] + '">' + what[1] + '</b> ' : '') + esc(b.n) + (b.id != null ? ' #' + b.id : '') + ' · ' + esc([b.c, b.s].filter(Boolean).join(', ')) + (x.d == null ? '' : ' · ' + rvMi(x.d) + ' away') + (b.ty ? ' · ' + esc(b.ty) : '') + (b.v ? ' · visited' : '') + (z ? ' · ' + z : '') + (b.id != null && what ? ' <button class="link" type="button" data-rv="mgto" data-v="' + b.id + '">Update this one</button>' : '') + '</li>'; };
+  var item = function (x, what) { var b = x.b, z = { 1: 'closed', 2: 'temporarily closed', 3: 'moved', 4: 'not found on Google' }[b.z]; return '<li>' + (what ? '<b class="rv-tag ' + what[0] + '">' + what[1] + '</b> ' : '') + esc(b.n) + (b.id != null ? ' #' + b.id : '') + ' · ' + esc([b.c, b.s].filter(Boolean).join(', ')) + (x.d == null ? '' : ' · ' + rvMi(x.d) + ' away') + (b.ty ? ' · ' + esc(b.ty) : '') + (b.v ? ' · visited' : '') + (z ? ' · ' + z : '') + (b.id != null ? qeNote(b.id) : '') + (b.id != null && what && qeOk() ? ' ' + qeBtn(b.id, 'Edit') : '') + (b.id != null && what ? ' <button class="link" type="button" data-rv="mgto" data-v="' + b.id + '">Update this one</button>' : '') + '</li>'; };
   var near = r.near.slice(0, 3).map(function (x) { return item(x, x.same ? ['dup', 'Same place?'] : ['nb', 'Next door']); }).concat(r.brand.slice(0, 3).map(function (x) { return item(x, ['brand', 'Same brand']); })).concat(r.like.slice(0, 2).map(function (x) { return item(x, ['nb', 'Similar name']); }));
   if (r.brand.length > 3) near.push('<li>and ' + (r.brand.length - 3) + ' more with this brand</li>');
   var sug = r.dup ? 'Already in Breweries' : r.ty === 'not a brewery?' ? 'Not a brewery' : '', t = rvDecText(r);
   var suf = r.brand.length && r.c && f.n.indexOf(' - ') < 0 ? rvBrand(r.brand[0].b.n) + ' - ' + r.c : '';
   h = '<div class="rv-line" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><h3>' + esc(r.n) + '</h3><p class="sm">' + esc(r.ad || [r.c, r.s].filter(Boolean).join(', ')) + (r.tmp ? ' · temporarily closed' : '') + (r.ty === 'not a brewery?' ? ' · Google does not list it as a brewery' : '') + (t ? ' · <b class="' + (rvEff(r) ? 'rv-yes' : 'rv-no') + '">' + esc(t) + '</b> <button class="link" type="button" data-rv="clear">Back to undecided</button>' : '') + '</p></div>' + link(f.gm || r.gm, 'Google', 'G') + link(f.ut || r.ut, 'Untappd', 'U') + '</div>';
-  if (r.tri) h += '<ul class="rv-near">' + r.tri.map(function (x) { return '<li><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</li>'; }).join('') + '</ul>';
+  if (r.tri) h += '<ul class="rv-near">' + r.tri.map(function (x) { return '<li><b>' + esc(x[0]) + ':</b> ' + (/^https?:/.test(x[1]) ? esc(x[1]) : qeText(x[1])) + '</li>'; }).join('') + '</ul>';
   if (near.length) h += '<ul class="rv-near">' + near.join('') + '</ul>';
   h += '<div class="rv-f"><label for="rvN">Name</label><div class="rv-line"><input type="text" id="rvN" maxlength="255" value="' + esc(f.n) + '">' + (suf && suf !== f.n ? '<button class="btn" type="button" data-rv="suf" data-v="' + esc(suf) + '" title="' + esc(suf) + '">+ city</button>' : '') + '</div>' +
     '<label for="rvTy">Type</label><div class="rv-line"><select id="rvTy"><option value="">Not known yet</option>' + RV_TYPES.map(function (x) { return '<option' + (x === f.ty ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><label class="chk"><input type="checkbox" id="rvW"' + (f.w ? ' checked' : '') + '> Want to Go</label></div>' +
@@ -5738,13 +5748,15 @@ function rvLoadFiles(files) {
 }
 function rvBare(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== 'near' && k !== 'brand' && k !== 'like' && k !== 'dup' && k !== '_s') o[k] = r[k]; }); return o; }
 function rvOpen() {
+  var bk = qe; qe = null;
   edClose(); closeItin(); closeSheet(); if (tool) endTool(); if (selMode) endSelect(); if (mode !== 'plan') { setMode('plan'); applyLayers(); }
   rv.open = true; document.body.classList.add('rv-open'); $('review').hidden = false; map.invalidateSize();
   if (!$('rvTop')) $('review').innerHTML = '<div class="rv-top" id="rvTop"></div><div class="rv-row rv-hd" id="rvHd"></div><div class="rv-body" id="rvBody"></div><div class="rv-card" id="rvCard" hidden></div>', $('rvBody').addEventListener('scroll', rvBody);
-  var go = function () { rvMatch(); rvRefresh(); if (rv.rows.length) rvShow(rv.cur || rv.view[0] || null); else rvFiles(); };
+  var go = function () { rvMatch(); rvRefresh(); if (bk && rv.rows.length) qeBack(bk); else if (rv.rows.length) rvShow(rv.cur || rv.view[0] || null); else rvFiles(); };
   ghLoad().catch(function () {}).then(function () {
     var src = ghCfg() && gh.data && (ed.src === 'gh' || ghMaster()) ? 'gh' : 'pro';
     if (rv.src !== src) { Object.assign(rv, { src: src, loaded: false, rows: [], brews: [], dec: {}, undo: [], pick: {}, cur: null, mg: null, files: false }); }
+    if (src === 'gh' && bk && rv.loaded && gh.data.commit === bk.commit) { if (rv.open) go(); return; }      // nothing was saved in between
     if (src === 'gh') { rvGhOpen(go); return; } if (rv.loaded) { go(); return; } rvProOpen(go);
   });
 }
@@ -5756,7 +5768,8 @@ function rvSay(t) { $('review').inert = true; toast(t); return ghWait(20); }
 function rvEnd() { $('review').inert = false; }
 function rvFull(k) { return idbGet('gh/full:' + k).then(function (F) { if (!F || !F.ids.length) return []; var g = rvFromGeo({ features: F.ids.map(function (id, i) { var p = { OBJECTID: id }; F.cols.forEach(function (c, j) { p[c] = F.vals[i][j]; }); return { properties: p, geometry: gpRead(F.geo[i]) }; }) }); return g ? g.rows : []; }); }
 function rvGhRows() {                                             // candidates and breweries as last fetched; decisions on candidates that are gone are dropped
-  return Promise.all([rvFull('New_Brewery_Candidates'), rvFull('Breweries'), rv.loaded ? rv.dec : idbGet('gh/reviewDec'), idbGet('gh/reviewTri'), rv.loaded ? null : idbGet('reviewDec')]).then(function (v) {
+  return Promise.all([rvFull('New_Brewery_Candidates'), rvFull('Breweries'), rv.loaded ? rv.dec : idbGet('gh/reviewDec'), idbGet('gh/reviewTri'), rv.loaded ? null : idbGet('reviewDec'), idbGet('gh/edit:Breweries:log')]).then(function (v) {
+    qeLogs = v[5] || {};
     var by = {}, cur = rv.cur && rv.cur.k, D0 = v[2]; rv.rows = v[0]; rv.brews = v[1]; rv.rows.forEach(function (r) { by[r.k] = r; if (v[3] && v[3][r.k]) r.tri = v[3][r.k]; });
     if (!D0) { D0 = {}; Object.keys(v[4] || {}).forEach(function (k) { var d = v[4][k]; if (!d.done && !d.ever && by[k] && d.a != null) D0[k] = d; }); }     // decisions made here before the switch and never saved for Pro
     Object.keys(D0).forEach(function (k) { if (!by[k]) delete D0[k]; }); rv.dec = D0; rv.cur = by[cur] || null; rv.undo = []; rv.pick = {}; rv.when = gh.data && gh.data.at; rv.loaded = true; return rvSaveDec();
@@ -5864,6 +5877,65 @@ function rvWire() {
     else used = false;
     if (used) { ev.preventDefault(); ev.stopPropagation(); }
   }, true);
+}
+/* ======== from a map window or the candidate review to a brewery's own form, and back ========
+   qe: where the review was when a brewery was opened from it. Unsaved decisions and edits are already kept in this browser;
+   what is held here is what was typed on the card, the map view and the place in the table. */
+var qe = null, qeTo = false, qeLogs = {};
+function qeOk() { return !!ghCfg() && !onPhone(); }
+function qeBrew(id) { return rv.brews.filter(function (b) { return b.id === id; })[0]; }
+function qeLog() { return rvGh() ? (ed.src === 'gh' && ed.logs ? ed.logs.Breweries : qeLogs) : {}; }      // edits to Breweries not saved yet
+function qeNote(id) {
+  var g = qeLog()[id]; if (!g || !Object.keys(g).length) return '';
+  return ' · <b class="rv-tag brand">' + (g._ROW ? 'to be excluded' : g.Status && RV_Z[g.Status.v] ? 'now ' + esc(RV_Z[g.Status.v].toLowerCase()) : 'edited') + ', not saved yet</b>';
+}
+function qeBtn(id, t) { return '<button class="link" type="button" data-qe="' + id + '" title="Open the form for ' + esc((qeBrew(id) || {}).n || '') + '">' + esc(t) + '</button>'; }
+function qeText(s) {                                              // brewery numbers in a note become links. '3940 Carson Ave #4' is a street address, not brewery 4
+  var out = '', at = 0, re = /#(\d+)/g, m; s = String(s); if (!qeOk()) return esc(s);
+  while ((m = re.exec(s))) {
+    var pre = s.slice(at, m.index), id = +m[1];
+    if (/[\w/&]$/.test(pre) || /\d+ [\w.' ]*\b(ave|avenue|st|street|rd|road|blvd|dr|drive|ln|lane|way|hwy|pkwy|ct|pl|ste|suite|unit|bldg)\.?,? $/i.test(pre) || !qeBrew(id)) continue;
+    out += esc(pre) + qeBtn(id, m[0]); at = m.index + m[0].length;
+  }
+  return out + esc(s.slice(at));
+}
+function qeWaits() {                                              // the line under the review's title
+  var n = Object.keys(qeLog()).length; return n && qeOk() ? '<p class="ed-src qe-w">' + pl(n, 'brewery').replace(/brewerys$/, 'breweries') + ' edited in Edit data and not saved yet. <button class="link" type="button" data-qe="mod">See and save</button></p>' : '';
+}
+function qeStrip() {                                              // the way back, above everything else in the editor
+  if (!qe) return ''; var t = (qe.tri || []).filter(function (x) { return /^also do$/i.test(x[0]); })[0];
+  return '<div class="qe-b"><button class="btn primary" type="button" data-qe="back">‹ Back to ' + (qe.n ? esc(qe.n) : 'the review') + '</button>' + (t ? '<span><b>Also do:</b> ' + qeText(t[1]) + '</span>' : '') + '</div>';
+}
+function qeFind(f) {                                              // the row behind a point on the map: its name, closest to where the point is drawn
+  var best = null, bd = 2000;
+  ed.rows.forEach(function (r) { if (r.x == null || str(r.p.Name) !== f.name) return; var d = gdist({ lat: r.y, lng: r.x }, { lat: f.y, lng: f.x }); if (d < bd) { bd = d; best = r; } }); return best;
+}
+function qeGo(t) {                                                // t: a brewery's number, a point from the map, or 'mod' for the list of changed rows
+  if (rv.open) {
+    if ($('review').inert) return; if (!rv.mg) rvReadDraft(); var r = rv.cur, m = rv.mg;
+    qe = { k: r && r.k, n: r && r.n, tri: r && r.tri, draft: rv.draft, mg: m && (m.b ? { b: m.b.id, take: Object.keys(m.take).filter(function (k) { return m.take[k]; }) } : { q: m.q }), c: map.getCenter(), z: map.getZoom(), top: $('rvBody').scrollTop, commit: gh.data && gh.data.commit };
+  }
+  edSwitch('Breweries'); store.set('edLayer', 'Breweries'); qeTo = true;      // a fresh page opens the layer named in the store closeSheet();
+  var end = function () { qeTo = false; }, p = ed.open ? edReady() : edOpen();
+  return Promise.resolve(p).then(function () {
+    if (!ed.open || ed.layer !== 'Breweries') return; ed.pick = {};
+    if (t === 'mod') { ed.tab = 'mod'; ed.sql = ''; ed.q = ''; edRefresh(); edShow(ed.view[0] || null); return; }
+    var r = typeof t === 'number' ? ed.by[t] : qeFind(t);
+    if (!r) { toast((typeof t === 'number' ? '#' + t : t.name) + ' is not in Breweries any more. It may have been excluded.'); return; }
+    edHead(); edShow(r);
+  }).then(end, function (e) { end(); toast((e && e.message) || 'The form could not be opened'); });
+}
+function qeBack(q) {                                              // the review is on screen again: put back what was there
+  var r = q.k && rv.rows.filter(function (x) { return x.k === q.k; })[0]; rv.files = false;
+  if (!r) { rvShow(rv.view[0] || null, true); return; }
+  rvShow(r, true); if (!Object.keys(rv.pick).length && q.draft) { rv.draft = q.draft; if (q.mg && q.mg.b) rvMergeTo(q.mg.b, q.mg.take); else { if (q.mg) rv.mg = q.mg; rvCard(); } }
+  $('rvBody').scrollTop = q.top; rvBody(); map.setView(q.c, q.z, { animate: false });
+}
+function qeWire() {
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-qe]'); if (!b || ed.busy) return; var v = b.getAttribute('data-qe');
+    if (v === 'back') rvOpen(); else if (v === 'pt') { if (sheet._point) qeGo(sheet._point.f); } else qeGo(v === 'mod' ? v : +v);
+  });
 }
 /* ======== data editor (computers only) ========
    Works on layers exported from Pro. Every change is kept as one field of one row, and goes back to Pro as a CSV that
@@ -6062,7 +6134,7 @@ function edCols() { return [edL().name].concat(edL().cols, edL().bare ? [] : [ed
 function edGrid() { return 'grid-template-columns:26px minmax(0,2.2fr) ' + edL().w.map(function (x) { return x > 10 ? x + 'px' : 'minmax(0,' + x + 'fr)'; }).join(' ') + (edL().bare ? '' : ' minmax(0,1.2fr)'); }
 function edTop() {
   var n = edPending(), live = ed.rows.filter(function (r) { return r.o > 0 || edVal(r, '_ROW') === 'NEW'; }), mod = live.filter(function (r) { return ed.log[r.o]; }).length, L = edL(), ls = Object.keys(ED_LAYERS);
-  $('edTop').innerHTML = '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (dcOk() ? '<button class="btn" type="button" data-dc="open">Checks<span class="dc-n" id="dcN" hidden></span></button>' : '') + (trOk() ? '<button class="btn" type="button" data-tr="open">After a trip</button>' : '') + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + (exOk() ? '<button class="btn" type="button" data-bb="open" title="Undo a closure or exclusion that is already saved">Bring back</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
+  $('edTop').innerHTML = qeStrip() + '<div class="rv-line"><h2>Edit ' + '<select id="edLayer" aria-label="Layer">' + ls.map(function (k) { var m = edPending(k); return '<option value="' + k + '"' + (k === ed.layer ? ' selected' : '') + '>' + ED_LAYERS[k].label + (m ? ' (' + m + ')' : '') + '</option>'; }).join('') + '</select></h2>' + (L.add && ed.rows.length ? '<button class="btn" type="button" data-ed="new">New ' + L.one + '</button>' : '') + '<button class="btn" type="button" data-ed="files">Files</button>' + (dcOk() ? '<button class="btn" type="button" data-dc="open">Checks<span class="dc-n" id="dcN" hidden></span></button>' : '') + (trOk() ? '<button class="btn" type="button" data-tr="open">After a trip</button>' : '') + (goOk() ? '<button class="btn" type="button" data-go="open">Google</button>' : '') + (exOk() ? '<button class="btn" type="button" data-bb="open" title="Undo a closure or exclusion that is already saved">Bring back</button>' : '') + '<button class="btn primary" type="button" data-ed="save"' + (n ? '' : ' disabled') + '>' + (n ? 'Save ' + pl(n, 'change') + (ed.src === 'gh' ? ' to GitHub' : ' for Pro') : 'Nothing new to save') + '</button><button class="x" type="button" data-ed="close" aria-label="Close">×</button></div>' + ghBar() +
     '<div class="rv-line"><div class="rv-tabs" role="group" aria-label="Show"><button type="button" data-ed="tab" data-v="all" aria-pressed="' + (ed.tab === 'all') + '">All ' + live.length.toLocaleString() + '</button><button type="button" data-ed="tab" data-v="mod" aria-pressed="' + (ed.tab === 'mod') + '">Changed ' + mod.toLocaleString() + '</button>' + (Object.keys(ck.by).length ? '<button type="button" data-ed="tab" data-v="chk" aria-pressed="' + (ed.tab === 'chk') + '">To check ' + ckCount().toLocaleString() + '</button>' : '') + (dcCur() ? '<button type="button" data-ed="tab" data-v="dc" aria-pressed="' + (ed.tab === 'dc') + '">' + esc(dcCur().n) + ' ' + dcList(dc.on).length.toLocaleString() + '</button>' : '') + '</div>' +
     '<input type="search" id="edQ" placeholder="Search, or #OBJECTID" aria-label="Search" style="flex:1" value="' + esc(ed.q) + '">' + (ed.undo.length ? '<button class="link" type="button" data-ed="undo" title="' + esc(ed.undo[ed.undo.length - 1].what) + '">Undo<kbd>Z</kbd></button>' : '') + '</div>' +
     '<div class="rv-line" style="flex-wrap:nowrap"><select id="edPre" aria-label="Ready-made filters" style="width:132px"><option value="">Filters…</option>' + L.presets.map(function (p, i) { return '<option value="' + i + '">' + esc(p[0]) + '</option>'; }).join('') + '</select><input type="text" id="edSql" spellcheck="false" autocomplete="off" aria-label="SQL filter" placeholder="SQL, e.g. ' + esc(L.eg) + '" style="flex:1;font-family:var(--mono);font-size:13px" value="' + esc(ed.sql) + '"><button class="btn" type="button" data-ed="run">Apply</button>' + (ed.sql ? '<button class="btn" type="button" data-ed="sqlx">Clear</button>' : '') + '<span class="sm ed-n" id="edN" role="status"></span></div>' + (ed.tab === 'chk' && (ck.all || ckCount(true)) ? '<label class="sm" style="display:block;margin-top:6px"><input type="checkbox" id="ckAll"' + (ck.all ? ' checked' : '') + '> Also show the ' + ckCount(true).toLocaleString() + ' already handled in Pro or marked done</label>' : '') + '<p class="sm rv-no" id="edErr"></p>';
@@ -7166,7 +7238,7 @@ function ghPick(i, mine) {                                        // settle one 
 function edSource(src) {                                          // switch between the exports from Pro and the GitHub copy; each keeps its own edits
   edMoveEnd(); if (ed.src !== src) { ed.src = src; store.set('edSrc', src); var k = ed.layer; Object.assign(ed, edFresh()); ed.layer = k; edShelf = {}; ed.logs0 = ed.logs = null; ed.log = {}; ed.schema = null; ed.whole = {}; ed.full = null; ed.imp = null; clearHi(); }
   ed.files = false; gh.sureSeed = gh.sureMaster = null; if (src !== 'gh') return edGo(ed.layer).then(function () { edFiles(); });
-  ed.busy = true; $('editor').inert = true; return ghLoad().then(ckLoad).then(edLogs).then(function () { return ghSay('Checking GitHub…'); }).then(function () { return ghPull(ghSay); }).then(function () { gh.err = ''; }, function (e) { gh.err = e.kind === 'off' ? e.message + 'Using the copy saved here.' : e.message; toast(gh.err); }).then(function () { return ghEnd(!!gh.err); }).then(function () { if (!ed.open) return; if (!ed.rows.length) edFiles(); else if (!gh.err && !gh.conf.length) edZoom(); });
+  ed.busy = true; $('editor').inert = true; return ghLoad().then(ckLoad).then(edLogs).then(function () { return ghSay('Checking GitHub…'); }).then(function () { return ghPull(ghSay); }).then(function () { gh.err = ''; }, function (e) { gh.err = e.kind === 'off' ? e.message + 'Using the copy saved here.' : e.message; toast(gh.err); }).then(function () { return ghEnd(!!gh.err); }).then(function () { if (!ed.open) return; if (!ed.rows.length) edFiles(); else if (!gh.err && !gh.conf.length && !qeTo) edZoom(); });
 }
 function ghNewMap() {                                             // back on the map after its data changed: open it again with the new data
   if (gh.newMap) setTimeout(function () { if (ed.open || rv.open) return; if (!$('itin').hidden) { toast('Newer map data is ready. It shows the next time you open the app.'); return; } store.set('flash', 'Your map data was updated'); location.reload(); }, 200);
@@ -8670,7 +8742,7 @@ function edOpen() {
   ed.open = true; document.body.classList.add('rv-open'); $('editor').hidden = false; map.invalidateSize(); applyLayers();
   if (!$('edTop')) edLnWire();
   if (!$('edTop')) { $('editor').innerHTML = '<div class="rv-top" id="edTop"></div><div class="rv-row rv-hd" id="edHd"></div><div class="rv-body" id="edBody"></div><div class="rv-card" id="edCard" hidden></div>'; $('edBody').addEventListener('scroll', edBody); }
-  var k = store.get('edLayer', 'Breweries'); edOne().then(function (ok) {
+  var k = store.get('edLayer', 'Breweries'); return edOne().then(function (ok) {
     if (!ok) { edClose(); toast('The editor is already open in another tab. Use that one, or close it first.'); return; }
     return ghLoad().catch(function () {}).then(function () { if (ghMaster() && ed.src !== 'gh') { ed.src = 'gh'; store.set('edSrc', 'gh'); ed.logs0 = ed.logs = null; Object.assign(ed, edFresh()); edShelf = {}; } return edLogs(); }).then(function () { if (ED_LAYERS[k] && !ed.loaded) edSwitch(k); return ed.src === 'gh' ? edSource('gh') : edGo(ed.layer); });
   });
@@ -8687,7 +8759,7 @@ function edZoom() {
 }
 function edStep(n) { var i = ed.view.indexOf(ed.cur); if (ed.view.length) edShow(ed.view[Math.max(0, Math.min(ed.view.length - 1, i < 0 ? 0 : i + n))]); }
 function edWire() {
-  goWire(); trWire(); liWire(); rsWire(); dcWire();
+  qeWire(); goWire(); trWire(); liWire(); rsWire(); dcWire();
   ghWire();
   var el = $('editor'), pick = $('edPick');
   $('btnEdit').addEventListener('click', function () { if (ed.open) edClose(); else edOpen(); });
