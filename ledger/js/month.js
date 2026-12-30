@@ -6,16 +6,18 @@ export function renderMonth(root, st, act) {
   const persons = st.who === 'household' ? S.PEOPLE.map(p => p[0]) : [st.who];
   const me = S.getCfg().person, all = S.listTx(persons, st.ym);
   const live = all.filter(t => !t.o);
-  const inc = live.filter(t => t.t === 'i').reduce((s, t) => s + t.a, 0), exp = live.filter(t => t.t === 'x').reduce((s, t) => s + t.a, 0);
+  const H = S.histMonth(persons, st.ym, false);
+  const inc = live.filter(t => t.t === 'i').reduce((s, t) => s + t.a, 0) + H.inc, exp = live.filter(t => t.t === 'x').reduce((s, t) => s + t.a, 0) + H.exp;
   const one = all.filter(t => t.o).reduce((s, t) => s + (t.t === 'i' ? t.a : -t.a), 0), nOne = all.filter(t => t.o).length;
-  const by = {}; for (const t of live) if (t.t === 'x') by[t.c] = (by[t.c] || 0) + t.a;
-  const cats = Object.entries(by).sort((a, b) => b[1] - a[1]), max = cats.length ? cats[0][1] : 1;
+  const by = Object.assign({}, H.by); for (const t of live) if (t.t === 'x') by[t.c] = (by[t.c] || 0) + t.a;
+  const cats = Object.entries(by).filter(e => e[1] > 0.004).sort((a, b) => b[1] - a[1]), max = cats.length ? cats[0][1] : 1;
   let list = all;
   if (st.cat) list = list.filter(t => t.c === st.cat.c && t.t === st.cat.t);
   const q = (st.q || '').trim().toLowerCase();
   if (q) list = list.filter(t => ((t.tag || '') + ' ' + (t.n || '') + ' ' + catName(t.t, t.c)).toLowerCase().includes(q));
   let h = `<div class="nav"><button data-act="prev" aria-label="Previous month">‹</button><h2>${esc(monthLabel(st.ym))}</h2><button data-act="next" aria-label="Next month">›</button></div>
   <div class="tiles"><div class="tile"><small>Income</small><b class="inc">${money(inc)}</b></div><div class="tile"><small>Spent</small><b class="exp">${money(exp)}</b></div><div class="tile"><small>Net</small><b class="${inc - exp >= 0 ? 'inc' : 'exp'}">${money(inc - exp)}</b></div></div>`;
+  if (H.any) h += `<p class="note">These totals were imported from your old spreadsheet, so they show by category only. Individual purchases from before 2027 aren't in the app.${H.one ? ' One-time items (' + money(H.one) + ' net) are left out; the Year screen can include them.' : ''}</p>`;
   if (nOne) h += `<p class="note">Not counted above: ${nOne} one-time ${nOne > 1 ? 'entries' : 'entry'} (${money(one)} net).</p>`;
   if (cats.length) {
     h += `<details class="card"${cats.length <= 8 ? ' open' : ''}><summary>Where it went</summary>`;
@@ -23,8 +25,9 @@ export function renderMonth(root, st, act) {
     h += '</details>';
   }
   h += `<div class="fil"><input type="search" id="q" placeholder="Search payee, note, category" value="${esc(st.q || '')}" aria-label="Search">${st.cat ? `<span class="pill">${esc(catName(st.cat.t, st.cat.c))}<button data-act="uncat" aria-label="Clear category filter">×</button></span>` : ''}</div>`;
-  if (!all.length) h += `<div class="empty">Nothing recorded for ${esc(monthLabel(st.ym))} yet.<br>Tap the + button to add the first entry.</div>`;
-  else if (!list.length) h += '<div class="empty">No entries match.</div>';
+  if (H.notes.length) h += `<details class="card"><summary>Notes from the old spreadsheet (${H.notes.length})</summary>${H.notes.map(n => `<div class="grp">${esc(n.row)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div>`).join('')}</details>`;
+  if (!all.length && !H.any) h += `<div class="empty">Nothing recorded for ${esc(monthLabel(st.ym))} yet.<br>Tap the + button to add the first entry.</div>`;
+  else if (!list.length && all.length) h += '<div class="empty">No entries match.</div>';
   let day = '';
   for (const t of list) {
     if (t.d !== day) { day = t.d; h += `<div class="day">${esc(dayLabel(day))}</div>`; }

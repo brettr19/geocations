@@ -146,3 +146,16 @@ export function yearTotals(year, persons, incOne) {
   return out;
 }
 export const hasYear = (year, persons) => persons.some(p => hist(year, p) || Object.keys(files).some(k => k.startsWith('data/' + year + '/') && files[k].data.person === p));
+
+// Imported history is stored as monthly category totals. This gives the Month screen the same numbers.
+export function histMonth(persons, ym, incOne) {
+  const y = +ym.slice(0, 4), mi = +ym.slice(5, 7) - 1, out = { inc: 0, exp: 0, one: 0, by: {}, notes: [], any: false };
+  for (const p of persons) {
+    const h = hist(y, p); if (!h) continue;
+    for (const [c, a] of Object.entries(h.expense || {})) if (a[mi]) { out.any = true; out.exp += a[mi]; out.by[c] = (out.by[c] || 0) + a[mi]; }
+    for (const a of Object.values(h.income || {})) if (a[mi]) { out.any = true; out.inc += a[mi]; }
+    for (const o of h.onetime || []) if (o.m - 1 === mi) { out.one += o.type === 'income' ? o.amt : -o.amt; if (!incOne) { if (o.type === 'income') out.inc -= o.amt; else { out.exp -= o.amt; out.by[o.cat] = (out.by[o.cat] || 0) - o.amt; } } }
+    for (const n of h.notes || []) if (n.m - 1 === mi) out.notes.push(Object.assign({ person: p }, n));
+  }
+  return out;
+}
