@@ -24,11 +24,10 @@ export function renderYear(root, st, act) {
   const n = a => a.map(v => `<td>${Math.abs(v) < .005 ? '' : money(v)}</td>`).join('');
   const net = ex.map((v, i) => inn[i] - v);
   const has = S.hasYear(st.year, persons);
-  root.innerHTML = `<div class="nav"><button data-act="yprev" aria-label="Previous year">‹</button><h2>${st.year}</h2><button data-act="ynext" aria-label="Next year">›</button></div>
-  <div class="fil"><label class="chk" style="flex:1"><input type="checkbox" id="inc1"${st.incOne ? ' checked' : ''}><span>Include one-time items</span></label></div>
-  ${T.hist ? '<p class="note">Imported from the old spreadsheet. Tap a number to see its notes.</p>' : ''}
-  <p class="note">Swipe the table sideways to see more months.</p>
-  ${has ? `<div class="wrap"><table><thead><tr><th>${persons.length > 1 ? 'Household' : esc(S.PEOPLE.find(p => p[0] === persons[0])[1])}</th>${MON.map(m => `<th>${m}</th>`).join('')}<th>Total</th><th>Avg/mo</th></tr></thead><tbody>
+  root.innerHTML = `<div class="nav"><button data-act="yprev" aria-label="Previous year">‹</button><h3>${st.year}</h3><button data-act="ynext" aria-label="Next year">›</button></div>
+  <div class="fil"><label class="chk"><input type="checkbox" id="inc1"${st.incOne ? ' checked' : ''}><span>Include one-time items</span></label></div>
+  ${T.hist ? '<p class="note">Imported from the old spreadsheet. Click a number to see its notes.</p>' : ''}
+  ${has ? `<div class="wrap"><table class="tbl"><thead><tr><th>${persons.length > 1 ? 'Household' : esc(S.PEOPLE.find(p => p[0] === persons[0])[1])}</th>${MON.map(m => `<th>${m}</th>`).join('')}<th>Total</th><th>Avg/mo</th></tr></thead><tbody>
   <tr class="g"><td>Spending</td>${n(ex)}<td class="sum">${money(sum(ex))}</td><td></td></tr>${body}
   <tr class="g"><td>Income</td>${n(inn)}<td class="sum">${money(sum(inn))}</td><td></td></tr>${inc}
   <tr class="tot"><td>Net (income − spending)</td>${net.map(v => `<td class="${v >= 0 ? 'inc' : 'exp'}">${Math.abs(v) < .005 ? '' : money(v)}</td>`).join('')}<td class="sum ${sum(net) >= 0 ? 'inc' : 'exp'}">${money(sum(net))}</td><td></td></tr>

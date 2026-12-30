@@ -43,5 +43,5 @@ export async function ghPutFile(c, path, text, sha, message) {
 export async function ghTree(c) {
   let r; try { r = await ask(c, 'GET', base(c) + '/git/trees/' + encodeURIComponent(c.branch || 'main') + '?recursive=1'); }
   catch (e) { if (e.kind === 'none' || e.kind === 'conflict') return {}; throw e; }   // empty repository
-  const out = {}; for (const t of r.tree || []) if (t.type === 'blob' && /^(data|history)\//.test(t.path)) out[t.path] = t.sha; return out;
+  const out = {}; for (const t of r.tree || []) if (t.type === 'blob' && /^(data|history|plan)\//.test(t.path)) out[t.path] = t.sha; return out;
 }

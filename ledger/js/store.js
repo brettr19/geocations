@@ -85,7 +85,7 @@ async function pushFile(c, path) {
     } catch (e) {
       if (e.kind !== 'conflict') throw e;
       const r = await GH.ghGetFile(c, path);
-      if (r) { f.data = merge(f.data, JSON.parse(r.text)); f.sha = r.sha; } else f.sha = null;
+      if (r) { if (f.data.tx) f.data = merge(f.data, JSON.parse(r.text)); f.sha = r.sha; } else f.sha = null;   // plan files: the latest edit wins
       f.ver = (f.ver || 0) + 1; persist();
     }
   }
@@ -100,6 +100,7 @@ async function pullAll(c) {
       let data; try { data = JSON.parse(r.text); } catch (e) { return; }
       const f = files[path];
       if (f && f.dirty && data.tx) { f.data = merge(f.data, data); f.sha = r.sha; f.ver = (f.ver || 0) + 1; }
+      else if (f && f.dirty) { f.sha = r.sha; }
       else files[path] = { data, sha: r.sha, dirty: false, ver: 0 };
     }));
   }
@@ -112,7 +113,7 @@ export function sync() {
   running = (async () => {
     try {
       await guard(c);
-      for (const path of Object.keys(files)) if (files[path].dirty && files[path].data.person === c.person) await pushFile(c, path);
+      for (const path of Object.keys(files)) if (files[path].dirty && (files[path].data.person === c.person || path.startsWith('plan/'))) await pushFile(c, path);
       await pullAll(c);
       meta.last = nowIso(); persist(); setStatus('synced', '');
     } catch (e) {
@@ -158,4 +159,29 @@ export function histMonth(persons, ym, incOne) {
     for (const n of h.notes || []) if (n.m - 1 === mi) out.notes.push(Object.assign({ person: p }, n));
   }
   return out;
+}
+
+// ---- plan documents (plan/shared.json, plan/brett.json, plan/julie.json) ----
+export const PLAN_PATHS = ['plan/shared.json', 'plan/brett.json', 'plan/julie.json'];
+export const getDoc = path => (files[path] ? files[path].data : null);
+export function putDoc(path, data) {
+  data.updated = nowIso();
+  const f = files[path] || (files[path] = { data, sha: null, dirty: false, ver: 0 });
+  f.data = data; f.dirty = true; f.ver = (f.ver || 0) + 1; persist(); schedule();
+}
+export function getPlan() {
+  const cl = o => (o == null ? o : JSON.parse(JSON.stringify(o)));     // a copy, so edits are compared against what's saved
+  const sh = getDoc('plan/shared.json'), b = getDoc('plan/brett.json'), j = getDoc('plan/julie.json');
+  if (!sh || !b || !j) return null;
+  return cl({ v: 1, global: sh.global, survivor: sh.survivor, planned: sh.planned || [], actuals: sh.actuals || {},
+    brett: b.info, julie: j.info, accounts: [].concat(b.accounts || [], j.accounts || []) });
+}
+export function savePlan(plan) {         // split the assembled plan back into its three files
+  const sh = { v: 1, kind: 'shared', global: plan.global, survivor: plan.survivor, planned: plan.planned, actuals: plan.actuals };
+  const b = { v: 1, kind: 'person', person: 'brett', info: plan.brett, accounts: plan.accounts.filter(a => a.owner === 'brett') };
+  const j = { v: 1, kind: 'person', person: 'julie', info: plan.julie, accounts: plan.accounts.filter(a => a.owner === 'julie') };
+  const same = (path, d) => JSON.stringify(Object.assign({}, getDoc(path), { updated: 0 })) === JSON.stringify(Object.assign({}, d, { updated: 0 }));
+  if (!same('plan/shared.json', sh)) putDoc('plan/shared.json', sh);
+  if (!same('plan/brett.json', b)) putDoc('plan/brett.json', b);
+  if (!same('plan/julie.json', j)) putDoc('plan/julie.json', j);
 }

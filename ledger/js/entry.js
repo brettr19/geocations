@@ -3,7 +3,7 @@ import * as S from './store.js';
 import { esc, today, parseAmt, toast, $, monthLabel } from './ui.js';
 
 const dlg = () => $('#sheet');
-const catOptions = (type, sel) => {
+export const catOptions = (type, sel) => {
   if (type === 'i') return INCOME.map(([id, n]) => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
   let h = ''; for (const [g, list] of EXP_GROUPS) h += `<optgroup label="${esc(g)}">` + list.map(([id, n]) => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('') + '</optgroup>';
   return h;
